@@ -1,0 +1,122 @@
+export type CategoryId = 'genel' | 'is' | 'kisisel' | 'acil';
+
+export type PriorityLevel = 'dusuk' | 'orta' | 'yuksek';
+
+export type StatusFilter = 'tumu' | 'aktif' | 'tamamlanan';
+
+export type SortOrder = 'oncelik' | 'tarih';
+
+export type ThemeMode = 'klasik' | 'bios';
+
+export type PomodoroPhase = 'odak' | 'kisa_mola' | 'uzun_mola';
+
+export interface TodoItem {
+  id: string;
+  title: string;
+  note?: string;
+  category: CategoryId;
+  priority: PriorityLevel;
+  completed: boolean;
+  createdAt: number;
+  completedAt?: number;
+  pomodoroCount?: number;
+}
+
+export interface SystemSettings {
+  themeMode: ThemeMode;
+  crtEnabled: boolean;
+  hapticsEnabled: boolean;
+  soundEnabled: boolean;
+}
+
+export interface TodoFilterState {
+  status: StatusFilter;
+  category: CategoryId | 'hepsi';
+  query: string;
+}
+
+export interface PomodoroPreset {
+  id: string;
+  label: string;
+  focusMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+}
+
+export interface PomodoroDailyStats {
+  dateKey: string;
+  completedSessions: number;
+  totalFocusMinutes: number;
+}
+
+export interface CategoryMeta {
+  id: CategoryId;
+  label: string;
+  slotCode: string;
+  colorKey: 'primary' | 'violet' | 'success' | 'danger';
+}
+
+export interface PriorityMeta {
+  id: PriorityLevel;
+  label: string;
+  bars: 1 | 2 | 3;
+  colorKey: 'inkMuted' | 'warning' | 'danger';
+}
+
+export const CATEGORY_LIST: CategoryMeta[] = [
+  { id: 'genel', label: 'Genel', slotCode: 'S1', colorKey: 'primary' },
+  { id: 'is', label: 'İş', slotCode: 'S2', colorKey: 'violet' },
+  { id: 'kisisel', label: 'Kişisel', slotCode: 'S3', colorKey: 'success' },
+  { id: 'acil', label: 'Acil', slotCode: 'S4', colorKey: 'danger' },
+];
+
+export const CATEGORY_MAP: Record<CategoryId, CategoryMeta> = {
+  genel: CATEGORY_LIST[0],
+  is: CATEGORY_LIST[1],
+  kisisel: CATEGORY_LIST[2],
+  acil: CATEGORY_LIST[3],
+};
+
+export const PRIORITY_LIST: PriorityMeta[] = [
+  { id: 'dusuk', label: 'Düşük', bars: 1, colorKey: 'inkMuted' },
+  { id: 'orta', label: 'Orta', bars: 2, colorKey: 'warning' },
+  { id: 'yuksek', label: 'Yüksek', bars: 3, colorKey: 'danger' },
+];
+
+export const PRIORITY_MAP: Record<PriorityLevel, PriorityMeta> = {
+  dusuk: PRIORITY_LIST[0],
+  orta: PRIORITY_LIST[1],
+  yuksek: PRIORITY_LIST[2],
+};
+
+export const POMODORO_PRESETS: PomodoroPreset[] = [
+  { id: 'klasik', label: '25 / 5', focusMinutes: 25, shortBreakMinutes: 5, longBreakMinutes: 15 },
+  { id: 'derin', label: '50 / 10', focusMinutes: 50, shortBreakMinutes: 10, longBreakMinutes: 20 },
+  { id: 'hizli', label: '15 / 3', focusMinutes: 15, shortBreakMinutes: 3, longBreakMinutes: 10 },
+];
+
+export const POMODORO_PHASE_LIST: {
+  id: PomodoroPhase;
+  label: string;
+  statusIdle: string;
+  statusRunning: string;
+}[] = [
+  {
+    id: 'odak',
+    label: 'ODAK',
+    statusIdle: 'HAZIR // ODAK SLOTU',
+    statusRunning: 'ODAKLANILIYOR...',
+  },
+  {
+    id: 'kisa_mola',
+    label: 'KISA MOLA',
+    statusIdle: 'HAZIR // KISA MOLA',
+    statusRunning: 'KISA MOLA SÜRÜYOR...',
+  },
+  {
+    id: 'uzun_mola',
+    label: 'UZUN MOLA',
+    statusIdle: 'HAZIR // UZUN MOLA',
+    statusRunning: 'UZUN MOLA SÜRÜYOR...',
+  },
+];

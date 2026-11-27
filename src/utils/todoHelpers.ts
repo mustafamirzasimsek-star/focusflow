@@ -1,0 +1,149 @@
+import type { PriorityLevel, SortOrder, TodoFilterState, TodoItem } from '../types/todo';
+
+const PRIORITY_WEIGHT: Record<PriorityLevel, number> = {
+  yuksek: 3,
+  orta: 2,
+  dusuk: 1,
+};
+
+export const MEMORY_CARD_CAPACITY = 15;
+
+export interface MemoryStats {
+  totalBlocks: number;
+  usedBlocks: number;
+  activeBlocks: number;
+  completedBlocks: number;
+  activeCount: number;
+  completedCount: number;
+  totalCount: number;
+  isFull: boolean;
+}
+
+/**
+ * İlk açılışta kullanıcıyı ferah karşılayan örnek Türkçe görevler.
+ */
+export function createStarterTodos(now: number = Date.now()): TodoItem[] {
+  return [
+    {
+      id: 'starter-1',
+      title: 'Bellek kartı görev yuvalarını keşfet',
+      note: 'Üstteki tema butonuyla Klasik Gri ve Gece BIOS arasında geçiş yapabilirsin.',
+      category: 'genel',
+      priority: 'orta',
+      completed: false,
+      createdAt: now - 1000 * 60 * 30,
+    },
+    {
+      id: 'starter-2',
+      title: 'Günün öncelikli işlerini listeye ekle',
+      note: 'Sağ alttaki + tuşuna basarak yeni görev kaydedebilirsin.',
+      category: 'is',
+      priority: 'yuksek',
+      completed: false,
+      createdAt: now - 1000 * 60 * 20,
+    },
+    {
+      id: 'starter-3',
+      title: 'Kısa bir kahve ve müzik molası ver',
+      category: 'kisisel',
+      priority: 'dusuk',
+      completed: true,
+      createdAt: now - 1000 * 60 * 60,
+      completedAt: now - 1000 * 60 * 10,
+    },
+  ];
+}
+
+/**
+ * Görevleri durum, kategori ve Türkçe arama sorgusuna göre filtreler.
+ */
+export function filterTodos(todos: TodoItem[], filter: TodoFilterState): TodoItem[] {
+  const normalizedQuery = filter.query.trim().toLocaleLowerCase('tr-TR');
+
+  return todos.filter((item) => {
+    if (filter.status === 'aktif' && item.completed) return false;
+    if (filter.status === 'tamamlanan' && !item.completed) return false;
+    if (filter.category !== 'hepsi' && item.category !== filter.category) return false;
+
+    if (normalizedQuery.length > 0) {
+      const titleMatch = item.title.toLocaleLowerCase('tr-TR').includes(normalizedQuery);
+      const noteMatch = item.note
+        ? item.note.toLocaleLowerCase('tr-TR').includes(normalizedQuery)
+        : false;
+      if (!titleMatch && !noteMatch) return false;
+    }
+
+    return true;
+  });
+}
+
+/**
+ * Aktif görevleri üstte (seçili sıralamaya göre), tamamlananları altta sıralar.
+ */
+export function sortTodos(todos: TodoItem[], sortOrder: SortOrder = 'oncelik'): TodoItem[] {
+  return [...todos].sort((a, b) => {
+    if (a.completed !== b.completed) {
+      return a.completed ? 1 : -1;
+    }
+
+    if (!a.completed) {
+      if (sortOrder === 'oncelik') {
+        const priorityDiff = PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority];
+        if (priorityDiff !== 0) return priorityDiff;
+      }
+      return b.createdAt - a.createdAt;
+    }
+
+    return (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt);
+  });
+}
+
+/**
+ * PS1 Memory Card 15-blok görsel göstergesi için doluluk istatistiklerini hesaplar.
+ */
+export function computeMemoryStats(todos: TodoItem[]): MemoryStats {
+  const activeCount = todos.filter((t) => !t.completed).length;
+  const completedCount = todos.length - activeCount;
+  const totalCount = todos.length;
+
+  let activeBlocks = Math.min(activeCount, MEMORY_CARD_CAPACITY);
+  let completedBlocks = Math.min(completedCount, MEMORY_CARD_CAPACITY - activeBlocks);
+
+  // 15'ten fazla görev olduğunda oranlı blok dağılımı hesapla
+  if (totalCount > MEMORY_CARD_CAPACITY) {
+    activeBlocks =
+      activeCount > 0
+        ? Math.max(1, Math.round((activeCount / totalCount) * MEMORY_CARD_CAPACITY))
+        : 0;
+    activeBlocks = Math.min(activeBlocks, MEMORY_CARD_CAPACITY);
+    completedBlocks = completedCount > 0 ? MEMORY_CARD_CAPACITY - activeBlocks : 0;
+  }
+
+  return {
+    totalBlocks: MEMORY_CARD_CAPACITY,
+    usedBlocks: activeBlocks + completedBlocks,
+    activeBlocks,
+    completedBlocks,
+    activeCount,
+    completedCount,
+    totalCount,
+    isFull: totalCount >= MEMORY_CARD_CAPACITY,
+  };
+}
+
+/**
+ * Görev kartı için kompakt Türkçe zaman etiketi üretir.
+ */
+export function formatRelativeTimeTr(timestamp: number, now: number = Date.now()): string {
+  const diffMinutes = Math.max(0, Math.floor((now - timestamp) / 60000));
+  if (diffMinutes < 1) return 'az önce';
+  if (diffMinutes < 60) return `${diffMinutes} dk`;
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours} sa`;
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 7) return `${diffDays} gün`;
+  const date = new Date(timestamp);
+  return `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1)
+    .toString()
+    .padStart(2, '0')}`;
+}
