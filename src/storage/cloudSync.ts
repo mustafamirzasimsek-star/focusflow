@@ -48,6 +48,7 @@ function todoItemToRow(userId: string, item: TodoItem): CloudTodoRow {
 }
 
 export async function fetchCloudTodos(userId: string): Promise<TodoItem[]> {
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from('todos')
     .select('id, user_id, title, note, category, priority, completed, pomodoro_count, created_at, completed_at, updated_at')
@@ -61,7 +62,7 @@ export async function fetchCloudTodos(userId: string): Promise<TodoItem[]> {
 }
 
 export async function upsertCloudTodos(userId: string, items: TodoItem[]): Promise<void> {
-  if (items.length === 0) return;
+  if (!supabase || items.length === 0) return;
   const rows = items.map((item) => todoItemToRow(userId, item));
   const { error } = await supabase.from('todos').upsert(rows, { onConflict: 'id' });
   if (error) {
@@ -70,6 +71,7 @@ export async function upsertCloudTodos(userId: string, items: TodoItem[]): Promi
 }
 
 export async function deleteCloudTodo(userId: string, id: string): Promise<void> {
+  if (!supabase) return;
   const { error } = await supabase
     .from('todos')
     .delete()
@@ -81,6 +83,7 @@ export async function deleteCloudTodo(userId: string, id: string): Promise<void>
 }
 
 export async function deleteCompletedCloudTodos(userId: string): Promise<void> {
+  if (!supabase) return;
   const { error } = await supabase
     .from('todos')
     .delete()
@@ -99,6 +102,13 @@ export interface CloudPomodoroSummary {
 
 export async function fetchCloudPomodoroSummary(userId: string): Promise<CloudPomodoroSummary> {
   const todayKey = getLocalDateKey();
+  if (!supabase) {
+    return {
+      todayStats: { dateKey: todayKey, completedSessions: 0, totalFocusMinutes: 0 },
+      totalSessions: 0,
+      totalMinutes: 0,
+    };
+  }
   const { data, error } = await supabase
     .from('pomodoro_sessions')
     .select('duration_minutes, date_key')
@@ -142,6 +152,7 @@ export async function insertCloudPomodoroSession(
     dateKey: string;
   }
 ): Promise<void> {
+  if (!supabase) return;
   const { error } = await supabase.from('pomodoro_sessions').insert({
     user_id: userId,
     todo_id: payload.todoId ? ensureUuid(payload.todoId) : null,

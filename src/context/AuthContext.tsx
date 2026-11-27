@@ -39,7 +39,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userId = session?.user?.id ?? null;
 
   const loadProfile = useCallback(async (userId: string) => {
-    if (!isSupabaseConfigured) return;
+    if (!supabase) return;
     setProfileLoading(true);
     try {
       const { data, error } = await supabase
@@ -76,10 +76,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!supabase) return;
+    const client = supabase;
 
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    client.auth.getSession().then(({ data }) => {
       if (!active) return;
       setSession(data.session ?? null);
       setAuthLoading(false);
@@ -88,7 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
       if (!active) return;
       setSession(nextSession ?? null);
       setAuthLoading(false);
@@ -106,7 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadProfile]);
 
   const signIn = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
-    if (!isSupabaseConfigured) {
+    if (!supabase) {
       return { ok: false, error: 'Supabase ortam değişkenleri yapılandırılmamış.' };
     }
     const { error } = await supabase.auth.signInWithPassword({
@@ -121,7 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(
     async (email: string, password: string, displayName: string): Promise<AuthActionResult> => {
-      if (!isSupabaseConfigured) {
+      if (!supabase) {
         return { ok: false, error: 'Supabase ortam değişkenleri yapılandırılmamış.' };
       }
       const { data, error } = await supabase.auth.signUp({
@@ -145,7 +146,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
-    if (!isSupabaseConfigured) return;
+    if (!supabase) return;
     await supabase.auth.signOut();
     setProfile(null);
   }, []);
@@ -158,7 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       bio?: string | null;
       daily_goal_sessions?: number;
     }): Promise<AuthActionResult> => {
-      if (!userId) return { ok: false, error: 'Oturum açık değil.' };
+      if (!userId || !supabase) return { ok: false, error: 'Oturum açık değil.' };
 
       const { data, error } = await supabase
         .from('profiles')
