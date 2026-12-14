@@ -1,5 +1,11 @@
 # Butino
 
+[![CI](https://github.com/mustafamirzasimsek-star/focusflow/actions/workflows/ci.yml/badge.svg)](https://github.com/mustafamirzasimsek-star/focusflow/actions/workflows/ci.yml)
+[![Live Web Demo](https://img.shields.io/badge/demo-live%20web-264AD4)](https://mustafamirzasimsek-star.github.io/focusflow/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-4CC38A.svg)](./LICENSE)
+[![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-111315)](https://expo.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)](https://www.typescriptlang.org/)
+
 [English](#english) · [Türkçe](#türkçe)
 
 ---
@@ -8,9 +14,27 @@
 
 ## English
 
-A calm, hardware-inspired **Task Management & Focus Timer** mobile application built with **React Native**, **Expo (SDK 58)**, **TypeScript**, and **Supabase**.
+**Butino** is an open-source, offline-first **Task Manager, 24-Segment Pomodoro Timer & Lap Stopwatch** built with **React Native**, **Expo (SDK 58)**, **Reanimated 4**, **Gesture Handler 3**, **TypeScript**, and **Supabase (PostgreSQL 17 + RLS)**.
 
-Butino pairs tactile retro hardware character with modern mobile ergonomics — bringing tasks, subtasks, Pomodoro focus sessions, a lap stopwatch, and 7-day focus analytics together in one fast, distraction-free workflow. Available in **English** (default) and **Turkish (`TR`)** with instant switching.
+It also serves as a clean, production-structured reference architecture for developers building mobile-first Expo Router apps with UI-thread finger-tracking gestures, zero-dependency bilingual `EN`/`TR` i18n, multi-theme design tokens, and deterministic offline-to-cloud UUID sync.
+
+### Why Butino? (Problem & Solution)
+
+Most productivity apps force users to juggle separate to-do, Pomodoro, and stopwatch tools while overwhelming screens with visual noise — and most open-source mobile starters stop at a toy counter without real gesture conflict handling, RLS security, or offline merge tests.
+
+Butino solves both:
+- **Single calm workflow:** Tasks with subtasks and a `Today` filter, a 24-segment Pomodoro timer (`1–180 min` custom durations), a lap stopwatch, Quick Capture, and 7-day focus insights in one unified interface.
+- **Reproducible open-source foundation:** Strict TypeScript, 35 unit tests (`node --test`), zero-secret offline fallback, and a one-paste `supabase/schema.sql` with Row Level Security on all tables.
+
+### Screenshots
+
+| Tasks (Graphite Dark) | 24-Segment Pomodoro (Warm Ivory) | Free Stopwatch & Laps | Profile & 7-Day Rhythm |
+| :---: | :---: | :---: | :---: |
+| <img src="./docs/screenshots/tasks-dark.png" width="185" alt="Butino Tasks Dark Theme" /> | <img src="./docs/screenshots/pomodoro-light.png" width="185" alt="Butino Pomodoro Light Theme" /> | <img src="./docs/screenshots/stopwatch-dark.png" width="185" alt="Butino Stopwatch Laps" /> | <img src="./docs/screenshots/profile-insights.png" width="185" alt="Butino Profile 7-Day Insights" /> |
+
+*(Switch instantly between **English** (default) and **Turkish** from the Onboarding header or **Settings**.)*
+
+---
 
 ### Try Butino — Two Ways
 
@@ -21,11 +45,9 @@ Try Butino directly in your browser without cloning or installing anything:
 👉 **[Launch Live Web Demo](https://mustafamirzasimsek-star.github.io/focusflow/)**
 
 > [!NOTE]
-> **Privacy & Demo Mode Notice:** The live web demo runs **100% locally in your browser** (`localStorage`) with **no backend credentials or external server sync**. All tasks, timers, and stats stay strictly on your own device. Because Butino is designed mobile-first (touch swipe gestures, haptics, and native animations), for the best experience open the link on a phone or run Option 2 with **Expo Go**.
+> **Privacy & Demo Mode Notice:** The live web demo runs **100% locally in your browser** (`localStorage`) with **no backend credentials or external server sync**. All tasks, timers, and stats stay strictly on your own device. Because Butino is built mobile-first (touch swipe gestures, haptics, and native spring physics), for the best experience open the link on a phone or run Option 2 with **Expo Go**.
 
 #### Option 2: Run Locally from Source (Mobile & Web)
-
-Clone the repository and run the full app on your phone via **Expo Go** or in your desktop browser:
 
 ```bash
 git clone https://github.com/mustafamirzasimsek-star/focusflow.git
@@ -34,53 +56,89 @@ npm install
 npx expo start
 ```
 
-- **On Mobile:** Install **Expo Go** (iOS / Android) and scan the QR code shown in your terminal.
-- **On Web:** Press `w` in the Expo terminal to open locally in your browser.
-- **Zero-config local mode:** Without a `.env.local` file, Butino runs seamlessly in full offline mode.
+- **Mobile (iOS / Android):** Install **Expo Go** and scan the QR code in your terminal (use `npx expo start --tunnel` across different networks).
+- **Web:** Press `w` in the Expo terminal to open locally in your browser.
+- **Zero-config local mode:** Without `.env.local`, Butino runs seamlessly in full offline mode.
 
-### Features
+---
 
-- **Bilingual UI (`EN` / `TR`):** Opens in **English** by default with instant one-tap switching between **English** and **Turkish** from the Onboarding header or **Settings**.
-- **Smart Task List (`Tasks` / `Liste`):** Subtasks with progress tracking, category filters (`General`, `Work`, `Personal`, `Urgent`), 3-level priority indicators, a focused **`Today`** filter, and finger-tracking swipe gestures (swipe right to complete, swipe left to delete with Undo).
-- **24-Segment Pomodoro & Free Stopwatch (`Focus` / `Odak`):** Tactile 24-segment circular focus dial with drift-free countdown (`Focus`, `Short`, `Long`), quick presets (`15`, `25`, `50 min`), **custom duration input (`1–180 min`)**, **Quick Capture**, and a **Free Stopwatch** with fastest/slowest lap highlighting.
-- **Profile, Focus Insights & Cloud Sync (`Profile` / `Profil`):** Unified **7-Day Rhythm** bar chart, active streak counter, recent session log, local **JSON Backup**, and optional offline-first **Supabase** sync.
-- **Interactive Onboarding & 4 Hardware Themes:** 6-scene animated onboarding story guided by **Buti** (custom SVG mascot), swipeable 3-tab horizontal pager, haptics, subtle retro WAV audio cues, and 4 themes: **Warm Ivory**, **Graphite Dark**, **Obsidian Amber**, and **Studio Sage**.
+### Core Features
 
-### Tech Stack
+- **Bilingual UI (`EN` / `TR`):** Opens in **English** by default with instant one-tap switching from Onboarding or Settings (zero external i18n dependencies).
+- **Smart Task List (`Tasks` / `Liste`):** Subtasks with progress tracking, category filters (`General`, `Work`, `Personal`, `Urgent`), 3-level priority indicators, `Today` filter, search/sort, and UI-thread swipe gestures (swipe right to complete, swipe left to delete with Undo).
+- **24-Segment Pomodoro & Free Stopwatch (`Focus` / `Odak`):** Drift-free timestamp countdown (`Focus`, `Short`, `Long`), quick presets (`15`, `25`, `50 min`), custom duration (`1–180 min`), **Quick Capture** bottom sheet, completion ritual modal, and **Free Stopwatch** with fastest/slowest lap highlighting.
+- **Profile, Insights & Offline-First Sync (`Profile` / `Profil`):** Unified **7-Day Rhythm** chart, streak counter, session log, local **JSON Backup**, and optional Supabase Auth + RFC4122 UUID sync merge.
+- **4 Hardware Themes & Mascot Onboarding:** **Warm Ivory** (Light), **Graphite Dark**, **Obsidian Amber**, and **Studio Sage**, plus a 6-scene interactive onboarding story guided by **Buti** (custom vector mascot).
 
-| Layer | Technology |
-| --- | --- |
-| Framework | React Native `0.88` · Expo SDK `58` · Expo Router |
-| Language | TypeScript `6` |
-| Motion & Gestures | `react-native-reanimated` `4` · `react-native-gesture-handler` `3` |
-| Graphics & Typography | `react-native-svg` · `IBM Plex Mono` · `Pixelify Sans` |
-| Local Persistence | `@react-native-async-storage/async-storage` |
-| Backend & Auth (Optional) | Supabase (`@supabase/supabase-js`, PostgreSQL 17, Row Level Security) |
-| Testing & Linting | Node built-in test runner (`node --test`) · ESLint `9` (`eslint-config-expo`) |
+---
 
-### Optional: Connect Your Own Supabase Project
+### Optional: Connect Your Own Supabase Backend
 
-To enable cloud sync and authentication in your local copy, copy `.env.example` to `.env.local` and add your own Supabase project credentials:
-
-```bash
-cp .env.example .env.local
-```
-
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
-```
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** in your Supabase Dashboard and execute **[`supabase/schema.sql`](./supabase/schema.sql)** — this provisions `profiles`, `todos`, `pomodoro_sessions`, the `handle_new_user()` sign-up trigger, indexes, and 10 strict `authenticated` Row Level Security (RLS) policies.
+3. Copy `.env.example` to `.env.local` and fill in your project URL and publishable key:
+   ```bash
+   cp .env.example .env.local
+   ```
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
+   ```
 
 > [!IMPORTANT]
-> `.env.local` is gitignored. Never commit real credentials or Supabase `service_role` keys to a public repository. All database tables (`profiles`, `todos`, `pomodoro_sessions`) enforce strict **Row Level Security (RLS)** on `auth.uid()`.
+> `.env.local` is gitignored. Never commit real credentials or Supabase `service_role` keys to a public repository.
+
+---
+
+### Architecture & Project Structure
+
+```text
+.github/
+├── ISSUE_TEMPLATE/     # Structured Bug Report & Feature Request templates
+├── PULL_REQUEST_TEMPLATE.md
+└── workflows/          # ci.yml (PR/push verify) & deploy-web.yml (GitHub Pages)
+supabase/
+└── schema.sql          # Reproducible PostgreSQL 17 DDL, trigger & RLS policies
+src/
+├── app/                # Expo Router entry & swipeable 3-tab horizontal pager
+├── components/         # Modular HUD, onboarding mascot, todo, focus & profile UI
+├── context/            # AuthContext, AppDataContext, OnboardingContext
+├── i18n/               # Zero-dependency EN/TR localization core & hook
+├── lib/                # Supabase client with graceful offline null fallback
+├── storage/            # AsyncStorage persistence & cloudSync.ts UUID upsert
+├── theme/              # Design tokens, 4 hardware palettes & spring presets
+├── types/              # Strict TypeScript domain models
+└── utils/              # Pure testable helpers (sync merge, timers, filtering)
+tests/                  # 35 unit tests (node --test)
+```
+
+---
 
 ### Verification Commands
 
 ```bash
-npx tsc --noEmit   # TypeScript type check
-npx eslint .       # ESLint check
-npm test           # Run unit tests (tests/*.test.mjs)
+npx tsc --noEmit               # TypeScript strict typecheck
+npx eslint . --max-warnings=0  # ESLint zero-warning check
+npm test                       # Run 35 unit tests (tests/*.test.mjs)
 ```
+
+---
+
+### Roadmap
+
+- [ ] **Co-Working Focus Rooms:** Real-time synchronized Pomodoro sessions via Supabase Realtime.
+- [ ] **OS Widgets & Live Activities:** Lock-screen countdown timer and quick-capture home widgets.
+- [ ] **Background Focus Notifications:** Local scheduled alerts for phase and break transitions.
+- [ ] **Ambient Focus Audio:** Optional brown noise / soft rain / mechanical tick soundscapes.
+
+---
+
+### Community & Governance
+
+- [Contributing Guide](./CONTRIBUTING.md)
+- [Changelog](./CHANGELOG.md)
+- [Security Policy](./SECURITY.md)
+- [MIT License](./LICENSE)
 
 ---
 
@@ -88,24 +146,20 @@ npm test           # Run unit tests (tests/*.test.mjs)
 
 ## Türkçe
 
-**React Native**, **Expo (SDK 58)**, **TypeScript** ve **Supabase** ile geliştirilmiş; retro donanım ruhunu modern mobil ergonomiyle birleştiren sade ve dokunsal bir **Görev Yönetimi & Odak Zamanlayıcı** mobil uygulaması.
+**Butino**; **React Native**, **Expo (SDK 58)**, **Reanimated 4**, **Gesture Handler 3**, **TypeScript** ve **Supabase (PostgreSQL 17 + RLS)** ile geliştirilmiş, açık kaynaklı ve çevrimdışı öncelikli bir **Görev Yönetimi, 24 Segmentli Pomodoro & Kronometre** uygulamasıdır.
 
-Butino; görevleri, alt adımları, 24 segmentli Pomodoro sayacını, turlu kronometreyi ve 7 günlük odak analizini tek bir dikkat dağıtmayan akışta toplar. **İngilizce** (varsayılan) ve **Türkçe (`TR`)** dilleri arasında tek dokunuşla anında geçiş yapılabilir.
+Aynı zamanda UI-thread parmak takipli kaydırma jestleri, ek paketsiz `EN`/`TR` dil altyapısı, 4 donanım teması ve deterministik çevrimdışı-bulut UUID senkronizasyonu arayan geliştiriciler için temiz bir açık kaynak Expo Router referans mimarisidir.
 
 ### Butino'yu Denemenin İki Yolu
 
 #### Seçenek 1: Canlı Web Demosu (Anında · Kurulumsuz)
 
-Hiçbir kod indirmeden veya paket kurmadan doğrudan tarayıcıda dene:
-
 👉 **[Canlı Web Demosunu Aç](https://mustafamirzasimsek-star.github.io/focusflow/)**
 
 > [!NOTE]
-> **Gizlilik ve Demo Modu Uyarısı:** Canlı web demosu **%100 yerel olarak kendi tarayıcında** (`localStorage`) çalışır; hiçbir sunucu anahtarı veya harici veritabanı bağlantısı içermez. Eklediğin tüm görevler ve odak kayıtları yalnızca kendi cihazında saklanır. Butino mobil öncelikli (parmak takipli kaydırma jestleri, titreşim ve yerel animasyonlar) tasarlandığı için en iyi deneyim adına linki telefondan açabilir veya Seçenek 2 ile **Expo Go** üzerinden çalıştırabilirsin.
+> **Gizlilik ve Demo Modu Uyarısı:** Canlı web demosu **%100 yerel olarak kendi tarayıcında** (`localStorage`) çalışır; hiçbir sunucu anahtarı veya harici veritabanı bağlantısı içermez. Tüm görevlerin ve odak kayıtların yalnızca kendi cihazında kalır. En iyi mobil dokunmatik deneyim için linki telefondan açabilir veya Seçenek 2 ile **Expo Go** üzerinden çalıştırabilirsin.
 
 #### Seçenek 2: Kaynak Koddan Yerelde Çalıştırma (Mobil & Web)
-
-Projeyi bilgisayarına indirip telefonunda **Expo Go** ile veya tarayıcıda çalıştırabilirsin:
 
 ```bash
 git clone https://github.com/mustafamirzasimsek-star/focusflow.git
@@ -114,44 +168,24 @@ npm install
 npx expo start
 ```
 
-- **Telefonda:** Ücretsiz **Expo Go** uygulamasını indirip terminaldeki **QR kodu** okut.
+- **Telefonda:** Ücretsiz **Expo Go** uygulamasını indirip terminaldeki QR kodu okut (farklı ağlar için `npx expo start --tunnel`).
 - **Tarayıcıda:** Expo terminalinde `w` tuşuna bas.
-- **Sıfır ayar çevrimdışı mod:** `.env.local` dosyası olmadan da uygulama tüm özellikleriyle çevrimdışı modda sorunsuz çalışır.
+- **Kendi Supabase projeni bağlamak için:** Supabase SQL Editor'da [`supabase/schema.sql`](./supabase/schema.sql) dosyasını çalıştır, `.env.example` dosyasını `.env.local` olarak kopyalayıp kendi proje URL ve Publishable Key bilgilerini gir.
 
-### Özellikler
+### Öne Çıkan Özellikler
 
-- **Çift Dil Desteği (`EN` / `TR`):** Varsayılan olarak **İngilizce** açılır; Onboarding üst çubuğundan veya **Ayarlar** içinden tek dokunuşla **Türkçe / English** geçişi yapılır.
-- **Akıllı Görev Listesi (`Liste`):** Alt adımlar ve ilerleme takibi, kategori filtreleri (`Genel`, `İş`, `Kişisel`, `Acil`), 3 kademeli öncelik çizgileri, **`Bugün`** filtresi ve parmak takipli kaydırma jestleri (sağa kaydır: tamamla, sola kaydır: Geri Al destekli sil).
-- **24 Segmentli Pomodoro & Serbest Kronometre (`Odak`):** Zaman kayması yapmayan 24 segmentli dairesel kadran (`Odak`, `Kısa`, `Uzun`), hızlı önayarlar (`15`, `25`, `50 dk`), **özel süre girişi (`1–180 dk`)**, **Hızlı Yakala** alt çekmecesi ve en hızlı/en yavaş tur işaretli **Serbest Kronometre**.
-- **Profil, Odak Analizi & Bulut Eşitleme (`Profil`):** Birleşik **7 Günlük Ritim** grafiği, seri sayacı, son oturum günlüğü, yerel **JSON Yedekleme** ve isteğe bağlı çevrimdışı öncelikli **Supabase** senkronizasyonu.
-- **İnteraktif Karşılama & 4 Donanım Teması:** Özel vektör maskot **Buti** eşliğinde 6 sahnelik tanıtım hikâyesi, sağa-sola kaydırılabilen 3 sekmeli ekran yapısı, dokunsal titreşim, hafif retro WAV ses efektleri ve 4 tema: **Fildişi Açık**, **Grafit Gece**, **Obsidyen Kehribar** ve **Stüdyo Adaçayı**.
+- **Çift Dil (`EN` / `TR`):** Varsayılan İngilizce açılır; Onboarding üstünden veya Ayarlar'dan tek dokunuşla **Türkçe ↔ English** geçişi yapılabilir.
+- **Akıllı Görev Listesi (`Liste`):** Alt adımlar, kategori/öncelik filtreleri, **`Bugün`** filtresi ve parmak takipli kaydırma jestleri (sağa tamamla, sola Geri Al destekli sil).
+- **24 Segmentli Pomodoro & Kronometre (`Odak`):** `15 / 25 / 50 dk` + özel süre (`1–180 dk`), **Hızlı Yakala** alt çekmecesi ve en hızlı/en yavaş tur işaretli **Serbest Kronometre**.
+- **Profil & Analiz (`Profil`):** 7 Günlük Ritim grafiği, seri takibi, oturum günlüğü, JSON yedekleme ve isteğe bağlı RLS korumalı Supabase senkronizasyonu.
+- **4 Donanım Teması & Buti Onboarding:** Fildişi Açık, Grafit Gece, Obsidyen Kehribar ve Stüdyo Adaçayı temaları + 6 sahnelik maskotlu tanıtım hikâyesi.
 
-### İsteğe Bağlı: Kendi Supabase Projeni Bağla
-
-Yerel kopyanda bulut eşitleme ve hesap girişini açmak için `.env.example` dosyasını `.env.local` olarak kopyalayıp kendi Supabase bilgilerini gir:
+### Doğrulama & Katkı
 
 ```bash
-cp .env.example .env.local
+npx tsc --noEmit
+npx eslint . --max-warnings=0
+npm test
 ```
 
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
-```
-
-> [!IMPORTANT]
-> `.env.local` dosyası `.gitignore` ile korunur. Gerçek anahtarları veya Supabase `service_role` anahtarını asla public depoya ekleme. Tüm veritabanı tabloları (`profiles`, `todos`, `pomodoro_sessions`) `auth.uid()` üzerinde sıkı **Row Level Security (RLS)** kurallarıyla korunur.
-
-### Doğrulama Komutları
-
-```bash
-npx tsc --noEmit   # TypeScript kontrolü
-npx eslint .       # ESLint denetimi
-npm test           # Birim testleri (tests/*.test.mjs)
-```
-
----
-
-## License / Lisans
-
-This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details.
+Katkı kuralları için [CONTRIBUTING.md](./CONTRIBUTING.md), sürüm geçmişi için [CHANGELOG.md](./CHANGELOG.md) ve güvenlik politikası için [SECURITY.md](./SECURITY.md) dosyalarına göz atabilirsin.

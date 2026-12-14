@@ -49,5 +49,6 @@ yarn-error.*
 AGENTS.md
 *.pdf
 *.sql
+!supabase/schema.sql
 *.bak
 Thumbs.db
