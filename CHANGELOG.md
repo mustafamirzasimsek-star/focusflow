@@ -4,6 +4,11 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Web demo:** The Pomodoro timer now continues after a page reload. Paused timers keep their remaining time in the same tab. ([#1](https://github.com/mustafamirzasimsek/focusflow/pull/1))
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
