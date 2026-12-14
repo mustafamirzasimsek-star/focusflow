@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { googleWebAccounts } from '@/lib/supabase';
+import { GoogleWebAccountCard } from '@/components/auth/GoogleWebAccountCard';
 import { AuthTerminalCard } from '@/components/auth/AuthTerminalCard';
 import {
   LogoutPixelIcon,
@@ -560,7 +562,7 @@ export default function ProfileScreen() {
               entries={sessionLog}
               dailyGoalMinutes={dailyGoal * 25}
             />
-            <AuthTerminalCard />
+            {googleWebAccounts ? <GoogleWebAccountCard /> : <AuthTerminalCard />}
           </View>
         ) : (
           <View style={styles.dashboard}>
@@ -1040,7 +1042,7 @@ export default function ProfileScreen() {
 
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
-              <View style={[styles.flexBtn, shadows.card]}>
+              {!googleWebAccounts ? <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton
                   accessibilityRole="button"
                   accessibilityLabel={t('Verileri bulutla eşitle', 'Sync data with cloud')}
@@ -1062,7 +1064,7 @@ export default function ProfileScreen() {
                     {syncingManual ? t('Eşitleniyor...', 'Syncing...') : t('Bulutu Eşitle', 'Sync Cloud')}
                   </Text>
                 </BevelButton>
-              </View>
+              </View> : null}
 
               <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton

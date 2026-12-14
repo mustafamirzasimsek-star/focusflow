@@ -10,6 +10,7 @@ import React, {
 import { AppState, Platform } from 'react-native';
 import type { CompletedSessionSummary } from '@/components/pomodoro/FocusCompleteModal';
 import type { ToastState } from '@/components/ui/SaveToast';
+import { googleWebAccounts } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { translateText } from '@/i18n/core';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -148,7 +149,8 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useAppTheme();
   const { user } = useAuth();
-  const userId = user?.id ?? null;
+  // First-party web login does not move this browser's device data to the cloud.
+  const userId = googleWebAccounts ? null : user?.id ?? null;
 
   // --- Todo state ---
   const [todos, setTodos] = useState<TodoItem[]>([]);

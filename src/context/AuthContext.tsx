@@ -229,7 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       session,
       user: session?.user ?? null,
-      profile,
+      profile: profile?.id === userId ? profile : null,
       authLoading,
       profileLoading,
       signIn,
@@ -240,6 +240,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       session,
+      userId,
       profile,
       authLoading,
       profileLoading,
