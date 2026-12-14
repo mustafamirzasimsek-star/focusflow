@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isValidLanguage, type AppLanguage } from '@/i18n/core';
 import type { PomodoroDailyStats, SystemSettings, ThemeMode, TodoItem } from '@/types/todo';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { createStarterTodos } from '@/utils/todoHelpers';
@@ -13,12 +14,13 @@ export const DEFAULT_SETTINGS: SystemSettings = {
   crtEnabled: true,
   hapticsEnabled: true,
   soundEnabled: true,
+  language: 'en',
 };
 
 /**
  * Görevleri AsyncStorage'dan yükler; ilk açılışta örnek görevleri oluşturur.
  */
-export async function loadTodos(): Promise<TodoItem[]> {
+export async function loadTodos(lang?: AppLanguage): Promise<TodoItem[]> {
   try {
     const [rawTodos, seeded] = await Promise.all([
       AsyncStorage.getItem(TODOS_STORAGE_KEY),
@@ -33,7 +35,7 @@ export async function loadTodos(): Promise<TodoItem[]> {
     }
 
     if (!seeded) {
-      const starter = createStarterTodos();
+      const starter = createStarterTodos(Date.now(), lang ?? 'en');
       await Promise.all([
         AsyncStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify(starter)),
         AsyncStorage.setItem(SEEDED_STORAGE_KEY, '1'),
@@ -72,6 +74,7 @@ export async function loadSettings(): Promise<SystemSettings> {
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      language: isValidLanguage(parsed.language) ? parsed.language : 'en',
     };
   } catch {
     return DEFAULT_SETTINGS;

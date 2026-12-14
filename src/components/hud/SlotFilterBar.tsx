@@ -8,6 +8,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { ClosePixelIcon, SearchPixelIcon } from '@/components/icons/RetroIcons';
+import { getCategoryLabel } from '@/i18n/core';
+import { useI18n } from '@/i18n/useI18n';
 import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
@@ -34,10 +36,10 @@ interface SlotFilterBarProps {
   };
 }
 
-const STATUS_TABS: { id: StatusFilter; label: string }[] = [
-  { id: 'tumu', label: 'Tümü' },
-  { id: 'aktif', label: 'Aktif' },
-  { id: 'tamamlanan', label: 'Biten' },
+const STATUS_TABS: { id: StatusFilter; labelTr: string; labelEn: string }[] = [
+  { id: 'tumu', labelTr: 'Tümü', labelEn: 'All' },
+  { id: 'aktif', labelTr: 'Aktif', labelEn: 'Active' },
+  { id: 'tamamlanan', labelTr: 'Biten', labelEn: 'Done' },
 ];
 
 export function SlotFilterBar({
@@ -55,6 +57,7 @@ export function SlotFilterBar({
   counts,
 }: SlotFilterBarProps) {
   const { palette, settings } = useAppTheme();
+  const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const [searchFocused, setSearchFocused] = useState(false);
   const indicatorIndex = useSharedValue(0);
@@ -126,7 +129,7 @@ export function SlotFilterBar({
               onChangeText={onChangeQuery}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
-              placeholder="Ara..."
+              placeholder={t('Ara...', 'Search...')}
               placeholderTextColor={palette.inkSubtle}
               autoFocus={searchOpen}
               style={[styles.searchInput, { color: palette.ink, fontFamily: FONTS.mono }]}
@@ -135,7 +138,7 @@ export function SlotFilterBar({
             {query.length > 0 ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Aramayı temizle"
+                accessibilityLabel={t('Aramayı temizle', 'Clear search')}
                 onPress={() => onChangeQuery('')}
                 hitSlop={8}
                 style={styles.clearBtn}
@@ -147,7 +150,7 @@ export function SlotFilterBar({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Sıralamayı değiştir"
+            accessibilityLabel={t('Sıralamayı değiştir', 'Change sort order')}
             onPress={handleSortPress}
             style={({ pressed }) => [
               styles.sortBtn,
@@ -158,7 +161,7 @@ export function SlotFilterBar({
             ]}
           >
             <Text style={[styles.sortText, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
-              {sortOrder === 'oncelik' ? 'Öncelik' : 'Yeni'}
+              {sortOrder === 'oncelik' ? t('Öncelik', 'Priority') : t('Yeni', 'Newest')}
             </Text>
           </Pressable>
         </Animated.View>
@@ -190,12 +193,15 @@ export function SlotFilterBar({
           {STATUS_TABS.map((tab) => {
             const isSelected = selectedStatus === tab.id;
             const count = counts[tab.id];
+            const tabLabel = t(tab.labelTr, tab.labelEn);
             return (
               <Pressable
                 key={tab.id}
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={count > 0 ? `${tab.label}, ${count} görev` : tab.label}
+                accessibilityLabel={
+                  count > 0 ? t(`${tabLabel}, ${count} görev`, `${tabLabel}, ${count} tasks`) : tabLabel
+                }
                 onPress={() => handleStatusPress(tab.id)}
                 style={styles.tabItem}
               >
@@ -211,7 +217,7 @@ export function SlotFilterBar({
                       },
                     ]}
                   >
-                    {tab.label}
+                    {tabLabel}
                   </Text>
                   {count > 0 ? (
                     <Text
@@ -244,7 +250,7 @@ export function SlotFilterBar({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: selectedSchedule === 'today' }}
-          accessibilityLabel="Yalnızca bugünkü görevleri göster"
+          accessibilityLabel={t('Yalnızca bugünkü görevleri göster', 'Show today tasks only')}
           onPress={handleTodayPress}
           style={[
             styles.categoryChip,
@@ -275,7 +281,7 @@ export function SlotFilterBar({
               },
             ]}
           >
-            Bugün
+            {t('Bugün', 'Today')}
           </Text>
         </Pressable>
 
@@ -305,7 +311,7 @@ export function SlotFilterBar({
               },
             ]}
           >
-            Hepsi
+            {t('Hepsi', 'All')}
           </Text>
         </Pressable>
 
@@ -349,7 +355,7 @@ export function SlotFilterBar({
                   },
                 ]}
               >
-                {cat.label}
+                {getCategoryLabel(cat.id, lang)}
               </Text>
             </Pressable>
           );

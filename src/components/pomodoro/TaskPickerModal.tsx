@@ -6,6 +6,8 @@ import {
 } from '@/components/icons/RetroIcons';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
+import { getCategoryLabel } from '@/i18n/core';
+import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
@@ -28,13 +30,14 @@ export function TaskPickerModal({
   onClose,
 }: TaskPickerModalProps) {
   const { palette, settings } = useAppTheme();
-  const activeTodos = todos.filter((t) => !t.completed);
+  const { lang, t } = useI18n();
+  const activeTodos = todos.filter((item) => !item.completed);
 
   return (
     <InteractiveBottomSheet
       visible={visible}
       onClose={onClose}
-      title="Görev Bağla"
+      title={t('Görev Bağla', 'Link Task')}
       headerIcon={<MemoryCardIcon size={15} color={palette.inkMuted} />}
       maxWidth={460}
       maxHeightRatio={0.78}
@@ -55,7 +58,10 @@ export function TaskPickerModal({
             ]}
           >
             <Text style={[styles.emptyText, { color: palette.inkMuted, fontFamily: FONTS.mono }]}>
-              Aktif görev bulunmuyor. İstersen görev seçmeden de odak sayacını başlatabilirsin.
+              {t(
+                'Aktif görev bulunmuyor. İstersen görev seçmeden de odak sayacını başlatabilirsin.',
+                'No active tasks right now. You can still start the focus timer without linking a task.'
+              )}
             </Text>
           </View>
         ) : (
@@ -69,7 +75,7 @@ export function TaskPickerModal({
                 key={item.id}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: isSelected }}
-                accessibilityLabel={`Görev seç: ${item.title}`}
+                accessibilityLabel={t(`Görev seç: ${item.title}`, `Select task: ${item.title}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
                   void playSoundEffect('click', settings.soundEnabled);
@@ -114,7 +120,7 @@ export function TaskPickerModal({
                           { color: palette.inkSubtle, fontFamily: FONTS.display },
                         ]}
                       >
-                        {cat.label}
+                        {getCategoryLabel(cat.id, lang)}
                       </Text>
                       {typeof item.pomodoroCount === 'number' && item.pomodoroCount > 0 ? (
                         <View
@@ -150,7 +156,7 @@ export function TaskPickerModal({
         <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
           <BevelButton
             accessibilityRole="button"
-            accessibilityLabel="Görev bağlantısını kaldır"
+            accessibilityLabel={t('Görev bağlantısını kaldır', 'Unlink task')}
             onPress={() => {
               void triggerSelectHaptic(settings.hapticsEnabled);
               void playSoundEffect('click', settings.soundEnabled);
@@ -162,7 +168,7 @@ export function TaskPickerModal({
             contentStyle={styles.clearBtn}
           >
             <Text style={[styles.clearText, { color: palette.inkMuted, fontFamily: FONTS.displayBold }]}>
-              GÖREV BAĞLANTISINI KALDIR
+              {t('GÖREV BAĞLANTISINI KALDIR', 'UNLINK TASK')}
             </Text>
           </BevelButton>
         </View>

@@ -13,6 +13,7 @@ import { EyePixelIcon, MemoryCardIcon } from '@/components/icons/RetroIcons';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
+import { useI18n } from '@/i18n/useI18n';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
@@ -28,6 +29,7 @@ type AuthField = 'name' | 'email' | 'password';
  */
 export function AuthTerminalCard() {
   const { palette, settings } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { signIn, signUp } = useAuth();
   const { showToast } = useAppData();
@@ -72,15 +74,15 @@ export function AuthTerminalCard() {
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setErrorMsg('Geçerli bir e-posta adresi gir.');
+      setErrorMsg(t('Geçerli bir e-posta adresi gir.', 'Enter a valid email address.'));
       return;
     }
     if (password.length < 6) {
-      setErrorMsg('Şifre en az 6 karakter olmalı.');
+      setErrorMsg(t('Şifre en az 6 karakter olmalı.', 'Password must be at least 6 characters.'));
       return;
     }
     if (mode === 'register' && displayName.trim().length < 2) {
-      setErrorMsg('En az 2 karakterlik bir ad yaz.');
+      setErrorMsg(t('En az 2 karakterlik bir ad yaz.', 'Enter a name with at least 2 characters.'));
       return;
     }
 
@@ -89,25 +91,30 @@ export function AuthTerminalCard() {
       if (mode === 'login') {
         const res = await signIn(trimmedEmail, password);
         if (!res.ok) {
-          setErrorMsg(res.error ?? 'Giriş yapılamadı.');
+          setErrorMsg(res.error ?? t('Giriş yapılamadı.', 'Could not sign in.'));
         } else {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          showToast('Hoş geldin · Bulut bağlı');
+          showToast(t('Hoş geldin · Bulut bağlı', 'Welcome back · Cloud synced'));
         }
       } else {
         const res = await signUp(trimmedEmail, password, displayName);
         if (!res.ok) {
-          setErrorMsg(res.error ?? 'Kayıt oluşturulamadı.');
+          setErrorMsg(res.error ?? t('Kayıt oluşturulamadı.', 'Could not create account.'));
         } else if (res.needsEmailConfirmation) {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          setInfoMsg('Doğrulama bağlantısı e-postana gönderildi.');
+          setInfoMsg(
+            t(
+              'Doğrulama bağlantısı e-postana gönderildi.',
+              'Verification link sent to your email.'
+            )
+          );
           setMode('login');
         } else {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          showToast('Hesap oluşturuldu');
+          showToast(t('Hesap oluşturuldu', 'Account created'));
         }
       }
     } finally {
@@ -147,7 +154,7 @@ export function AuthTerminalCard() {
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === 'login' }}
-            accessibilityLabel="Giriş Yap sekmesi"
+            accessibilityLabel={t('Giriş Yap sekmesi', 'Sign In tab')}
             onPress={() => switchMode('login')}
             style={styles.tabItem}
           >
@@ -161,14 +168,14 @@ export function AuthTerminalCard() {
                 },
               ]}
             >
-              Giriş Yap
+              {t('Giriş Yap', 'Sign In')}
             </Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: mode === 'register' }}
-            accessibilityLabel="Kayıt Ol sekmesi"
+            accessibilityLabel={t('Kayıt Ol sekmesi', 'Sign Up tab')}
             onPress={() => switchMode('register')}
             style={styles.tabItem}
           >
@@ -182,7 +189,7 @@ export function AuthTerminalCard() {
                 },
               ]}
             >
-              Kayıt Ol
+              {t('Kayıt Ol', 'Sign Up')}
             </Text>
           </Pressable>
         </View>
@@ -213,12 +220,20 @@ export function AuthTerminalCard() {
             </View>
             <View style={styles.cardHeaderText}>
               <Text style={[styles.cardTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
-                {mode === 'login' ? 'Hesabına Giriş Yap' : 'Yeni Hesap Oluştur'}
+                {mode === 'login'
+                  ? t('Hesabına Giriş Yap', 'Sign In to Your Account')
+                  : t('Yeni Hesap Oluştur', 'Create a New Account')}
               </Text>
               <Text style={[styles.cardSubtitle, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                 {mode === 'login'
-                  ? 'Görevlerin ve odak kayıtların güvenle eşitlenir.'
-                  : 'Yerel verilerini tüm cihazlarınla senkronize et.'}
+                  ? t(
+                      'Görevlerin ve odak kayıtların güvenle eşitlenir.',
+                      'Your tasks and focus sessions sync securely.'
+                    )
+                  : t(
+                      'Yerel verilerini tüm cihazlarınla senkronize et.',
+                      'Sync your local tasks across all your devices.'
+                    )}
               </Text>
             </View>
           </View>
@@ -226,7 +241,7 @@ export function AuthTerminalCard() {
           {mode === 'register' ? (
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
-                Ad
+                {t('Ad', 'Name')}
               </Text>
               <View
                 style={[
@@ -239,7 +254,7 @@ export function AuthTerminalCard() {
                 ]}
               >
                 <TextInput
-                  accessibilityLabel="Görünen ad"
+                  accessibilityLabel={t('Görünen ad', 'Display name')}
                   value={displayName}
                   onChangeText={(text) => {
                     setDisplayName(text);
@@ -247,7 +262,7 @@ export function AuthTerminalCard() {
                   }}
                   onFocus={() => setFocusedField('name')}
                   onBlur={() => setFocusedField((prev) => (prev === 'name' ? null : prev))}
-                  placeholder="Görünen adın"
+                  placeholder={t('Görünen adın', 'Your display name')}
                   placeholderTextColor={palette.inkSubtle}
                   autoComplete="name"
                   textContentType="name"
@@ -266,7 +281,7 @@ export function AuthTerminalCard() {
 
           <View style={styles.fieldGroup}>
             <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
-              E-posta
+              {t('E-posta', 'Email')}
             </Text>
             <View
               style={[
@@ -280,7 +295,7 @@ export function AuthTerminalCard() {
             >
               <TextInput
                 ref={emailInputRef}
-                accessibilityLabel="E-posta adresi"
+                accessibilityLabel={t('E-posta adresi', 'Email address')}
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
@@ -288,7 +303,7 @@ export function AuthTerminalCard() {
                 }}
                 onFocus={() => setFocusedField('email')}
                 onBlur={() => setFocusedField((prev) => (prev === 'email' ? null : prev))}
-                placeholder="ornek@eposta.com"
+                placeholder={t('ornek@eposta.com', 'name@example.com')}
                 placeholderTextColor={palette.inkSubtle}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -308,7 +323,7 @@ export function AuthTerminalCard() {
 
           <View style={styles.fieldGroup}>
             <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
-              Şifre
+              {t('Şifre', 'Password')}
             </Text>
             <View
               style={[
@@ -323,7 +338,7 @@ export function AuthTerminalCard() {
             >
               <TextInput
                 ref={passwordInputRef}
-                accessibilityLabel="Şifre"
+                accessibilityLabel={t('Şifre', 'Password')}
                 value={password}
                 onChangeText={(text) => {
                   setPassword(text);
@@ -331,7 +346,7 @@ export function AuthTerminalCard() {
                 }}
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField((prev) => (prev === 'password' ? null : prev))}
-                placeholder="En az 6 karakter"
+                placeholder={t('En az 6 karakter', 'At least 6 characters')}
                 placeholderTextColor={palette.inkSubtle}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -348,7 +363,9 @@ export function AuthTerminalCard() {
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                accessibilityLabel={
+                  showPassword ? t('Şifreyi gizle', 'Hide password') : t('Şifreyi göster', 'Show password')
+                }
                 accessibilityState={{ expanded: showPassword }}
                 onPress={() => setShowPassword((prev) => !prev)}
                 hitSlop={8}
@@ -411,7 +428,7 @@ export function AuthTerminalCard() {
 
           <BevelButton
             accessibilityRole="button"
-            accessibilityLabel={mode === 'login' ? 'Giriş yap' : 'Hesap oluştur'}
+            accessibilityLabel={mode === 'login' ? t('Giriş yap', 'Sign in') : t('Hesap oluştur', 'Create account')}
             accessibilityState={{ disabled: submitting, busy: submitting }}
             disabled={submitting}
             onPress={() => void handleSubmit()}
@@ -429,7 +446,7 @@ export function AuthTerminalCard() {
                   { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {mode === 'login' ? 'Giriş Yap' : 'Hesap Oluştur'}
+                {mode === 'login' ? t('Giriş Yap', 'Sign In') : t('Hesap Oluştur', 'Create Account')}
               </Text>
             )}
           </BevelButton>
@@ -439,7 +456,10 @@ export function AuthTerminalCard() {
       <View style={styles.hintRow}>
         <MemoryCardIcon size={13} color={palette.inkSubtle} />
         <Text style={[styles.hintText, { color: palette.inkSubtle, fontFamily: FONTS.ui }]}>
-          Giriş yapınca yerel listen bulutla eşitlenir.
+          {t(
+            'Giriş yapınca yerel listen bulutla eşitlenir.',
+            'Sign in to sync your local tasks with the cloud.'
+          )}
         </Text>
       </View>
     </View>

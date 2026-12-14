@@ -49,6 +49,7 @@ export interface SystemSettings {
   crtEnabled: boolean;
   hapticsEnabled: boolean;
   soundEnabled: boolean;
+  language: 'tr' | 'en';
 }
 
 export interface TodoFilterState {

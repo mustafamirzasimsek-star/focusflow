@@ -1,6 +1,8 @@
 import type { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { translateText } from '@/i18n/core';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { useAppTheme } from '@/theme/ThemeContext';
 import type { AvatarPresetId, UserProfile } from '@/types/auth';
 import { translateAuthErrorTr } from '@/utils/syncHelpers';
 
@@ -32,6 +34,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const { settings } = useAppTheme();
+  const lang = settings.language;
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
@@ -106,24 +110,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [loadProfile]);
 
-  const signIn = useCallback(async (email: string, password: string): Promise<AuthActionResult> => {
-    if (!supabase) {
-      return { ok: false, error: 'Supabase ortam değişkenleri yapılandırılmamış.' };
-    }
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    if (error) {
-      return { ok: false, error: translateAuthErrorTr(error.message) };
-    }
-    return { ok: true };
-  }, []);
+  const signIn = useCallback(
+    async (email: string, password: string): Promise<AuthActionResult> => {
+      if (!supabase) {
+        return {
+          ok: false,
+          error: translateText(
+            lang,
+            'Supabase ortam değişkenleri yapılandırılmamış.',
+            'Supabase environment variables are not configured.'
+          ),
+        };
+      }
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) {
+        return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+      }
+      return { ok: true };
+    },
+    [lang]
+  );
 
   const signUp = useCallback(
     async (email: string, password: string, displayName: string): Promise<AuthActionResult> => {
       if (!supabase) {
-        return { ok: false, error: 'Supabase ortam değişkenleri yapılandırılmamış.' };
+        return {
+          ok: false,
+          error: translateText(
+            lang,
+            'Supabase ortam değişkenleri yapılandırılmamış.',
+            'Supabase environment variables are not configured.'
+          ),
+        };
       }
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
@@ -135,14 +156,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
       if (error) {
-        return { ok: false, error: translateAuthErrorTr(error.message) };
+        return { ok: false, error: translateAuthErrorTr(error.message, lang) };
       }
       if (data.user && !data.session) {
         return { ok: true, needsEmailConfirmation: true };
       }
       return { ok: true };
     },
-    []
+    [lang]
   );
 
   const signOut = useCallback(async () => {
@@ -159,7 +180,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       bio?: string | null;
       daily_goal_sessions?: number;
     }): Promise<AuthActionResult> => {
-      if (!userId || !supabase) return { ok: false, error: 'Oturum açık değil.' };
+      if (!userId || !supabase) {
+        return {
+          ok: false,
+          error: translateText(lang, 'Oturum açık değil.', 'You are not signed in.'),
+        };
+      }
 
       const { data, error } = await supabase
         .from('profiles')
@@ -173,9 +199,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (error) {
         if (error.message.toLowerCase().includes('duplicate') || error.code === '23505') {
-          return { ok: false, error: 'Bu kullanıcı adı başka bir kullanıcı tarafından alınılmış.' };
+          return {
+            ok: false,
+            error: translateText(
+              lang,
+              'Bu kullanıcı adı başka bir kullanıcı tarafından alınmış.',
+              'This username is already taken.'
+            ),
+          };
         }
-        return { ok: false, error: translateAuthErrorTr(error.message) };
+        return { ok: false, error: translateAuthErrorTr(error.message, lang) };
       }
 
       if (data) {
@@ -183,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       return { ok: true };
     },
-    [userId]
+    [userId, lang]
   );
 
   const refreshProfile = useCallback(async () => {

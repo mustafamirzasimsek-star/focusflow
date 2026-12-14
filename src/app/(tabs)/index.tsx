@@ -18,6 +18,7 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
+import { useI18n } from '@/i18n/useI18n';
 import { MOTION_DURATIONS } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { PALETTES, SPACING, THEME_SHADOWS } from '@/theme/tokens';
@@ -31,6 +32,7 @@ const LIGHT_BG = PALETTES.klasik.bg;
 export default function TodoTabScreen() {
   const router = useRouter();
   const { palette, settings, themeProgress } = useAppTheme();
+  const { t } = useI18n();
   const { user } = useAuth();
   const {
     todos,
@@ -115,10 +117,10 @@ export default function TodoTabScreen() {
       void triggerSelectHaptic(settings.hapticsEnabled);
       void playSoundEffect('click', settings.soundEnabled);
       setFocusedTodoId(item.id);
-      showToast('Odak hedefi seçildi');
+      showToast(t('Odak hedefi seçildi', 'Focus target selected'));
       router.navigate('/pomodoro');
     },
-    [settings.hapticsEnabled, settings.soundEnabled, setFocusedTodoId, showToast, router]
+    [settings.hapticsEnabled, settings.soundEnabled, setFocusedTodoId, showToast, router, t]
   );
 
   const handleRefresh = useCallback(async () => {
@@ -128,15 +130,15 @@ export default function TodoTabScreen() {
     try {
       if (user) {
         await syncNow();
-        showToast('Bulut eşitlendi');
+        showToast(t('Bulut eşitlendi', 'Cloud synced'));
       } else {
         await new Promise((resolve) => setTimeout(resolve, 260));
-        showToast('Liste güncel');
+        showToast(t('Liste güncel', 'List up to date'));
       }
     } finally {
       setRefreshing(false);
     }
-  }, [user, syncNow, settings.hapticsEnabled, settings.soundEnabled, showToast]);
+  }, [user, syncNow, settings.hapticsEnabled, settings.soundEnabled, showToast, t]);
 
   const shadows = THEME_SHADOWS[palette.mode];
 
@@ -221,7 +223,7 @@ export default function TodoTabScreen() {
                 todos.length === 0 ? (
                   <EmptyStateCard
                     variant="empty"
-                    actionLabel="İlk Görevi Ekle"
+                    actionLabel={t('İlk Görevi Ekle', 'Add First Task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       void playSoundEffect('click', settings.soundEnabled);
@@ -232,7 +234,7 @@ export default function TodoTabScreen() {
                 ) : hasActiveFilters ? (
                   <EmptyStateCard
                     variant="search_empty"
-                    actionLabel="Filtreyi Sıfırla"
+                    actionLabel={t('Filtreyi Sıfırla', 'Reset Filters')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       void playSoundEffect('click', settings.soundEnabled);
@@ -246,7 +248,7 @@ export default function TodoTabScreen() {
                 ) : (
                   <EmptyStateCard
                     variant="all_done"
-                    actionLabel="Yeni Görev Ekle"
+                    actionLabel={t('Yeni Görev Ekle', 'Add New Task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       void playSoundEffect('click', settings.soundEnabled);
@@ -262,7 +264,7 @@ export default function TodoTabScreen() {
           {/* Başparmak bölgesi tekil Cobalt marka aksiyon tuşu */}
           <View pointerEvents="box-none" style={styles.fabWrapper}>
             <BevelButton
-              accessibilityLabel="Yeni görev ekle"
+              accessibilityLabel={t('Yeni görev ekle', 'Add new task')}
               onPress={() => {
                 void triggerSelectHaptic(settings.hapticsEnabled);
                 void playSoundEffect('click', settings.soundEnabled);

@@ -11,6 +11,7 @@ import {
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -48,6 +49,7 @@ export function StopwatchPanel({
   onSaveFocusMinutes,
 }: StopwatchPanelProps) {
   const { palette, settings } = useAppTheme();
+  const { t } = useI18n();
   const { isPro, openPaywall } = useSubscription();
 
   const [isRunning, setIsRunning] = useState(false);
@@ -262,10 +264,10 @@ export function StopwatchPanel({
     : 0;
 
   const statusText = isRunning
-    ? 'ÖLÇÜLÜYOR'
+    ? t('ÖLÇÜLÜYOR', 'RUNNING')
     : elapsedMs > 0
-    ? 'DURAKLATILDI'
-    : 'HAZIR';
+    ? t('DURAKLATILDI', 'PAUSED')
+    : t('HAZIR', 'READY');
   const statusColor = isRunning
     ? palette.brand.primary
     : elapsedMs > 0
@@ -325,7 +327,9 @@ export function StopwatchPanel({
         <View style={styles.controlsRow}>
           <BevelButton
             accessibilityRole="button"
-            accessibilityLabel={isRunning ? 'Tur kaydet' : 'Kronometreyi sıfırla'}
+            accessibilityLabel={
+              isRunning ? t('Tur kaydet', 'Record lap') : t('Kronometreyi sıfırla', 'Reset stopwatch')
+            }
             disabled={!isRunning && elapsedMs === 0 && laps.length === 0}
             onPress={isRunning ? handleRecordLap : handleReset}
             backgroundColor={palette.surfaceSecondary}
@@ -349,13 +353,13 @@ export function StopwatchPanel({
                 { color: palette.ink, fontFamily: FONTS.uiBold },
               ]}
             >
-              {isRunning ? 'Tur' : 'Sıfırla'}
+              {isRunning ? t('Tur', 'Lap') : t('Sıfırla', 'Reset')}
             </Text>
           </BevelButton>
 
           <BevelButton
             accessibilityRole="button"
-            accessibilityLabel={isRunning ? 'Duraklat' : 'Başlat'}
+            accessibilityLabel={isRunning ? t('Duraklat', 'Pause') : t('Başlat', 'Start')}
             onPress={handleToggleRun}
             backgroundColor={isRunning ? palette.warning : palette.brand.primary}
             pressedBackgroundColor={
@@ -375,7 +379,11 @@ export function StopwatchPanel({
                 { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
               ]}
             >
-              {isRunning ? 'Duraklat' : elapsedMs > 0 ? 'Devam Et' : 'Başlat'}
+              {isRunning
+                ? t('Duraklat', 'Pause')
+                : elapsedMs > 0
+                ? t('Devam Et', 'Resume')
+                : t('Başlat', 'Start')}
             </Text>
           </BevelButton>
         </View>
@@ -384,7 +392,10 @@ export function StopwatchPanel({
         {saveableMinutes > 0 ? (
           <BevelButton
             accessibilityRole="button"
-            accessibilityLabel={`Odak süresine ${saveableMinutes} dakika kaydet`}
+            accessibilityLabel={t(
+              `Odak süresine ${saveableMinutes} dakika kaydet`,
+              `Log ${saveableMinutes} minutes to focus time`
+            )}
             onPress={handleSaveSession}
             backgroundColor={palette.successSoft}
             pressedBackgroundColor={palette.surfaceInteractive}
@@ -399,7 +410,10 @@ export function StopwatchPanel({
                 { color: palette.success, fontFamily: FONTS.numericBold },
               ]}
             >
-              {`Odak Süresine Kaydet · +${saveableMinutes} dk`}
+              {t(
+                `Odak Süresine Kaydet · +${saveableMinutes} dk`,
+                `Log Focus Time · +${saveableMinutes} min`
+              )}
             </Text>
           </BevelButton>
         ) : null}
@@ -413,7 +427,7 @@ export function StopwatchPanel({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Kronometre için odak görevi seç"
+          accessibilityLabel={t('Kronometre için odak görevi seç', 'Select focus task for stopwatch')}
           onPress={onOpenTaskPicker}
           style={({ pressed }) => [
             styles.taskBindHit,
@@ -427,7 +441,7 @@ export function StopwatchPanel({
                 { color: palette.inkSubtle, fontFamily: FONTS.uiSemiBold },
               ]}
             >
-              BAĞLI GÖREV
+              {t('BAĞLI GÖREV', 'LINKED TASK')}
             </Text>
             <Text
               numberOfLines={1}
@@ -439,7 +453,7 @@ export function StopwatchPanel({
                 },
               ]}
             >
-              {focusedTodoTitle ?? 'Görev seç (isteğe bağlı)'}
+              {focusedTodoTitle ?? t('Görev seç (isteğe bağlı)', 'Select a task (optional)')}
             </Text>
           </View>
           <Text
@@ -448,7 +462,7 @@ export function StopwatchPanel({
               { color: palette.brand.primary, fontFamily: FONTS.uiBold },
             ]}
           >
-            {focusedTodoTitle ? 'Değiştir' : 'Seç'}
+            {focusedTodoTitle ? t('Değiştir', 'Change') : t('Seç', 'Select')}
           </Text>
         </Pressable>
       </BevelBox>
@@ -468,7 +482,7 @@ export function StopwatchPanel({
                 { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
               ]}
             >
-              TUR
+              {t('TUR', 'LAP')}
             </Text>
             <Text
               style={[
@@ -477,7 +491,7 @@ export function StopwatchPanel({
                 { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
               ]}
             >
-              ARALIK
+              {t('ARALIK', 'SPLIT')}
             </Text>
             <Text
               style={[
@@ -486,7 +500,7 @@ export function StopwatchPanel({
                 { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
               ]}
             >
-              TOPLAM
+              {t('TOPLAM', 'TOTAL')}
             </Text>
           </View>
 
@@ -518,7 +532,7 @@ export function StopwatchPanel({
                         { color: palette.inkMuted, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      {`Tur ${lap.id}`}
+                      {t(`Tur ${lap.id}`, `Lap ${lap.id}`)}
                     </Text>
                     {isFastest ? (
                       <Text
@@ -527,7 +541,7 @@ export function StopwatchPanel({
                           { color: palette.success, fontFamily: FONTS.monoSemiBold },
                         ]}
                       >
-                        EN HIZLI
+                        {t('EN HIZLI', 'FASTEST')}
                       </Text>
                     ) : isSlowest ? (
                       <Text
@@ -536,7 +550,7 @@ export function StopwatchPanel({
                           { color: palette.danger, fontFamily: FONTS.monoSemiBold },
                         ]}
                       >
-                        EN YAVAŞ
+                        {t('EN YAVAŞ', 'SLOWEST')}
                       </Text>
                     ) : null}
                   </View>

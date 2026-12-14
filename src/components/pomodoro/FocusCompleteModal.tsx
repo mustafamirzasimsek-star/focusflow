@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { CheckPixelIcon } from '@/components/icons/RetroIcons';
 import { ButiMascot } from '@/components/onboarding/ButiMascot';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -44,6 +45,7 @@ function FocusCompleteContent({
   onCompleteLinkedTodo: (todoId: string) => void;
 }) {
   const { palette, settings } = useAppTheme();
+  const { t } = useI18n();
   const [linkedCompletedNow, setLinkedCompletedNow] = useState(false);
 
   const canCompleteTodo =
@@ -51,8 +53,14 @@ function FocusCompleteContent({
 
   const breakCtaLabel =
     summary.nextPhase === 'uzun_mola'
-      ? `Uzun Molaya Geç (${summary.nextBreakMinutes} dk)`
-      : `Molaya Geç (${summary.nextBreakMinutes} dk)`;
+      ? t(
+          `Uzun Molaya Geç (${summary.nextBreakMinutes} dk)`,
+          `Start Long Break (${summary.nextBreakMinutes} min)`
+        )
+      : t(
+          `Molaya Geç (${summary.nextBreakMinutes} dk)`,
+          `Start Break (${summary.nextBreakMinutes} min)`
+        );
 
   const handleCompleteTodo = () => {
     if (!summary.todoId || linkedCompletedNow) return;
@@ -77,7 +85,7 @@ function FocusCompleteContent({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Kapanış penceresini kapat"
+          accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
           onPress={onDismiss}
           style={StyleSheet.absoluteFill}
         />
@@ -98,7 +106,7 @@ function FocusCompleteContent({
                   { color: palette.success, fontFamily: FONTS.uiSemiBold },
                 ]}
               >
-                ODAK TAMAMLANDI
+                {t('ODAK TAMAMLANDI', 'FOCUS COMPLETE')}
               </Text>
 
               <Text
@@ -108,7 +116,9 @@ function FocusCompleteContent({
                   { color: palette.ink, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {linkedCompletedNow ? 'Görevini tamamladın.' : 'Odak turunu tamamladın.'}
+                {linkedCompletedNow
+                  ? t('Görevini tamamladın.', 'Task completed.')
+                  : t('Odak turunu tamamladın.', 'Focus session complete.')}
               </Text>
             </View>
 
@@ -130,7 +140,7 @@ function FocusCompleteContent({
                     { color: palette.brand.primary, fontFamily: FONTS.numericBold },
                   ]}
                 >
-                  {`+${summary.minutes} dk eklendi`}
+                  {t(`+${summary.minutes} dk eklendi`, `+${summary.minutes} min logged`)}
                 </Text>
               </View>
 
@@ -151,7 +161,7 @@ function FocusCompleteContent({
                       { color: palette.success, fontFamily: FONTS.numericBold },
                     ]}
                   >
-                    {`${summary.streakDays} gün seri`}
+                    {t(`${summary.streakDays} gün seri`, `${summary.streakDays}-day streak`)}
                   </Text>
                 </View>
               ) : null}
@@ -181,7 +191,7 @@ function FocusCompleteContent({
                 {canCompleteTodo ? (
                   <BevelButton
                     accessibilityRole="button"
-                    accessibilityLabel="Bağlı Görevi Tamamla"
+                    accessibilityLabel={t('Bağlı Görevi Tamamla', 'Complete Linked Task')}
                     onPress={handleCompleteTodo}
                     backgroundColor={palette.successSoft}
                     pressedBackgroundColor={palette.surfaceInteractive}
@@ -195,7 +205,7 @@ function FocusCompleteContent({
                         { color: palette.success, fontFamily: FONTS.uiBold },
                       ]}
                     >
-                      Bağlı Görevi Tamamla
+                      {t('Bağlı Görevi Tamamla', 'Complete Linked Task')}
                     </Text>
                   </BevelButton>
                 ) : (
@@ -207,7 +217,7 @@ function FocusCompleteContent({
                         { color: palette.success, fontFamily: FONTS.uiMedium },
                       ]}
                     >
-                      Görev tamamlandı
+                      {t('Görev tamamlandı', 'Task completed')}
                     </Text>
                   </View>
                 )}
@@ -238,7 +248,7 @@ function FocusCompleteContent({
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Şimdilik Kapat"
+                accessibilityLabel={t('Şimdilik Kapat', 'Dismiss for Now')}
                 onPress={onDismiss}
                 style={({ pressed }) => [
                   styles.dismissBtn,
@@ -251,7 +261,7 @@ function FocusCompleteContent({
                     { color: palette.inkMuted, fontFamily: FONTS.uiMedium },
                   ]}
                 >
-                  Şimdilik Kapat
+                  {t('Şimdilik Kapat', 'Dismiss for Now')}
                 </Text>
               </Pressable>
             </View>

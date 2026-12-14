@@ -24,11 +24,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ThemeConsoleIcon } from '@/components/icons/RetroIcons';
 import { ButiMascot } from '@/components/onboarding/ButiMascot';
-import { ONBOARDING_SCENES } from '@/components/onboarding/onboardingData';
+import { getOnboardingScenes } from '@/components/onboarding/onboardingData';
 import { SceneVisuals } from '@/components/onboarding/SceneVisuals';
 import { StoryProgressBar } from '@/components/onboarding/StoryProgressBar';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useOnboarding } from '@/context/OnboardingContext';
+import { useI18n } from '@/i18n/useI18n';
 import {
   GESTURE_THRESHOLDS,
   MOTION_DURATIONS,
@@ -55,6 +56,7 @@ interface OnboardingStoryContentProps {
 
 function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentProps) {
   const { palette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+  const { lang, toggleLanguage, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -68,7 +70,8 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
     resetCompletion,
   } = useOnboarding();
 
-  const totalScenes = ONBOARDING_SCENES.length;
+  const scenes = useMemo(() => getOnboardingScenes(lang), [lang]);
+  const totalScenes = scenes.length;
   const lastIndex = totalScenes - 1;
   const clampedInitial = Math.max(0, Math.min(lastIndex, initialSceneIndex));
   const compact = height < 720;
@@ -226,7 +229,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
   const canGoPrev = currentIndex > 0;
   const canGoNext = currentIndex < lastIndex;
   const isFinalScene = currentIndex === lastIndex;
-  const scene = ONBOARDING_SCENES[currentIndex] ?? ONBOARDING_SCENES[0];
+  const scene = scenes[currentIndex] ?? scenes[0];
 
   const panGesture = useMemo(
     () =>
@@ -374,7 +377,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                       { color: palette.inkMuted, fontFamily: FONTS.numeric },
                     ]}
                   >
-                    {`ÖNİZLEME · ${currentIndex + 1}/${totalScenes}`}
+                    {`${t('ÖNİZLEME', 'PREVIEW')} · ${currentIndex + 1}/${totalScenes}`}
                   </Text>
                 </View>
               ) : null}
@@ -383,7 +386,31 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
             <View style={styles.topRightGroup}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Temayı değiştir"
+                accessibilityLabel={t('Dili İngilizce yap', 'Switch language to Turkish')}
+                onPress={toggleLanguage}
+                style={({ pressed }) => [
+                  styles.skipBtn,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.stepCounter,
+                    NUMERIC_TEXT_STYLE,
+                    { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
+                  ]}
+                >
+                  {lang === 'en' ? 'TR' : 'EN'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 onPress={toggleThemeMode}
                 style={({ pressed }) => [
                   styles.iconActionBtn,
@@ -401,7 +428,9 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={
-                    isPreviewMode ? 'Önizlemeyi kapat' : 'Tanıtımı atla'
+                    isPreviewMode
+                      ? t('Önizlemeyi kapat', 'Close preview')
+                      : t('Tanıtımı atla', 'Skip onboarding')
                   }
                   onPress={handleSkipOrClose}
                   style={({ pressed }) => [
@@ -419,7 +448,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                       { color: palette.inkMuted, fontFamily: FONTS.uiMedium, fontWeight: '500' },
                     ]}
                   >
-                    {isPreviewMode ? 'Kapat' : 'Atla'}
+                    {isPreviewMode ? t('Kapat', 'Close') : t('Atla', 'Skip')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -498,7 +527,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
             {canGoPrev ? (
               <BevelButton
                 accessibilityRole="button"
-                accessibilityLabel="Önceki sahne"
+                accessibilityLabel={t('Önceki sahne', 'Previous scene')}
                 disabled={isFinishing}
                 onPress={() => stepScene(-1)}
                 backgroundColor={palette.surfaceSecondary}
@@ -512,7 +541,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                     { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
                   ]}
                 >
-                  Geri
+                  {t('Geri', 'Back')}
                 </Text>
               </BevelButton>
             ) : null}
@@ -571,7 +600,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                     { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
                   ]}
                 >
-                  ‹ Önceki
+                  {t('‹ Önceki', '‹ Prev')}
                 </Text>
               </Pressable>
 
@@ -596,7 +625,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                     { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
                   ]}
                 >
-                  Sonraki ›
+                  {t('Sonraki ›', 'Next ›')}
                 </Text>
               </Pressable>
 
@@ -627,7 +656,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                     { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
                   ]}
                 >
-                  Baştan
+                  {t('Baştan', 'Restart')}
                 </Text>
               </Pressable>
 
@@ -654,7 +683,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                     { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
                   ]}
                 >
-                  Sıfırla
+                  {t('Sıfırla', 'Reset')}
                 </Text>
               </Pressable>
             </View>

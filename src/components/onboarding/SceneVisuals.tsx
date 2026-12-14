@@ -16,6 +16,8 @@ import {
   Ps2SegmentDial,
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
+import { getThemeDisplay } from '@/i18n/core';
+import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
@@ -27,27 +29,28 @@ interface SceneVisualsProps {
 }
 
 function WelcomeVisual({ compact }: { compact: boolean }) {
-  const { palette } = useAppTheme();
+  const { palette, settings } = useAppTheme();
+  const { lang, t } = useI18n();
 
   const pillars = [
     {
       id: 'liste',
-      label: 'Liste',
-      meta: 'Görevler',
+      label: t('Liste', 'Tasks'),
+      meta: t('Görevler', 'Checklist'),
       icon: <MemoryCardIcon size={15} color={palette.brand.primary} />,
       active: true,
     },
     {
       id: 'odak',
-      label: 'Odak',
-      meta: 'Sayaç',
+      label: t('Odak', 'Focus'),
+      meta: t('Sayaç', 'Timer'),
       icon: <TimerPixelIcon size={15} color={palette.inkMuted} />,
       active: false,
     },
     {
       id: 'profil',
-      label: 'Profil',
-      meta: 'Özet',
+      label: t('Profil', 'Profile'),
+      meta: t('Özet', 'Insights'),
       icon: <ProfilePixelIcon size={15} color={palette.inkMuted} />,
       active: false,
     },
@@ -78,7 +81,7 @@ function WelcomeVisual({ compact }: { compact: boolean }) {
               { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
             ]}
           >
-            {palette.shortTag}
+            {getThemeDisplay(settings.themeMode, lang).badge}
           </Text>
         </View>
       </View>
@@ -125,6 +128,7 @@ function WelcomeVisual({ compact }: { compact: boolean }) {
 
 function TasksVisual({ compact }: { compact: boolean }) {
   const { palette } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const [toggled, setToggled] = useState(false);
 
@@ -186,12 +190,12 @@ function TasksVisual({ compact }: { compact: boolean }) {
               },
             ]}
           >
-            Haftalık planı tamamla
+            {t('Haftalık planı tamamla', 'Finish weekly plan')}
           </Text>
           <View style={styles.miniTaskMetaRow}>
             <View style={[styles.catDot, { backgroundColor: palette.violet }]} />
             <Text style={[styles.miniTaskMeta, { color: palette.inkSubtle, fontFamily: FONTS.mono }]}>
-              İş · Yüksek öncelik
+              {t('İş · Yüksek öncelik', 'Work · High priority')}
             </Text>
           </View>
         </View>
@@ -214,7 +218,7 @@ function TasksVisual({ compact }: { compact: boolean }) {
               },
             ]}
           >
-            {completed ? 'Bitti' : 'Kaydır'}
+            {completed ? t('Bitti', 'Done') : t('Kaydır', 'Swipe')}
           </Text>
         </View>
       </View>
@@ -241,12 +245,12 @@ function TasksVisual({ compact }: { compact: boolean }) {
             numberOfLines={1}
             style={[styles.miniTaskTitle, { color: palette.ink, fontFamily: FONTS.monoMedium }]}
           >
-            Notları düzenle
+            {t('Notları düzenle', 'Organize notes')}
           </Text>
           <View style={styles.miniTaskMetaRow}>
             <View style={[styles.catDot, { backgroundColor: palette.success }]} />
             <Text style={[styles.miniTaskMeta, { color: palette.inkSubtle, fontFamily: FONTS.mono }]}>
-              Kişisel · Orta
+              {t('Kişisel · Orta', 'Personal · Medium')}
             </Text>
           </View>
         </View>
@@ -273,6 +277,7 @@ function TasksVisual({ compact }: { compact: boolean }) {
 
 function FocusVisual({ compact }: { compact: boolean }) {
   const { palette } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const [step, setStep] = useState(6);
 
@@ -286,7 +291,8 @@ function FocusVisual({ compact }: { compact: boolean }) {
 
   const activeStep = reducedMotion ? 8 : step;
   const dialSize = compact ? 106 : 124;
-  const presets = ['15 dk', '25 dk', '50 dk', 'Özel'];
+  const unit = t('dk', 'm');
+  const presets = [`15 ${unit}`, `25 ${unit}`, `50 ${unit}`, t('Özel', 'Custom')];
 
   return (
     <View
@@ -323,14 +329,14 @@ function FocusVisual({ compact }: { compact: boolean }) {
               25:00
             </Text>
             <Text style={[styles.miniClockLabel, { color: palette.inkMuted, fontFamily: FONTS.mono }]}>
-              ODAK
+              {t('ODAK', 'FOCUS')}
             </Text>
           </View>
         </View>
 
         <View style={styles.presetRow}>
-          {presets.map((label) => {
-            const active = label === '25 dk';
+          {presets.map((label, idx) => {
+            const active = idx === 1;
             return (
               <View
                 key={label}
@@ -365,6 +371,7 @@ function FocusVisual({ compact }: { compact: boolean }) {
 
 function BreaksVisual({ compact }: { compact: boolean }) {
   const { palette } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const breath = useSharedValue(1);
 
@@ -433,7 +440,7 @@ function BreaksVisual({ compact }: { compact: boolean }) {
                 { color: palette.success, fontFamily: FONTS.monoSemiBold },
               ]}
             >
-              MOLA
+              {t('MOLA', 'BREAK')}
             </Text>
           </View>
         </View>
@@ -451,7 +458,7 @@ function BreaksVisual({ compact }: { compact: boolean }) {
                 { color: palette.success, fontFamily: FONTS.displayBold },
               ]}
             >
-              Kısa Mola
+              {t('Kısa Mola', 'Short Break')}
             </Text>
             <Text
               style={[
@@ -460,7 +467,7 @@ function BreaksVisual({ compact }: { compact: boolean }) {
                 { color: palette.ink, fontFamily: FONTS.numericBold },
               ]}
             >
-              5 dk
+              {t('5 dk', '5 min')}
             </Text>
           </View>
 
@@ -476,7 +483,7 @@ function BreaksVisual({ compact }: { compact: boolean }) {
                 { color: palette.inkMuted, fontFamily: FONTS.displayBold },
               ]}
             >
-              Uzun Mola
+              {t('Uzun Mola', 'Long Break')}
             </Text>
             <Text
               style={[
@@ -485,7 +492,7 @@ function BreaksVisual({ compact }: { compact: boolean }) {
                 { color: palette.inkMuted, fontFamily: FONTS.numeric },
               ]}
             >
-              15 dk
+              {t('15 dk', '15 min')}
             </Text>
           </View>
         </View>
@@ -496,12 +503,13 @@ function BreaksVisual({ compact }: { compact: boolean }) {
 
 function ProgressVisual({ compact }: { compact: boolean }) {
   const { palette } = useAppTheme();
+  const { t } = useI18n();
 
   const metrics = [
-    { label: 'Aktif', value: '3', dot: palette.brand.primary },
-    { label: 'Biten', value: '5', dot: palette.success },
-    { label: 'Odak', value: '3/4', dot: palette.warning },
-    { label: 'Toplam', value: '75 dk', dot: palette.violet },
+    { label: t('Aktif', 'Active'), value: '3', dot: palette.brand.primary },
+    { label: t('Biten', 'Done'), value: '5', dot: palette.success },
+    { label: t('Odak', 'Focus'), value: '3/4', dot: palette.warning },
+    { label: t('Toplam', 'Total'), value: t('75 dk', '75 min'), dot: palette.violet },
   ];
 
   return (
@@ -548,7 +556,7 @@ function ProgressVisual({ compact }: { compact: boolean }) {
         ]}
       >
         <Text style={[styles.towerLabel, { color: palette.inkMuted, fontFamily: FONTS.monoMedium }]}>
-          Günlük döngü
+          {t('Günlük döngü', 'Daily cycle')}
         </Text>
         <View style={styles.towerRight}>
           <Ps2CycleTowers
@@ -575,11 +583,12 @@ function ProgressVisual({ compact }: { compact: boolean }) {
 
 function FinishVisual({ compact }: { compact: boolean }) {
   const { palette } = useAppTheme();
+  const { t } = useI18n();
 
   const items = [
-    'Görev listen ve önceliklerin hazır',
-    '15 / 25 / 50 dk ve özel odak süreleri',
-    'Fildişi Açık ve Grafit Gece temaları',
+    t('Görev listen ve önceliklerin hazır', 'Your task list and priorities are ready'),
+    t('15 / 25 / 50 dk ve özel odak süreleri', '15 / 25 / 50 min & custom focus durations'),
+    t('Fildişi Açık ve Grafit Gece temaları', 'Warm Ivory Light & Graphite Dark themes'),
   ];
 
   return (

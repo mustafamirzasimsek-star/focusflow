@@ -8,6 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useI18n } from '@/i18n/useI18n';
 import {
   computeStreakDays,
   getLast7DaysSeries,
@@ -40,6 +41,7 @@ export function FocusInsightsCard({
   dailyGoalMinutes = 60,
 }: FocusInsightsCardProps) {
   const { palette, settings } = useAppTheme();
+  const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { isPro, openPaywall } = useSubscription();
   const shadows = THEME_SHADOWS[palette.mode];
@@ -59,7 +61,10 @@ export function FocusInsightsCard({
   }));
 
   const todayKey = getLocalDateKey();
-  const series = useMemo(() => getLast7DaysSeries(history, todayKey), [history, todayKey]);
+  const series = useMemo(
+    () => getLast7DaysSeries(history, todayKey, lang),
+    [history, todayKey, lang]
+  );
   const streakDays = useMemo(() => computeStreakDays(history, todayKey), [history, todayKey]);
 
   const weeklyMinutes = useMemo(
@@ -105,7 +110,7 @@ export function FocusInsightsCard({
                 { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
               ]}
             >
-              ODAK ANALİZİ
+              {t('ODAK ANALİZİ', 'FOCUS INSIGHTS')}
             </Text>
             {!isPro ? <ProBadge size="xs" /> : null}
           </View>
@@ -113,7 +118,7 @@ export function FocusInsightsCard({
           {isPro ? (
             <View
               accessible
-              accessibilityLabel={`${streakDays} gün odak serisi`}
+              accessibilityLabel={t(`${streakDays} gün odak serisi`, `${streakDays}-day focus streak`)}
               style={[
                 styles.streakPill,
                 {
@@ -134,7 +139,7 @@ export function FocusInsightsCard({
                   },
                 ]}
               >
-                {streakDays} gün seri
+                {t(`${streakDays} gün seri`, `${streakDays}d streak`)}
               </Text>
             </View>
           ) : (
@@ -145,7 +150,7 @@ export function FocusInsightsCard({
                 { color: palette.inkSubtle, fontFamily: FONTS.mono },
               ]}
             >
-              7 gün & günlük
+              {t('7 gün & günlük', '7-day & log')}
             </Text>
           )}
         </View>
@@ -194,7 +199,7 @@ export function FocusInsightsCard({
                       },
                     ]}
                   >
-                    7 Günlük Ritim
+                    {t('7 Günlük Ritim', '7-Day Rhythm')}
                   </Text>
                 </Pressable>
 
@@ -217,7 +222,7 @@ export function FocusInsightsCard({
                         },
                       ]}
                     >
-                      Son Oturumlar
+                      {t('Son Oturumlar', 'Recent Sessions')}
                     </Text>
                     {entries.length > 0 ? (
                       <Text
@@ -260,7 +265,7 @@ export function FocusInsightsCard({
                         { color: palette.inkMuted, fontFamily: FONTS.uiMedium },
                       ]}
                     >
-                      dk bu hafta
+                      {t('dk bu hafta', 'min this week')}
                     </Text>
                   </View>
                   <Text
@@ -270,7 +275,7 @@ export function FocusInsightsCard({
                       { color: palette.inkSubtle, fontFamily: FONTS.numeric },
                     ]}
                   >
-                    Hedef {dailyGoalMinutes} dk/gün
+                    {t(`Hedef ${dailyGoalMinutes} dk/gün`, `Goal ${dailyGoalMinutes} min/day`)}
                   </Text>
                 </View>
 
@@ -299,7 +304,10 @@ export function FocusInsightsCard({
                         <View
                           key={day.dateKey}
                           accessible
-                          accessibilityLabel={`${day.shortLabel}: ${day.minutes} dakika`}
+                          accessibilityLabel={t(
+                            `${day.shortLabel}: ${day.minutes} dakika`,
+                            `${day.shortLabel}: ${day.minutes} minutes`
+                          )}
                           style={styles.barCol}
                         >
                           <Text
@@ -374,7 +382,7 @@ export function FocusInsightsCard({
                     { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
                   ]}
                 >
-                  Henüz kayıtlı odak oturumu yok.
+                  {t('Henüz kayıtlı odak oturumu yok.', 'No focus sessions logged yet.')}
                 </Text>
                 <Text
                   style={[
@@ -382,7 +390,10 @@ export function FocusInsightsCard({
                     { color: palette.inkSubtle, fontFamily: FONTS.ui },
                   ]}
                 >
-                  Bir Pomodoro veya Kronometre oturumu tamamladığında burada listelenir.
+                  {t(
+                    'Bir Pomodoro veya Kronometre oturumu tamamladığında burada listelenir.',
+                    'Completed Pomodoro or Stopwatch sessions will appear here.'
+                  )}
                 </Text>
               </View>
             ) : (
@@ -397,7 +408,9 @@ export function FocusInsightsCard({
               >
                 {visibleEntries.map((entry, idx) => {
                   const isStopwatch = entry.mode === 'stopwatch';
-                  const modeLabel = isStopwatch ? 'Kronometre' : 'Odak';
+                  const modeLabel = isStopwatch
+                    ? t('Kronometre', 'Stopwatch')
+                    : t('Odak', 'Focus');
                   const titleText = entry.todoTitle?.trim() || modeLabel;
                   const timeText = formatSessionTimeTr(entry.completedAt);
 
@@ -408,7 +421,10 @@ export function FocusInsightsCard({
                       ) : null}
                       <View
                         accessible
-                        accessibilityLabel={`${entry.minutes} dakika, ${titleText}, saat ${timeText}`}
+                        accessibilityLabel={t(
+                          `${entry.minutes} dakika, ${titleText}, saat ${timeText}`,
+                          `${entry.minutes} minutes, ${titleText}, at ${timeText}`
+                        )}
                         style={styles.logRow}
                       >
                         <View
@@ -429,7 +445,7 @@ export function FocusInsightsCard({
                             { color: palette.ink, fontFamily: FONTS.numericBold },
                           ]}
                         >
-                          {entry.minutes} dk
+                          {entry.minutes} {t('dk', 'min')}
                         </Text>
 
                         <Text

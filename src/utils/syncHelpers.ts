@@ -1,3 +1,4 @@
+import type { AppLanguage } from '../i18n/core';
 import type { TodoItem } from '../types/todo';
 
 /**
@@ -33,8 +34,33 @@ export function mergeLocalAndRemoteTodos(
 /**
  * Supabase Auth hata mesajlarını kullanıcı dostu Türkçe mesajlara çevirir.
  */
-export function translateAuthErrorTr(message: string): string {
+export function translateAuthErrorTr(message: string, lang: AppLanguage = 'tr'): string {
   const lower = message.toLowerCase();
+
+  if (lang === 'en') {
+    if (lower.includes('invalid login credentials')) {
+      return 'Incorrect email address or password.';
+    }
+    if (lower.includes('email not confirmed')) {
+      return 'Your email is not verified yet. Please check your inbox.';
+    }
+    if (lower.includes('user already registered') || lower.includes('already been registered')) {
+      return 'An account is already registered with this email.';
+    }
+    if (lower.includes('password should be at least')) {
+      return 'Password must be at least 6 characters long.';
+    }
+    if (lower.includes('unable to validate email') || lower.includes('invalid email')) {
+      return 'Please enter a valid email address.';
+    }
+    if (lower.includes('rate limit') || lower.includes('too many requests')) {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
+    if (lower.includes('network') || lower.includes('fetch')) {
+      return 'Could not reach the server. Check your internet connection.';
+    }
+    return message;
+  }
 
   if (lower.includes('invalid login credentials')) {
     return 'E-posta adresi veya şifre hatalı.';

@@ -13,6 +13,7 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { MemoryCardIcon, UndoPixelIcon } from '@/components/icons/RetroIcons';
 import { BevelBox } from '@/components/ui/BevelBox';
+import { useI18n } from '@/i18n/useI18n';
 import {
   GESTURE_THRESHOLDS,
   MOTION_DURATIONS,
@@ -45,6 +46,7 @@ export function SaveToast({
   hasFab = false,
 }: SaveToastProps) {
   const { palette } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
 
   const [dismissedToastId, setDismissedToastId] = useState<number | null>(null);
@@ -283,7 +285,7 @@ export function SaveToast({
             {displayedToast.canUndo && onUndo ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Son silme işlemini geri al"
+                accessibilityLabel={t('Son silme işlemini geri al', 'Undo last deletion')}
                 onPress={onUndo}
                 style={({ pressed }) => [
                   styles.undoBtn,
@@ -301,7 +303,7 @@ export function SaveToast({
                     { color: palette.brand.primary, fontFamily: FONTS.uiBold },
                   ]}
                 >
-                  Geri Al
+                  {t('Geri Al', 'Undo')}
                 </Text>
               </Pressable>
             ) : null}

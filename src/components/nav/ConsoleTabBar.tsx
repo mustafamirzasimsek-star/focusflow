@@ -24,6 +24,7 @@ import {
 } from '@/components/icons/RetroIcons';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
+import { useI18n } from '@/i18n/useI18n';
 import {
   MOTION_DURATIONS,
   MOTION_SPRINGS,
@@ -53,9 +54,30 @@ export interface ConsoleTabBarProps {
 const TAB_GAP = 8;
 
 const TAB_ITEMS = [
-  { key: 'index', routeName: 'index', label: 'Liste', accessibilityLabel: 'Liste sekmesi' },
-  { key: 'pomodoro', routeName: 'pomodoro', label: 'Odak', accessibilityLabel: 'Odak sekmesi' },
-  { key: 'profile', routeName: 'profile', label: 'Profil', accessibilityLabel: 'Profil sekmesi' },
+  {
+    key: 'index',
+    routeName: 'index',
+    labelTr: 'Liste',
+    labelEn: 'Tasks',
+    a11yTr: 'Liste sekmesi',
+    a11yEn: 'Tasks tab',
+  },
+  {
+    key: 'pomodoro',
+    routeName: 'pomodoro',
+    labelTr: 'Odak',
+    labelEn: 'Focus',
+    a11yTr: 'Odak sekmesi',
+    a11yEn: 'Focus tab',
+  },
+  {
+    key: 'profile',
+    routeName: 'profile',
+    labelTr: 'Profil',
+    labelEn: 'Profile',
+    a11yTr: 'Profil sekmesi',
+    a11yEn: 'Profile tab',
+  },
 ] as const;
 
 interface ConsoleTabItemProps {
@@ -280,6 +302,7 @@ export function ConsoleTabBar({
   insets,
 }: ConsoleTabBarProps) {
   const { palette, settings, themeProgress } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { user } = useAuth();
   const { stats, syncStatus, isRunning, hasActiveTimerProgress, remainingSeconds } =
@@ -396,8 +419,8 @@ export function ConsoleTabBar({
               <ConsoleTabItem
                 key={item.key}
                 routeName={item.routeName}
-                label={item.label}
-                accessibilityLabel={item.accessibilityLabel}
+                label={t(item.labelTr, item.labelEn)}
+                accessibilityLabel={t(item.a11yTr, item.a11yEn)}
                 isFocused={isFocused}
                 palette={palette}
                 reducedMotion={reducedMotion}

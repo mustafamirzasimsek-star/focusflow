@@ -16,6 +16,8 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { getThemeDisplay } from '@/i18n/core';
+import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
@@ -45,6 +47,7 @@ export function SettingsModal({
   onClearCompleted,
 }: SettingsModalProps) {
   const { palette, settings, setThemeMode, toggleCrt, toggleHaptics, toggleSound } = useAppTheme();
+  const { lang, setLanguage, t } = useI18n();
   const {
     completed: onboardingCompleted,
     devForceShow,
@@ -72,22 +75,22 @@ export function SettingsModal({
   const toggleItems = [
     {
       id: 'crt',
-      title: 'İnce Tarama Dokusu',
-      description: 'Ultra hafif mat ekran dokusu',
+      title: t('İnce Tarama Dokusu', 'Fine Scanline Texture'),
+      description: t('Ultra hafif mat ekran dokusu', 'Ultra-subtle matte display grain'),
       enabled: settings.crtEnabled,
       onPress: toggleCrt,
     },
     {
       id: 'haptics',
-      title: 'Titreşim',
-      description: 'Dokunsal tuş geri bildirimi',
+      title: t('Titreşim', 'Haptics'),
+      description: t('Dokunsal tuş geri bildirimi', 'Tactile hardware feedback'),
       enabled: settings.hapticsEnabled,
       onPress: toggleHaptics,
     },
     {
       id: 'sound',
-      title: 'Ses Efektleri',
-      description: 'Yumuşak donanım tıklamaları',
+      title: t('Ses Efektleri', 'Sound Effects'),
+      description: t('Yumuşak donanım tıklamaları', 'Soft tactile hardware clicks'),
       enabled: settings.soundEnabled,
       onPress: toggleSound,
     },
@@ -100,46 +103,23 @@ export function SettingsModal({
     accessibilityLabel: string;
     preview: (typeof PALETTES)[ThemeMode];
     isProTheme: boolean;
-  }[] = [
-    {
-      mode: 'klasik',
-      title: PALETTES.klasik.label,
-      subtitle: 'Sıcak nötr',
-      accessibilityLabel: 'Fildişi Açık temasını seç',
-      preview: PALETTES.klasik,
-      isProTheme: false,
-    },
-    {
-      mode: 'bios',
-      title: PALETTES.bios.label,
-      subtitle: 'Mat grafit',
-      accessibilityLabel: 'Grafit Gece temasını seç',
-      preview: PALETTES.bios,
-      isProTheme: false,
-    },
-    {
-      mode: 'amber',
-      title: PALETTES.amber.label,
-      subtitle: 'Sıcak kehribar',
-      accessibilityLabel: 'Obsidyen Kehribar Pro temasını seç',
-      preview: PALETTES.amber,
-      isProTheme: isProThemeMode('amber'),
-    },
-    {
-      mode: 'sage',
-      title: PALETTES.sage.label,
-      subtitle: 'Mat adaçayı',
-      accessibilityLabel: 'Stüdyo Adaçayı Pro temasını seç',
-      preview: PALETTES.sage,
-      isProTheme: isProThemeMode('sage'),
-    },
-  ];
+  }[] = (['klasik', 'bios', 'amber', 'sage'] as ThemeMode[]).map((mode) => {
+    const display = getThemeDisplay(mode, lang);
+    return {
+      mode,
+      title: display.label,
+      subtitle: display.desc,
+      accessibilityLabel: t(`${display.label} temasını seç`, `Select ${display.label} theme`),
+      preview: PALETTES[mode],
+      isProTheme: isProThemeMode(mode),
+    };
+  });
 
   const devTierOptions: { id: SubscriptionTier; label: string }[] = [
-    { id: 'free', label: 'Ücretsiz' },
-    { id: 'monthly', label: 'Aylık' },
-    { id: 'yearly', label: 'Yıllık' },
-    { id: 'lifetime', label: 'Ömür Boyu' },
+    { id: 'free', label: t('Ücretsiz', 'Free') },
+    { id: 'monthly', label: t('Aylık', 'Monthly') },
+    { id: 'yearly', label: t('Yıllık', 'Yearly') },
+    { id: 'lifetime', label: t('Ömür Boyu', 'Lifetime') },
   ];
 
   const handleSelectTheme = (mode: ThemeMode, isProOnly: boolean) => {
@@ -176,13 +156,13 @@ export function SettingsModal({
         URL.revokeObjectURL(url);
       } else {
         await Share.share({
-          title: 'Butino Veri Yedeği',
+          title: t('Butino Veri Yedeği', 'Butino Data Backup'),
           message: json,
         });
       }
-      showToast('Yedek oluşturuldu');
+      showToast(t('Yedek oluşturuldu', 'Backup exported'));
     } catch {
-      showToast('Yedek oluşturulamadı');
+      showToast(t('Yedek oluşturulamadı', 'Backup export failed'));
     }
   };
 
@@ -199,7 +179,7 @@ export function SettingsModal({
       <View style={[styles.backdrop, { backgroundColor: palette.scrim }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Ayarlar penceresini kapat"
+          accessibilityLabel={t('Ayarlar penceresini kapat', 'Close settings')}
           style={StyleSheet.absoluteFill}
           onPress={handleClose}
         />
@@ -231,7 +211,7 @@ export function SettingsModal({
                   accessibilityRole="header"
                   style={[styles.headerTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}
                 >
-                  Ayarlar
+                  {t('Ayarlar', 'Settings')}
                 </Text>
                 <View
                   style={[
@@ -249,14 +229,14 @@ export function SettingsModal({
                       { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                     ]}
                   >
-                    {palette.shortTag}
+                    {getThemeDisplay(settings.themeMode, lang).badge}
                   </Text>
                 </View>
               </View>
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Ayarları kapat"
+                accessibilityLabel={t('Ayarları kapat', 'Close settings')}
                 onPress={handleClose}
                 hitSlop={10}
                 style={({ pressed }) => [
@@ -286,7 +266,7 @@ export function SettingsModal({
                     { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                   ]}
                 >
-                  GÖRÜNÜM
+                  {t('GÖRÜNÜM', 'APPEARANCE')}
                 </Text>
 
                 <View accessibilityRole="radiogroup" style={styles.themeGrid}>
@@ -391,7 +371,7 @@ export function SettingsModal({
                                   { color: palette.inkMuted, fontFamily: FONTS.ui },
                                 ]}
                               >
-                                {locked ? `${opt.subtitle} · Kilitli` : opt.subtitle}
+                                {locked ? `${opt.subtitle} · ${t('Kilitli', 'Locked')}` : opt.subtitle}
                               </Text>
                             </View>
                           </Pressable>
@@ -399,6 +379,87 @@ export function SettingsModal({
                       })}
                     </View>
                   ))}
+                </View>
+              </View>
+
+              {/* Dil Seçici — English & Türkçe */}
+              <View style={styles.section}>
+                <Text
+                  style={[
+                    styles.sectionEyebrow,
+                    { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+                  ]}
+                >
+                  {t('DİL / LANGUAGE', 'LANGUAGE / DİL')}
+                </Text>
+
+                <View
+                  style={[
+                    styles.togglesContainer,
+                    {
+                      backgroundColor: palette.bgSecondary,
+                      borderColor: palette.borderSubtle,
+                    },
+                  ]}
+                >
+                  <View style={styles.toggleRow}>
+                    <View style={styles.toggleMeta}>
+                      <Text
+                        style={[
+                          styles.toggleTitle,
+                          { color: palette.ink, fontFamily: FONTS.uiSemiBold },
+                        ]}
+                      >
+                        {t('Uygulama Dili', 'App Language')}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.toggleDesc,
+                          { color: palette.inkMuted, fontFamily: FONTS.ui },
+                        ]}
+                      >
+                        {t('Türkçe veya English anında geçiş', 'Switch between English and Turkish')}
+                      </Text>
+                    </View>
+
+                    <View style={styles.langSwitchRow}>
+                      {(['en', 'tr'] as const).map((code) => {
+                        const active = lang === code;
+                        return (
+                          <Pressable
+                            key={code}
+                            accessibilityRole="radio"
+                            accessibilityState={{ selected: active }}
+                            accessibilityLabel={code === 'en' ? 'English' : 'Türkçe'}
+                            onPress={() => setLanguage(code)}
+                            style={[
+                              styles.langPillBtn,
+                              {
+                                backgroundColor: active
+                                  ? palette.brand.primarySoft
+                                  : palette.surfaceSecondary,
+                                borderColor: active
+                                  ? palette.brand.primary
+                                  : palette.borderSubtle,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.langPillText,
+                                {
+                                  color: active ? palette.brand.primary : palette.inkMuted,
+                                  fontFamily: FONTS.monoSemiBold,
+                                },
+                              ]}
+                            >
+                              {code.toUpperCase()}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  </View>
                 </View>
               </View>
 
@@ -410,7 +471,7 @@ export function SettingsModal({
                     { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                   ]}
                 >
-                  TERCİHLER
+                  {t('TERCİHLER', 'PREFERENCES')}
                 </Text>
 
                 <View
@@ -430,7 +491,9 @@ export function SettingsModal({
                       <Pressable
                         accessibilityRole="switch"
                         accessibilityState={{ checked: item.enabled }}
-                        accessibilityLabel={`${item.title}: ${item.enabled ? 'Açık' : 'Kapalı'}`}
+                        accessibilityLabel={`${item.title}: ${
+                          item.enabled ? t('Açık', 'On') : t('Kapalı', 'Off')
+                        }`}
                         onPress={item.onPress}
                         style={({ pressed }) => [
                           styles.toggleRow,
@@ -488,7 +551,7 @@ export function SettingsModal({
                               },
                             ]}
                           >
-                            {item.enabled ? 'AÇIK' : 'KAPALI'}
+                            {item.enabled ? t('AÇIK', 'ON') : t('KAPALI', 'OFF')}
                           </Text>
                         </View>
                       </Pressable>
@@ -515,12 +578,17 @@ export function SettingsModal({
                       { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                     ]}
                   >
-                    Tamamlanan {stats.completedCount} görev silinsin mi?
+                    {t(
+                      `Tamamlanan ${stats.completedCount} görev silinsin mi?`,
+                      `Delete ${stats.completedCount} completed ${
+                        stats.completedCount === 1 ? 'task' : 'tasks'
+                      }?`
+                    )}
                   </Text>
                   <View style={styles.confirmClearActions}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Temizlemeyi iptal et"
+                      accessibilityLabel={t('Temizlemeyi iptal et', 'Cancel clear')}
                       onPress={() => {
                         void triggerSelectHaptic(settings.hapticsEnabled);
                         setConfirmClearOpen(false);
@@ -541,13 +609,16 @@ export function SettingsModal({
                           { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                         ]}
                       >
-                        Vazgeç
+                        {t('Vazgeç', 'Cancel')}
                       </Text>
                     </Pressable>
 
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Tamamlanan görevleri kalıcı olarak temizle"
+                      accessibilityLabel={t(
+                        'Tamamlanan görevleri kalıcı olarak temizle',
+                        'Permanently clear completed tasks'
+                      )}
                       onPress={() => {
                         setConfirmClearOpen(false);
                         onClearCompleted();
@@ -568,7 +639,7 @@ export function SettingsModal({
                           { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                         ]}
                       >
-                        Temizle
+                        {t('Temizle', 'Clear')}
                       </Text>
                     </Pressable>
                   </View>
@@ -578,8 +649,11 @@ export function SettingsModal({
                   accessibilityRole="button"
                   accessibilityLabel={
                     hasCompleted
-                      ? `Tamamlanan ${stats.completedCount} görevi temizle`
-                      : 'Temizlenecek tamamlanmış görev yok'
+                      ? t(
+                          `Tamamlanan ${stats.completedCount} görevi temizle`,
+                          `Clear ${stats.completedCount} completed tasks`
+                        )
+                      : t('Temizlenecek tamamlanmış görev yok', 'No completed tasks to clear')
                   }
                   accessibilityState={{ disabled: !hasCompleted }}
                   disabled={!hasCompleted}
@@ -605,7 +679,7 @@ export function SettingsModal({
                       { color: palette.danger, fontFamily: FONTS.uiBold },
                     ]}
                   >
-                    Tamamlananları Temizle
+                    {t('Tamamlananları Temizle', 'Clear Completed')}
                   </Text>
                   <View
                     style={[
@@ -637,7 +711,7 @@ export function SettingsModal({
                     { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                   ]}
                 >
-                  VERİ & HAKKINDA
+                  {t('VERİ & HAKKINDA', 'DATA & ABOUT')}
                 </Text>
 
                 <View
@@ -651,11 +725,7 @@ export function SettingsModal({
                 >
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={
-                      isPro
-                        ? 'Verileri JSON olarak yedekle'
-                        : 'Verileri JSON olarak yedekle (Butino Pro)'
-                    }
+                    accessibilityLabel={t('Verileri JSON olarak yedekle', 'Export data as JSON')}
                     onPress={() => void handleExportBackup()}
                     style={({ pressed }) => [
                       styles.toggleRow,
@@ -669,7 +739,7 @@ export function SettingsModal({
                           { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                         ]}
                       >
-                        Verileri Yedekle (JSON)
+                        {t('Verileri Yedekle (JSON)', 'Backup Data (JSON)')}
                       </Text>
                       <Text
                         style={[
@@ -677,7 +747,10 @@ export function SettingsModal({
                           { color: palette.inkMuted, fontFamily: FONTS.ui },
                         ]}
                       >
-                        Görevler, odak geçmişi ve oturum günlüğü
+                        {t(
+                          'Görevler, odak geçmişi ve oturum günlüğü',
+                          'Tasks, focus history, and session log'
+                        )}
                       </Text>
                     </View>
 
@@ -697,7 +770,7 @@ export function SettingsModal({
                             { color: palette.brand.primary, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          DIŞA AKTAR
+                          {t('DIŞA AKTAR', 'EXPORT')}
                         </Text>
                       </View>
                     ) : (
@@ -757,7 +830,7 @@ export function SettingsModal({
                         { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
                       ]}
                     >
-                      Geliştirici Araçları
+                      {t('Geliştirici Araçları', 'Developer Tools')}
                     </Text>
                     <Text
                       style={[
@@ -787,7 +860,7 @@ export function SettingsModal({
                             { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                           ]}
                         >
-                          TANITIM HİKAYESİ
+                          {t('TANITIM HİKAYESİ', 'ONBOARDING STORY')}
                         </Text>
                       </View>
 
@@ -817,7 +890,7 @@ export function SettingsModal({
                               { color: palette.brand.primary, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
-                            Hikayeyi Önizle
+                            {t('Hikayeyi Önizle', 'Preview Story')}
                           </Text>
                         </Pressable>
 
@@ -846,7 +919,7 @@ export function SettingsModal({
                               { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
-                            Baştan Başlat
+                            {t('Baştan Başlat', 'Restart')}
                           </Text>
                         </Pressable>
                       </View>
@@ -875,7 +948,7 @@ export function SettingsModal({
                               { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
-                            Durumu Sıfırla
+                            {t('Durumu Sıfırla', 'Reset State')}
                           </Text>
                           <Text
                             style={[
@@ -883,7 +956,7 @@ export function SettingsModal({
                               { color: palette.inkMuted, fontFamily: FONTS.ui },
                             ]}
                           >
-                            İlk açılış durumuna döndür
+                            {t('İlk açılış durumuna döndür', 'Restore first-launch state')}
                           </Text>
                         </View>
 
@@ -911,7 +984,7 @@ export function SettingsModal({
                               },
                             ]}
                           >
-                            {onboardingCompleted ? 'Tamamlandı' : 'İlk Giriş'}
+                            {onboardingCompleted ? t('Tamamlandı', 'Completed') : t('İlk Giriş', 'First Launch')}
                           </Text>
                         </View>
                       </Pressable>
@@ -941,7 +1014,7 @@ export function SettingsModal({
                               { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                             ]}
                           >
-                            Açılışta Zorla Göster
+                            {t('Açılışta Zorla Göster', 'Force Show on Boot')}
                           </Text>
                           <Text
                             style={[
@@ -949,7 +1022,7 @@ export function SettingsModal({
                               { color: palette.inkMuted, fontFamily: FONTS.ui },
                             ]}
                           >
-                            Her yenilemede hikayeyi otomatik aç
+                            {t('Her yenilemede hikayeyi otomatik aç', 'Auto-open story on reload')}
                           </Text>
                         </View>
 
@@ -985,7 +1058,7 @@ export function SettingsModal({
                               },
                             ]}
                           >
-                            {devForceShow ? 'AÇIK' : 'KAPALI'}
+                            {devForceShow ? t('AÇIK', 'ON') : t('KAPALI', 'OFF')}
                           </Text>
                         </View>
                       </Pressable>
@@ -1098,6 +1171,24 @@ export function SettingsModal({
 }
 
 const styles = StyleSheet.create({
+  langSwitchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  langPillBtn: {
+    minWidth: 42,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  langPillText: {
+    fontSize: 11,
+    letterSpacing: 0.6,
+  },
   backdrop: {
     flex: 1,
     justifyContent: 'center',

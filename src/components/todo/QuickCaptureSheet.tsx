@@ -9,6 +9,7 @@ import {
 import { PlusPixelIcon } from '@/components/icons/RetroIcons';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
+import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
@@ -27,6 +28,7 @@ function QuickCaptureForm({
   onCapture,
 }: QuickCaptureSheetProps) {
   const { palette, settings } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [text, setText] = useState('');
@@ -56,7 +58,7 @@ function QuickCaptureForm({
   const handleSubmit = () => {
     const trimmed = text.trim();
     if (!trimmed) {
-      setError('Önce kısa bir fikir veya görev yaz.');
+      setError(t('Önce kısa bir fikir veya görev yaz.', 'Type a quick idea or task first.'));
       return;
     }
 
@@ -80,7 +82,10 @@ function QuickCaptureForm({
           { color: palette.inkMuted, fontFamily: FONTS.ui },
         ]}
       >
-        Odağını bölmeden bugünün görev listesine eklenir.
+        {t(
+          'Odağını bölmeden bugünün görev listesine eklenir.',
+          "Added straight to today's task list without breaking focus."
+        )}
       </Text>
 
       <View
@@ -101,12 +106,12 @@ function QuickCaptureForm({
           }}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder="Aklındaki fikri yaz..."
+          placeholder={t('Aklındaki fikri yaz...', 'Write down your idea...')}
           placeholderTextColor={palette.inkSubtle}
           maxLength={120}
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
-          accessibilityLabel="Hızlı yakala metin girişi"
+          accessibilityLabel={t('Hızlı yakala metin girişi', 'Quick capture text input')}
           style={[
             styles.input,
             Platform.OS === 'web' && styles.webInput,
@@ -126,7 +131,7 @@ function QuickCaptureForm({
       <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
         <BevelButton
           accessibilityRole="button"
-          accessibilityLabel="Vazgeç"
+          accessibilityLabel={t('Vazgeç', 'Cancel')}
           onPress={onClose}
           backgroundColor={palette.surfaceSecondary}
           pressedBackgroundColor={palette.surfaceInteractive}
@@ -139,13 +144,13 @@ function QuickCaptureForm({
               { color: palette.inkMuted, fontFamily: FONTS.uiBold },
             ]}
           >
-            Vazgeç
+            {t('Vazgeç', 'Cancel')}
           </Text>
         </BevelButton>
 
         <BevelButton
           accessibilityRole="button"
-          accessibilityLabel="Listeye Ekle"
+          accessibilityLabel={t('Listeye Ekle', 'Add to List')}
           onPress={handleSubmit}
           backgroundColor={palette.brand.primary}
           pressedBackgroundColor={palette.brand.primaryPressed}
@@ -158,7 +163,7 @@ function QuickCaptureForm({
               { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
             ]}
           >
-            Listeye Ekle
+            {t('Listeye Ekle', 'Add to List')}
           </Text>
         </BevelButton>
       </View>
@@ -175,6 +180,7 @@ export function QuickCaptureSheet({
   onCapture,
 }: QuickCaptureSheetProps) {
   const { palette } = useAppTheme();
+  const { t } = useI18n();
   const [prevVisible, setPrevVisible] = useState(visible);
   const [sessionId, setSessionId] = useState(0);
 
@@ -189,10 +195,10 @@ export function QuickCaptureSheet({
     <InteractiveBottomSheet
       visible={visible}
       onClose={onClose}
-      title="Hızlı Yakala"
+      title={t('Hızlı Yakala', 'Quick Capture')}
       headerIcon={<PlusPixelIcon size={14} color={palette.inkMuted} />}
       maxWidth={460}
-      accessibilityLabel="Hızlı Yakala penceresi"
+      accessibilityLabel={t('Hızlı Yakala penceresi', 'Quick Capture sheet')}
     >
       <QuickCaptureForm
         key={`quick-capture-${sessionId}`}

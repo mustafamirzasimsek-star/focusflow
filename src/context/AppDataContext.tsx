@@ -11,6 +11,7 @@ import { AppState } from 'react-native';
 import type { CompletedSessionSummary } from '@/components/pomodoro/FocusCompleteModal';
 import type { ToastState } from '@/components/ui/SaveToast';
 import { useAuth } from '@/context/AuthContext';
+import { translateText } from '@/i18n/core';
 import {
   deleteCloudTodo,
   deleteCompletedCloudTodos,
@@ -192,6 +193,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     focusedTodoId,
     focusHistory,
     userId,
+    language: settings.language,
     hapticsEnabled: settings.hapticsEnabled,
     soundEnabled: settings.soundEnabled,
   });
@@ -206,6 +208,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       focusedTodoId,
       focusHistory,
       userId,
+      language: settings.language,
       hapticsEnabled: settings.hapticsEnabled,
       soundEnabled: settings.soundEnabled,
     };
@@ -218,6 +221,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     focusedTodoId,
     focusHistory,
     userId,
+    settings.language,
     settings.hapticsEnabled,
     settings.soundEnabled,
   ]);
@@ -350,9 +354,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (userId) {
         runCloudTask(() => upsertCloudTodos(userId, [newTodo]));
       }
-      showToast('Görev kaydedildi');
+      showToast(translateText(settings.language, 'Görev kaydedildi', 'Task saved'));
     },
-    [settings.hapticsEnabled, settings.soundEnabled, commitTodos, userId, runCloudTask, showToast]
+    [
+      settings.language,
+      settings.hapticsEnabled,
+      settings.soundEnabled,
+      commitTodos,
+      userId,
+      runCloudTask,
+      showToast,
+    ]
   );
 
   const updateTodo = useCallback(
@@ -379,9 +391,17 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         const target = updatedItem;
         runCloudTask(() => upsertCloudTodos(userId, [target]));
       }
-      showToast('Görev güncellendi');
+      showToast(translateText(settings.language, 'Görev güncellendi', 'Task updated'));
     },
-    [settings.hapticsEnabled, settings.soundEnabled, commitTodos, userId, runCloudTask, showToast]
+    [
+      settings.language,
+      settings.hapticsEnabled,
+      settings.soundEnabled,
+      commitTodos,
+      userId,
+      runCloudTask,
+      showToast,
+    ]
   );
 
   const toggleTodo = useCallback(
@@ -417,10 +437,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (completing) {
-        showToast('Görev tamamlandı');
+        showToast(translateText(settings.language, 'Görev tamamlandı', 'Task completed'));
       }
     },
-    [todos, settings.hapticsEnabled, settings.soundEnabled, commitTodos, userId, runCloudTask, showToast]
+    [
+      todos,
+      settings.language,
+      settings.hapticsEnabled,
+      settings.soundEnabled,
+      commitTodos,
+      userId,
+      runCloudTask,
+      showToast,
+    ]
   );
 
   const toggleSubtask = useCallback(
@@ -454,9 +483,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (userId) {
         runCloudTask(() => deleteCloudTodo(userId, id));
       }
-      showToast('Görev silindi', true);
+      showToast(translateText(settings.language, 'Görev silindi', 'Task deleted'), true);
     },
-    [settings.hapticsEnabled, settings.soundEnabled, userId, runCloudTask, showToast]
+    [settings.language, settings.hapticsEnabled, settings.soundEnabled, userId, runCloudTask, showToast]
   );
 
   const clearCompleted = useCallback(() => {
@@ -471,8 +500,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (userId) {
       runCloudTask(() => deleteCompletedCloudTodos(userId));
     }
-    showToast('Tamamlananlar temizlendi', true);
-  }, [settings.hapticsEnabled, settings.soundEnabled, userId, runCloudTask, showToast]);
+    showToast(
+      translateText(settings.language, 'Tamamlananlar temizlendi', 'Completed tasks cleared'),
+      true
+    );
+  }, [settings.language, settings.hapticsEnabled, settings.soundEnabled, userId, runCloudTask, showToast]);
 
   const undoLastDelete = useCallback(() => {
     const snapshot = undoSnapshotRef.current;
@@ -501,6 +533,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         focusedTodoId: curFocusedId,
         focusHistory: curHistory,
         userId: curUserId,
+        language: curLang,
         hapticsEnabled,
         soundEnabled,
       } = latestRef.current;
@@ -622,9 +655,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         showToast(
           curPhase === 'odak'
             ? nextPhase === 'uzun_mola'
-              ? 'Odak tamamlandı · Uzun mola hazır'
-              : 'Odak tamamlandı'
-            : 'Mola bitti'
+              ? translateText(
+                  curLang,
+                  'Odak tamamlandı · Uzun mola hazır',
+                  'Focus complete · Long break ready'
+                )
+              : translateText(curLang, 'Odak tamamlandı', 'Focus complete')
+            : translateText(curLang, 'Mola bitti', 'Break finished')
         );
       }
     },
@@ -739,9 +776,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         [phase]: validMinutes,
       }));
       setRemainingSeconds(validMinutes * 60);
-      showToast(`Özel süre · ${validMinutes} dk`);
+      showToast(
+        translateText(
+          settings.language,
+          `Özel süre · ${validMinutes} dk`,
+          `Custom duration · ${validMinutes} min`
+        )
+      );
     },
-    [phase, settings.hapticsEnabled, settings.soundEnabled, showToast]
+    [phase, settings.language, settings.hapticsEnabled, settings.soundEnabled, showToast]
   );
 
   const logManualFocusMinutes = useCallback(
@@ -752,6 +795,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         preset: curPreset,
         focusedTodoId: curFocusedId,
         userId: curUserId,
+        language: curLang,
         hapticsEnabled,
         soundEnabled,
       } = latestRef.current;
@@ -829,7 +873,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         });
       }
 
-      showToast(`Kronometre kaydedildi · ${safeMinutes} dk`);
+      showToast(
+        translateText(
+          curLang,
+          `Kronometre kaydedildi · ${safeMinutes} dk`,
+          `Stopwatch logged · ${safeMinutes} min`
+        )
+      );
     },
     [commitTodos, runCloudTask, showToast]
   );

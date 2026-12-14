@@ -22,6 +22,8 @@ import {
   TrashPixelIcon,
   UndoPixelIcon,
 } from '@/components/icons/RetroIcons';
+import { getCategoryLabel, getScheduleLabel } from '@/i18n/core';
+import { useI18n } from '@/i18n/useI18n';
 import {
   GESTURE_THRESHOLDS,
   MOTION_DURATIONS,
@@ -65,15 +67,14 @@ export function TodoItemCard({
   onToggleSubtask,
 }: TodoItemCardProps) {
   const { palette, settings } = useAppTheme();
+  const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const [subtasksExpanded, setSubtasksExpanded] = useState(false);
 
   const subtaskProgress = getSubtaskProgress(item);
   const scheduleBadgeLabel =
-    item.schedule === 'tomorrow'
-      ? 'Yarın'
-      : item.schedule === 'someday'
-      ? 'Sonra'
+    item.schedule === 'tomorrow' || item.schedule === 'someday'
+      ? getScheduleLabel(item.schedule, lang)
       : null;
 
   const category = CATEGORY_MAP[item.category];
@@ -385,7 +386,7 @@ export function TodoItemCard({
                   { color: completeRailInk, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {item.completed ? 'Geri Al' : 'Tamamla'}
+                {item.completed ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
               </Text>
             </Animated.View>
           </Animated.View>
@@ -409,7 +410,7 @@ export function TodoItemCard({
                   { color: palette.danger, fontFamily: FONTS.uiBold },
                 ]}
               >
-                Sil
+                {t('Sil', 'Delete')}
               </Text>
               <TrashPixelIcon size={15} color={palette.danger} />
             </Animated.View>
@@ -470,7 +471,7 @@ export function TodoItemCard({
                   {/* Görev metni (dokunarak düzenle) */}
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`Görevi düzenle: ${item.title}`}
+                    accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
                     onPress={() => onEdit(item)}
                     style={styles.textPressable}
                   >
@@ -505,7 +506,7 @@ export function TodoItemCard({
                             { color: palette.inkSubtle, fontFamily: FONTS.uiMedium },
                           ]}
                         >
-                          {category.label}
+                          {getCategoryLabel(category.id, lang)}
                         </Text>
 
                         {scheduleBadgeLabel ? (
@@ -533,7 +534,10 @@ export function TodoItemCard({
                           <Pressable
                             accessibilityRole="button"
                             accessibilityState={{ expanded: subtasksExpanded }}
-                            accessibilityLabel={`Alt adımlar: ${subtaskProgress.done}/${subtaskProgress.total}`}
+                            accessibilityLabel={t(
+                              `Alt adımlar: ${subtaskProgress.done}/${subtaskProgress.total}`,
+                              `Subtasks: ${subtaskProgress.done}/${subtaskProgress.total}`
+                            )}
                             onPress={() => {
                               void triggerSelectHaptic(settings.hapticsEnabled);
                               setSubtasksExpanded((prev) => !prev);
@@ -610,7 +614,10 @@ export function TodoItemCard({
                     {!item.completed && onFocus ? (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="Bu görevde Pomodoro başlat"
+                        accessibilityLabel={t(
+                          'Bu görevde Pomodoro başlat',
+                          'Start Pomodoro for this task'
+                        )}
                         onPress={() => onFocus(item)}
                         hitSlop={6}
                         style={({ pressed }) => [
@@ -629,7 +636,7 @@ export function TodoItemCard({
 
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Görevi sil"
+                      accessibilityLabel={t('Görevi sil', 'Delete task')}
                       onPress={() => onDelete(item.id)}
                       hitSlop={6}
                       style={styles.deleteBtn}
@@ -654,7 +661,7 @@ export function TodoItemCard({
                         key={sub.id}
                         accessibilityRole="checkbox"
                         accessibilityState={{ checked: sub.done }}
-                        accessibilityLabel={`Alt adım: ${sub.title}`}
+                        accessibilityLabel={t(`Alt adım: ${sub.title}`, `Subtask: ${sub.title}`)}
                         onPress={() => {
                           void triggerSelectHaptic(settings.hapticsEnabled);
                           onToggleSubtask?.(item.id, sub.id);

@@ -1,3 +1,5 @@
+import type { AppLanguage } from '@/i18n/core';
+
 export type OnboardingSceneId =
   | 'welcome'
   | 'tasks'
@@ -15,7 +17,7 @@ export interface OnboardingScene {
   mascotAccessibilityLabel: string;
 }
 
-export const ONBOARDING_SCENES: OnboardingScene[] = [
+export const ONBOARDING_SCENES_TR: OnboardingScene[] = [
   {
     id: 'welcome',
     eyebrow: 'BUTINO',
@@ -70,3 +72,65 @@ export const ONBOARDING_SCENES: OnboardingScene[] = [
     mascotAccessibilityLabel: 'Buti maskotu başlamaya hazır olduğunu gösteriyor',
   },
 ];
+
+export const ONBOARDING_SCENES_EN: OnboardingScene[] = [
+  {
+    id: 'welcome',
+    eyebrow: 'BUTINO',
+    title: "Hi! Let's get started.",
+    description:
+      'Everything you need to organize your plans and stay deeply focused is right here.',
+    primaryLabel: "Let's Start",
+    mascotAccessibilityLabel: 'Buti mascot waving hello',
+  },
+  {
+    id: 'tasks',
+    eyebrow: 'TASKS',
+    title: 'Organize your plans.',
+    description:
+      'Sort tasks by category, set clear priorities, and complete them with a single swipe.',
+    primaryLabel: 'Continue',
+    mascotAccessibilityLabel: 'Buti mascot pointing to a task card',
+  },
+  {
+    id: 'focus',
+    eyebrow: 'FOCUS TIMER',
+    title: 'Find your focus.',
+    description:
+      'Pick 15, 25, 50 min or enter any custom duration to lock into your work.',
+    primaryLabel: 'Continue',
+    mascotAccessibilityLabel: 'Buti mascot calmly focused',
+  },
+  {
+    id: 'breaks',
+    eyebrow: 'BREAK RHYTHM',
+    title: "Don't forget to rest.",
+    description:
+      'Recharge with short and long breaks, then jump right back in whenever you are ready.',
+    primaryLabel: 'Continue',
+    mascotAccessibilityLabel: 'Buti mascot resting eyes on a break',
+  },
+  {
+    id: 'progress',
+    eyebrow: 'PROGRESS',
+    title: 'Small steps, real momentum.',
+    description:
+      'Track completed tasks, daily focus cycles, and total focus time in one calm view.',
+    primaryLabel: 'Continue',
+    mascotAccessibilityLabel: 'Buti mascot smiling at daily progress',
+  },
+  {
+    id: 'finish',
+    eyebrow: 'READY',
+    title: "You're all set!",
+    description: 'Start building your own calm, focused rhythm now.',
+    primaryLabel: 'Open Butino',
+    mascotAccessibilityLabel: 'Buti mascot ready to begin',
+  },
+];
+
+export const ONBOARDING_SCENES = ONBOARDING_SCENES_TR;
+
+export function getOnboardingScenes(lang: AppLanguage): OnboardingScene[] {
+  return lang === 'en' ? ONBOARDING_SCENES_EN : ONBOARDING_SCENES_TR;
+}

@@ -44,6 +44,7 @@ import { QuickCaptureSheet } from '@/components/todo/QuickCaptureSheet';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useI18n } from '@/i18n/useI18n';
 import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import {
@@ -70,10 +71,42 @@ import {
 } from '@/utils/pomodoroHelpers';
 import { playSoundEffect } from '@/utils/soundEffects';
 
-const PHASE_TABS: { id: PomodoroPhase; label: string; idle: string; active: string }[] = [
-  { id: 'odak', label: 'Odak', idle: 'Hazır', active: 'Odakta' },
-  { id: 'kisa_mola', label: 'Kısa', idle: 'Kısa Mola', active: 'Molada' },
-  { id: 'uzun_mola', label: 'Uzun', idle: 'Uzun Mola', active: 'Dinlenme' },
+const PHASE_TABS: {
+  id: PomodoroPhase;
+  labelTr: string;
+  labelEn: string;
+  idleTr: string;
+  idleEn: string;
+  activeTr: string;
+  activeEn: string;
+}[] = [
+  {
+    id: 'odak',
+    labelTr: 'Odak',
+    labelEn: 'Focus',
+    idleTr: 'Hazır',
+    idleEn: 'Ready',
+    activeTr: 'Odakta',
+    activeEn: 'Focusing',
+  },
+  {
+    id: 'kisa_mola',
+    labelTr: 'Kısa',
+    labelEn: 'Short',
+    idleTr: 'Kısa Mola',
+    idleEn: 'Short Break',
+    activeTr: 'Molada',
+    activeEn: 'On Break',
+  },
+  {
+    id: 'uzun_mola',
+    labelTr: 'Uzun',
+    labelEn: 'Long',
+    idleTr: 'Uzun Mola',
+    idleEn: 'Long Break',
+    activeTr: 'Dinlenme',
+    activeEn: 'Resting',
+  },
 ];
 
 const DIAL_SIZE = 224;
@@ -89,6 +122,7 @@ function getPresetMinutesForPhase(preset: PomodoroPreset, phase: PomodoroPhase):
 
 export default function PomodoroScreen() {
   const { palette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const { isPro } = useSubscription();
   const {
@@ -367,14 +401,16 @@ export default function PomodoroScreen() {
                     { color: palette.inkSubtle, fontFamily: FONTS.monoMedium },
                   ]}
                 >
-                  {instrumentMode === 'stopwatch' ? 'SERBEST KRONOMETRE' : 'ODAK ZAMANLAYICI'}
+                  {instrumentMode === 'stopwatch'
+                    ? t('SERBEST KRONOMETRE', 'FREE STOPWATCH')
+                    : t('ODAK ZAMANLAYICI', 'FOCUS TIMER')}
                 </Text>
               </View>
             </View>
 
             <View style={styles.headerActions}>
               <BevelButton
-                accessibilityLabel="Temayı değiştir"
+                accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 backgroundColor={palette.surface}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={toggleThemeMode}
@@ -383,7 +419,7 @@ export default function PomodoroScreen() {
                 <ThemeConsoleIcon size={17} color={palette.ink} />
               </BevelButton>
               <BevelButton
-                accessibilityLabel="Sistem ayarları"
+                accessibilityLabel={t('Sistem ayarları', 'Settings')}
                 backgroundColor={palette.surface}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={openSettings}
@@ -468,7 +504,7 @@ export default function PomodoroScreen() {
                       },
                     ]}
                   >
-                    Kronometre
+                    {t('Kronometre', 'Stopwatch')}
                   </Text>
                   <ProBadge active={isPro} size="xs" />
                 </View>
@@ -537,7 +573,7 @@ export default function PomodoroScreen() {
                         },
                       ]}
                     >
-                      {item.label}
+                      {t(item.labelTr, item.labelEn)}
                     </Text>
                   </Pressable>
                 );
@@ -593,8 +629,11 @@ export default function PomodoroScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={
                     isRunning
-                      ? `Kalan süre ${formattedTime}`
-                      : `Süre ${formattedTime}, özel dakika belirlemek için dokunun`
+                      ? t(`Kalan süre ${formattedTime}`, `Time remaining ${formattedTime}`)
+                      : t(
+                          `Süre ${formattedTime}, özel dakika belirlemek için dokunun`,
+                          `Duration ${formattedTime}, tap to set custom minutes`
+                        )
                   }
                   style={({ pressed }) => [
                     styles.clockOverlay,
@@ -621,7 +660,9 @@ export default function PomodoroScreen() {
                       { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
                     ]}
                   >
-                    {isRunning ? currentTab.active : currentTab.idle}
+                    {isRunning
+                      ? t(currentTab.activeTr, currentTab.activeEn)
+                      : t(currentTab.idleTr, currentTab.idleEn)}
                   </Text>
                 </Pressable>
               </View>
@@ -636,7 +677,7 @@ export default function PomodoroScreen() {
                       key={p.id}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={`${chipMinutes} dakika`}
+                      accessibilityLabel={t(`${chipMinutes} dakika`, `${chipMinutes} minutes`)}
                       onPress={() => handlePresetSelect(p)}
                       style={[
                         styles.presetChip,
@@ -656,7 +697,7 @@ export default function PomodoroScreen() {
                           },
                         ]}
                       >
-                        {chipMinutes} dk
+                        {chipMinutes} {t('dk', 'min')}
                       </Text>
                     </Pressable>
                   );
@@ -665,7 +706,7 @@ export default function PomodoroScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ selected: isCustomActive }}
-                  accessibilityLabel="Özel süre gir"
+                  accessibilityLabel={t('Özel süre gir', 'Enter custom duration')}
                   onPress={handleToggleCustomEditor}
                   style={[
                     styles.presetChip,
@@ -685,7 +726,9 @@ export default function PomodoroScreen() {
                       },
                     ]}
                   >
-                    {customDurationMinutes !== null ? `Özel · ${customDurationMinutes} dk` : 'Özel'}
+                    {customDurationMinutes !== null
+                      ? t(`Özel · ${customDurationMinutes} dk`, `Custom · ${customDurationMinutes} min`)
+                      : t('Özel', 'Custom')}
                   </Text>
                 </Pressable>
               </View>
@@ -714,13 +757,13 @@ export default function PomodoroScreen() {
                           setCustomInputText(text.replace(/[^0-9]/g, '').slice(0, 3));
                           if (customError) setCustomError(false);
                         }}
-                        placeholder="dk (1-180)"
+                        placeholder={t('dk (1-180)', 'min (1-180)')}
                         placeholderTextColor={palette.inkSubtle}
                         keyboardType="number-pad"
                         returnKeyType="done"
                         maxLength={3}
                         onSubmitEditing={handleApplyCustomDuration}
-                        accessibilityLabel="Özel süre dakika girişi"
+                        accessibilityLabel={t('Özel süre dakika girişi', 'Custom duration in minutes')}
                         style={[
                           styles.customInput,
                           NUMERIC_TEXT_STYLE,
@@ -730,7 +773,7 @@ export default function PomodoroScreen() {
                     </View>
 
                     <BevelButton
-                      accessibilityLabel="Özel süreyi uygula"
+                      accessibilityLabel={t('Özel süreyi uygula', 'Apply custom duration')}
                       onPress={handleApplyCustomDuration}
                       backgroundColor={phaseAccent}
                       pressedBackgroundColor={phasePressedAccent}
@@ -743,13 +786,13 @@ export default function PomodoroScreen() {
                           { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                         ]}
                       >
-                        Uygula
+                        {t('Uygula', 'Apply')}
                       </Text>
                     </BevelButton>
 
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Özel süre girişini kapat"
+                      accessibilityLabel={t('Özel süre girişini kapat', 'Close custom duration input')}
                       onPress={closeCustomEditor}
                       hitSlop={6}
                       style={[
@@ -772,7 +815,10 @@ export default function PomodoroScreen() {
                         { color: palette.danger, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      {MIN_CUSTOM_MINUTES}–{MAX_CUSTOM_MINUTES} dk arası bir sayı girin
+                      {t(
+                        `${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} dk arası bir sayı girin`,
+                        `Enter a number between ${MIN_CUSTOM_MINUTES}–${MAX_CUSTOM_MINUTES} min`
+                      )}
                     </Text>
                   ) : null}
                 </Animated.View>
@@ -810,7 +856,7 @@ export default function PomodoroScreen() {
                     { color: palette.inkMuted, fontFamily: FONTS.monoMedium },
                   ]}
                 >
-                  Bugün ·
+                  {t('Bugün ·', 'Today ·')}
                 </Text>
                 <Text
                   style={[
@@ -819,7 +865,7 @@ export default function PomodoroScreen() {
                     { color: palette.ink, fontFamily: FONTS.numeric },
                   ]}
                 >
-                  {dailyStats.totalFocusMinutes} dk
+                  {dailyStats.totalFocusMinutes} {t('dk', 'min')}
                 </Text>
               </View>
             </View>
@@ -856,7 +902,7 @@ export default function PomodoroScreen() {
 
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Odaklanılan görevi tamamla"
+                  accessibilityLabel={t('Odaklanılan görevi tamamla', 'Complete linked task')}
                   onPress={() => toggleTodo(focusedTodo.id)}
                   hitSlop={6}
                   style={[
@@ -878,7 +924,7 @@ export default function PomodoroScreen() {
             ) : (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Odaklanılacak görev bağla"
+                accessibilityLabel={t('Odaklanılacak görev bağla', 'Link a focus task')}
                 onPress={() => setPickerOpen(true)}
                 style={styles.emptyFocusHit}
               >
@@ -888,7 +934,7 @@ export default function PomodoroScreen() {
                     { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
                   ]}
                 >
-                  + Görev bağla
+                  {t('+ Görev bağla', '+ Link task')}
                 </Text>
               </Pressable>
             )}
@@ -897,7 +943,7 @@ export default function PomodoroScreen() {
           {/* Başparmak Bölgesi Donanım Kontrol Güvertesi */}
           <View style={styles.controlsRow}>
             <BevelButton
-              accessibilityLabel="Sayacı sıfırla"
+              accessibilityLabel={t('Sayacı sıfırla', 'Reset timer')}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
               onPress={resetTimer}
@@ -907,7 +953,9 @@ export default function PomodoroScreen() {
             </BevelButton>
 
             <BevelButton
-              accessibilityLabel={isRunning ? 'Sayacı duraklat' : 'Sayacı başlat'}
+              accessibilityLabel={
+                isRunning ? t('Sayacı duraklat', 'Pause timer') : t('Sayacı başlat', 'Start timer')
+              }
               onPress={handleStartOrPause}
               backgroundColor={phaseAccent}
               pressedBackgroundColor={phasePressedAccent}
@@ -929,12 +977,12 @@ export default function PomodoroScreen() {
                   { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {isRunning ? 'Duraklat' : 'Başlat'}
+                {isRunning ? t('Duraklat', 'Pause') : t('Başlat', 'Start')}
               </Text>
             </BevelButton>
 
             <BevelButton
-              accessibilityLabel="Sonraki aşamaya geç"
+              accessibilityLabel={t('Sonraki aşamaya geç', 'Skip to next phase')}
               backgroundColor={palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
               onPress={skipPhase}
@@ -948,7 +996,10 @@ export default function PomodoroScreen() {
           {/* Dikkat Dağıtmayan Hızlı Fikir Yakalama Çipi */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Aklına gelen fikri hızlıca görev olarak yakala"
+            accessibilityLabel={t(
+              'Aklına gelen fikri hızlıca görev olarak yakala',
+              'Quickly capture a thought as a task'
+            )}
             onPress={() => {
               void triggerSelectHaptic(settings.hapticsEnabled);
               void playSoundEffect('click', settings.soundEnabled);
@@ -968,7 +1019,7 @@ export default function PomodoroScreen() {
                 { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
               ]}
             >
-              + Aklına gelen fikri yakala
+              {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
             </Text>
           </Pressable>
         </ScrollView>

@@ -14,6 +14,7 @@ import {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import type { AppLanguage } from '@/i18n/core';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
 import { PALETTES, type Palette } from '@/theme/tokens';
 import type { SystemSettings, ThemeMode } from '@/types/todo';
@@ -33,6 +34,8 @@ interface ThemeContextValue {
   toggleCrt: () => void;
   toggleHaptics: () => void;
   toggleSound: () => void;
+  setLanguage: (lang: AppLanguage) => void;
+  toggleLanguage: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
@@ -141,6 +144,24 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     });
   }, [settings.hapticsEnabled, updateSettings]);
 
+  const setLanguage = useCallback(
+    (language: AppLanguage) => {
+      void triggerSelectHaptic(settings.hapticsEnabled);
+      void playSoundEffect('click', settings.soundEnabled);
+      updateSettings((prev) => ({ ...prev, language }));
+    },
+    [settings.hapticsEnabled, settings.soundEnabled, updateSettings]
+  );
+
+  const toggleLanguage = useCallback(() => {
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+    updateSettings((prev) => ({
+      ...prev,
+      language: prev.language === 'tr' ? 'en' : 'tr',
+    }));
+  }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
+
   const value = useMemo<ThemeContextValue>(
     () => ({
       palette: PALETTES[settings.themeMode],
@@ -152,6 +173,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       toggleCrt,
       toggleHaptics,
       toggleSound,
+      setLanguage,
+      toggleLanguage,
     }),
     [
       settings,
@@ -162,6 +185,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       toggleCrt,
       toggleHaptics,
       toggleSound,
+      setLanguage,
+      toggleLanguage,
     ]
   );
 

@@ -16,6 +16,7 @@ import {
 } from '@/components/icons/RetroIcons';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
+import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, PALETTES, RADIUS, SPACING } from '@/theme/tokens';
@@ -45,6 +46,7 @@ export function ConsoleHeader({
   scrollY,
 }: ConsoleHeaderProps) {
   const { palette, themeProgress, toggleThemeMode } = useAppTheme();
+  const { lang, t } = useI18n();
   const { syncStatus } = useAppData();
   const { reducedMotion } = useMotionPreference();
 
@@ -174,7 +176,7 @@ export function ConsoleHeader({
       : palette.inkSubtle;
 
   const allCompleted = stats.totalCount > 0 && stats.completedCount === stats.totalCount;
-  const greetingText = getGreetingTr(new Date().getHours());
+  const greetingText = getGreetingTr(new Date().getHours(), lang);
   const completionRatio =
     stats.totalCount > 0 ? Math.min(1, Math.max(0, stats.completedCount / stats.totalCount)) : 0;
   const progressPercent = `${Math.round(completionRatio * 100)}%` as const;
@@ -245,7 +247,10 @@ export function ConsoleHeader({
                         { color: palette.inkMuted, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      {stats.activeCount} aktif görev
+                      {t(
+                        `${stats.activeCount} aktif görev`,
+                        `${stats.activeCount} active ${stats.activeCount === 1 ? 'task' : 'tasks'}`
+                      )}
                     </Text>
                   ) : (
                     <Text
@@ -258,7 +263,9 @@ export function ConsoleHeader({
                         },
                       ]}
                     >
-                      {allCompleted ? 'Tümü tamamlandı' : 'Gün temiz'}
+                      {allCompleted
+                        ? t('Tümü tamamlandı', 'All completed')
+                        : t('Gün temiz', 'Clear day')}
                     </Text>
                   )}
                 </View>
@@ -267,7 +274,7 @@ export function ConsoleHeader({
 
             <View style={styles.actions}>
               <BevelButton
-                accessibilityLabel="Ara ve sırala"
+                accessibilityLabel={t('Ara ve sırala', 'Search and sort')}
                 active={searchOpen}
                 backgroundColor={searchOpen ? palette.brand.primarySoft : palette.surfaceSecondary}
                 pressedBackgroundColor={
@@ -285,7 +292,7 @@ export function ConsoleHeader({
                 />
               </BevelButton>
               <BevelButton
-                accessibilityLabel="Temayı değiştir"
+                accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={toggleThemeMode}
@@ -294,7 +301,7 @@ export function ConsoleHeader({
                 <ThemeConsoleIcon size={17} color={palette.ink} />
               </BevelButton>
               <BevelButton
-                accessibilityLabel="Sistem ayarları"
+                accessibilityLabel={t('Sistem ayarları', 'Settings')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
                 onPress={onOpenSettings}
@@ -312,7 +319,10 @@ export function ConsoleHeader({
             <View
               accessible
               accessibilityRole="progressbar"
-              accessibilityLabel={`Günlük ilerleme: ${stats.totalCount} görevden ${stats.completedCount} tamamlandı`}
+              accessibilityLabel={t(
+                `Günlük ilerleme: ${stats.totalCount} görevden ${stats.completedCount} tamamlandı`,
+                `Daily progress: ${stats.completedCount} of ${stats.totalCount} tasks completed`
+              )}
               accessibilityValue={{
                 min: 0,
                 max: Math.max(1, stats.totalCount),
@@ -359,7 +369,7 @@ export function ConsoleHeader({
                   },
                 ]}
               >
-                {allCompleted ? 'tümü tamam' : 'tamamlandı'}
+                {allCompleted ? t('tümü tamam', 'all done') : t('tamamlandı', 'done')}
               </Text>
             </View>
           </View>

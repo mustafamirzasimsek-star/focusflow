@@ -28,6 +28,7 @@ import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSubscription } from '@/context/SubscriptionContext';
+import { useI18n } from '@/i18n/useI18n';
 import { getPlanLabel } from '@/storage/subscriptionStorage';
 import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -79,6 +80,7 @@ function renderAvatarIcon(
 
 export default function ProfileScreen() {
   const { palette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+  const { lang, t } = useI18n();
   const { user, profile, authLoading, signOut, updateProfile } = useAuth();
   const { isPro, tier, activatedAt, openPaywall } = useSubscription();
   const {
@@ -130,7 +132,9 @@ export default function ProfileScreen() {
     setProfileError(null);
     const trimmedUsername = username.trim();
     if (trimmedUsername.length > 0 && trimmedUsername.length < 3) {
-      setProfileError('Kullanıcı adı en az 3 karakter olmalı.');
+      setProfileError(
+        t('Kullanıcı adı en az 3 karakter olmalı.', 'Username must be at least 3 characters.')
+      );
       return;
     }
 
@@ -144,7 +148,7 @@ export default function ProfileScreen() {
       });
 
       if (!res.ok) {
-        setProfileError(res.error ?? 'Profil güncellenemedi.');
+        setProfileError(res.error ?? t('Profil güncellenemedi.', 'Could not update profile.'));
       } else {
         void triggerSuccessHaptic(settings.hapticsEnabled);
         void playSoundEffect('complete', settings.soundEnabled);
@@ -152,7 +156,7 @@ export default function ProfileScreen() {
         setDraftUsername(null);
         setDraftAvatar(null);
         setDraftGoal(null);
-        showToast('Profil kaydedildi');
+        showToast(t('Profil kaydedildi', 'Profile saved'));
       }
     } finally {
       setSaving(false);
@@ -165,7 +169,7 @@ export default function ProfileScreen() {
     setSyncingManual(true);
     try {
       await syncNow();
-      showToast('Bulut eşitlendi');
+      showToast(t('Bulut eşitlendi', 'Cloud synced'));
     } finally {
       setSyncingManual(false);
     }
@@ -179,7 +183,7 @@ export default function ProfileScreen() {
     setDraftAvatar(null);
     setDraftGoal(null);
     await signOut();
-    showToast('Çıkış yapıldı');
+    showToast(t('Çıkış yapıldı', 'Signed out'));
   };
 
   const goalProgressBlocks = Math.min(
@@ -199,52 +203,64 @@ export default function ProfileScreen() {
 
   const syncLabel =
     syncStatus === 'synced'
-      ? 'Bulut'
+      ? t('Bulut', 'Cloud')
       : syncStatus === 'syncing'
-      ? 'Eşitleniyor'
+      ? t('Eşitleniyor', 'Syncing')
       : syncStatus === 'error'
-      ? 'Hata'
-      : 'Yerel';
+      ? t('Hata', 'Error')
+      : t('Yerel', 'Local');
 
   const statRows: [StatCardSpec, StatCardSpec][] = [
     [
       {
         id: 'active',
-        label: 'Aktif Görev',
+        label: t('Aktif Görev', 'Active Tasks'),
         numberText: String(stats.activeCount),
         dotColor: palette.brand.primary,
-        accessibilityLabel: `Aktif görev sayısı: ${stats.activeCount}`,
+        accessibilityLabel: t(
+          `Aktif görev sayısı: ${stats.activeCount}`,
+          `Active tasks: ${stats.activeCount}`
+        ),
       },
       {
         id: 'completed',
-        label: 'Tamamlanan',
+        label: t('Tamamlanan', 'Completed'),
         numberText: String(stats.completedCount),
         dotColor: palette.success,
-        accessibilityLabel: `Tamamlanan görev sayısı: ${stats.completedCount}`,
+        accessibilityLabel: t(
+          `Tamamlanan görev sayısı: ${stats.completedCount}`,
+          `Completed tasks: ${stats.completedCount}`
+        ),
       },
     ],
     [
       {
         id: 'today',
-        label: 'Bugün Odak',
+        label: t('Bugün Odak', 'Focus Today'),
         numberText: String(dailyStats.completedSessions),
         unitText: '×',
         dotColor: palette.warning,
-        accessibilityLabel: `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
+        accessibilityLabel: t(
+          `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
+          `Focus sessions completed today: ${dailyStats.completedSessions}`
+        ),
       },
       {
         id: 'total',
-        label: 'Toplam Süre',
+        label: t('Toplam Süre', 'Total Focus'),
         numberText: String(totalPomodoroStats.totalMinutes),
-        unitText: 'dk',
+        unitText: t('dk', 'min'),
         dotColor: palette.violet,
-        accessibilityLabel: `Toplam odak süresi: ${totalPomodoroStats.totalMinutes} dakika`,
+        accessibilityLabel: t(
+          `Toplam odak süresi: ${totalPomodoroStats.totalMinutes} dakika`,
+          `Total focus time: ${totalPomodoroStats.totalMinutes} minutes`
+        ),
       },
     ],
   ];
 
   const formattedActivatedDate = activatedAt
-    ? new Date(activatedAt).toLocaleDateString('tr-TR', {
+    ? new Date(activatedAt).toLocaleDateString(lang === 'en' ? 'en-US' : 'tr-TR', {
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -392,7 +408,7 @@ export default function ProfileScreen() {
             { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
           ]}
         >
-          {user ? 'ÖZET' : 'ÖZET'}
+          {t('ÖZET', 'OVERVIEW')}
         </Text>
         <Text
           style={[
@@ -401,7 +417,7 @@ export default function ProfileScreen() {
             { color: palette.inkMuted, fontFamily: FONTS.mono },
           ]}
         >
-          {stats.completedCount}/{stats.totalCount} görev
+          {stats.completedCount}/{stats.totalCount} {t('görev', 'tasks')}
         </Text>
       </View>
 
@@ -481,14 +497,14 @@ export default function ProfileScreen() {
                   { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                 ]}
               >
-                HESAP
+                  {t('HESAP', 'ACCOUNT')}
               </Text>
               <View style={styles.mastheadTitleRow}>
                 <Text
                   accessibilityRole="header"
                   style={[styles.mastheadTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}
                 >
-                  Profil
+                  {t('Profil', 'Profile')}
                 </Text>
                 {isPro ? <ProBadge active size="sm" /> : null}
               </View>
@@ -497,7 +513,7 @@ export default function ProfileScreen() {
           <View style={styles.headerActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Temayı değiştir"
+              accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
               onPress={toggleThemeMode}
               style={({ pressed }) => [
                 styles.utilityBtn,
@@ -512,7 +528,7 @@ export default function ProfileScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Sistem ayarları"
+              accessibilityLabel={t('Sistem ayarları', 'Settings')}
               onPress={openSettings}
               style={({ pressed }) => [
                 styles.utilityBtn,
@@ -530,7 +546,7 @@ export default function ProfileScreen() {
         {authLoading ? (
           <View
             accessibilityRole="progressbar"
-            accessibilityLabel="Hesap durumu yükleniyor"
+            accessibilityLabel={t('Hesap durumu yükleniyor', 'Loading account status')}
             style={styles.loadingState}
           >
             <ActivityIndicator size="small" color={palette.brand.primary} />
@@ -581,7 +597,7 @@ export default function ProfileScreen() {
                         { color: palette.ink, fontFamily: FONTS.uiBold },
                       ]}
                     >
-                      {displayName || 'Butino Kullanıcısı'}
+                      {displayName || t('Butino Kullanıcısı', 'Butino User')}
                     </Text>
                     <Text
                       numberOfLines={1}
@@ -597,7 +613,7 @@ export default function ProfileScreen() {
 
                   <View
                     accessible
-                    accessibilityLabel={`Eşitleme durumu: ${syncLabel}`}
+                    accessibilityLabel={t(`Eşitleme durumu: ${syncLabel}`, `Sync status: ${syncLabel}`)}
                     style={[
                       styles.syncBadge,
                       {
@@ -626,21 +642,29 @@ export default function ProfileScreen() {
                       { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                     ]}
                   >
-                    ROZET
+                    {t('ROZET', 'BADGE')}
                   </Text>
                   <View
                     accessibilityRole="radiogroup"
-                    accessibilityLabel="Profil rozeti"
+                    accessibilityLabel={t('Profil rozeti', 'Profile badge')}
                     style={styles.avatarGrid}
                   >
                     {AVATAR_PRESETS.map((item) => {
                       const selected = avatarPreset === item.id;
+                      const badgeLabel =
+                        item.id === 'crystal'
+                          ? t('Kristal', 'Crystal')
+                          : item.id === 'memory_card'
+                          ? t('Kart', 'Card')
+                          : item.id === 'hourglass'
+                          ? t('Sayaç', 'Timer')
+                          : t('Kalkan', 'Shield');
                       return (
                         <Pressable
                           key={item.id}
                           accessibilityRole="radio"
                           accessibilityState={{ selected }}
-                          accessibilityLabel={`${item.label} rozetini seç`}
+                          accessibilityLabel={t(`${badgeLabel} rozetini seç`, `Select ${badgeLabel} badge`)}
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
                             void playSoundEffect('click', settings.soundEnabled);
@@ -671,7 +695,7 @@ export default function ProfileScreen() {
                               },
                             ]}
                           >
-                            {item.label}
+                            {badgeLabel}
                           </Text>
                         </Pressable>
                       );
@@ -688,7 +712,7 @@ export default function ProfileScreen() {
                         { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                       ]}
                     >
-                      Ad
+                      {t('Ad', 'Name')}
                     </Text>
                     <View
                       style={[
@@ -703,17 +727,17 @@ export default function ProfileScreen() {
                       ]}
                     >
                       <TextInput
-                        accessibilityLabel="Görünen ad"
+                        accessibilityLabel={t('Görünen ad', 'Display name')}
                         value={displayName}
-                        onChangeText={(t) => {
-                          setDraftDisplayName(t);
+                        onChangeText={(val) => {
+                          setDraftDisplayName(val);
                           if (profileError) setProfileError(null);
                         }}
                         onFocus={() => setFocusedField('displayName')}
                         onBlur={() =>
                           setFocusedField((prev) => (prev === 'displayName' ? null : prev))
                         }
-                        placeholder="Adınız"
+                        placeholder={t('Adınız', 'Your name')}
                         placeholderTextColor={palette.inkSubtle}
                         maxLength={40}
                         style={[
@@ -732,7 +756,7 @@ export default function ProfileScreen() {
                         { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                       ]}
                     >
-                      Etiket
+                      {t('Etiket', 'Handle')}
                     </Text>
                     <View
                       style={[
@@ -747,17 +771,17 @@ export default function ProfileScreen() {
                       ]}
                     >
                       <TextInput
-                        accessibilityLabel="Kullanıcı etiketi"
+                        accessibilityLabel={t('Kullanıcı etiketi', 'Username')}
                         value={username}
-                        onChangeText={(t) => {
-                          setDraftUsername(t.replace(/\s+/g, '').toLowerCase());
+                        onChangeText={(val) => {
+                          setDraftUsername(val.replace(/\s+/g, '').toLowerCase());
                           if (profileError) setProfileError(null);
                         }}
                         onFocus={() => setFocusedField('username')}
                         onBlur={() =>
                           setFocusedField((prev) => (prev === 'username' ? null : prev))
                         }
-                        placeholder="@kullanici"
+                        placeholder={t('@kullanici', '@username')}
                         placeholderTextColor={palette.inkSubtle}
                         autoCapitalize="none"
                         autoCorrect={false}
@@ -782,7 +806,7 @@ export default function ProfileScreen() {
                           { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
                         ]}
                       >
-                        Günlük Hedef
+                        {t('Günlük Hedef', 'Daily Goal')}
                       </Text>
                       {goalReached ? (
                         <View
@@ -800,7 +824,7 @@ export default function ProfileScreen() {
                               { color: palette.success, fontFamily: FONTS.monoSemiBold },
                             ]}
                           >
-                            TAMAM
+                            {t('TAMAM', 'DONE')}
                           </Text>
                         </View>
                       ) : null}
@@ -809,7 +833,7 @@ export default function ProfileScreen() {
                     <View style={styles.goalControls}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="Günlük hedefi azalt"
+                        accessibilityLabel={t('Günlük hedefi azalt', 'Decrease daily goal')}
                         accessibilityState={{ disabled: dailyGoal <= 1 }}
                         disabled={dailyGoal <= 1}
                         hitSlop={6}
@@ -883,7 +907,7 @@ export default function ProfileScreen() {
 
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel="Günlük hedefi artır"
+                        accessibilityLabel={t('Günlük hedefi artır', 'Increase daily goal')}
                         accessibilityState={{ disabled: dailyGoal >= 12 }}
                         disabled={dailyGoal >= 12}
                         hitSlop={6}
@@ -982,7 +1006,7 @@ export default function ProfileScreen() {
                 {hasChanges ? (
                   <BevelButton
                     accessibilityRole="button"
-                    accessibilityLabel="Profil değişikliklerini kaydet"
+                    accessibilityLabel={t('Profil değişikliklerini kaydet', 'Save profile changes')}
                     accessibilityState={{ disabled: saving, busy: saving }}
                     disabled={saving}
                     onPress={() => void handleSaveProfile()}
@@ -997,7 +1021,7 @@ export default function ProfileScreen() {
                         { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                       ]}
                     >
-                      {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                      {saving ? t('Kaydediliyor...', 'Saving...') : t('Değişiklikleri Kaydet', 'Save Changes')}
                     </Text>
                   </BevelButton>
                 ) : null}
@@ -1019,7 +1043,7 @@ export default function ProfileScreen() {
               <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton
                   accessibilityRole="button"
-                  accessibilityLabel="Verileri bulutla eşitle"
+                  accessibilityLabel={t('Verileri bulutla eşitle', 'Sync data with cloud')}
                   accessibilityState={{ disabled: syncingManual, busy: syncingManual }}
                   disabled={syncingManual}
                   onPress={() => void handleManualSync()}
@@ -1035,7 +1059,7 @@ export default function ProfileScreen() {
                       { color: palette.ink, fontFamily: FONTS.uiBold },
                     ]}
                   >
-                    {syncingManual ? 'Eşitleniyor...' : 'Bulutu Eşitle'}
+                    {syncingManual ? t('Eşitleniyor...', 'Syncing...') : t('Bulutu Eşitle', 'Sync Cloud')}
                   </Text>
                 </BevelButton>
               </View>
@@ -1043,7 +1067,7 @@ export default function ProfileScreen() {
               <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton
                   accessibilityRole="button"
-                  accessibilityLabel="Hesaptan çıkış yap"
+                  accessibilityLabel={t('Hesaptan çıkış yap', 'Sign out')}
                   onPress={() => void handleSignOut()}
                   backgroundColor={palette.dangerSoft}
                   pressedBackgroundColor={palette.dangerSoft}
@@ -1057,7 +1081,7 @@ export default function ProfileScreen() {
                       { color: palette.danger, fontFamily: FONTS.uiBold },
                     ]}
                   >
-                    Çıkış Yap
+                    {t('Çıkış Yap', 'Sign Out')}
                   </Text>
                 </BevelButton>
               </View>

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { AppLanguage } from '../i18n/core';
 
 export const FOCUS_HISTORY_STORAGE_KEY = '@ps1_gorev_karti/focus_history_v1';
 const MAX_HISTORY_DAYS = 14;
@@ -17,8 +18,6 @@ export interface DailyFocusPoint {
   sessions: number;
   isToday: boolean;
 }
-
-const TURKISH_DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'] as const;
 
 function parseLocalDateKey(dateKey: string): Date {
   const parts = dateKey.split('-').map((p) => Number.parseInt(p, 10));
@@ -42,13 +41,17 @@ function shiftDateKey(dateKey: string, deltaDays: number): string {
   return formatDateToKey(base);
 }
 
-/**
- * Tarih anahtarına göre son 7 günü (eskiden bugüne) grafik verisi olarak üretir.
- */
+const DAY_SHORT_BY_LANG: Record<AppLanguage, readonly string[]> = {
+  tr: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+};
+
 export function getLast7DaysSeries(
   history: FocusHistoryMap,
-  todayKey: string
+  todayKey: string,
+  lang: AppLanguage = 'tr'
 ): DailyFocusPoint[] {
+  const dayLabels = DAY_SHORT_BY_LANG[lang];
   const series: DailyFocusPoint[] = [];
   for (let offset = -6; offset <= 0; offset += 1) {
     const dateKey = shiftDateKey(todayKey, offset);
@@ -56,7 +59,7 @@ export function getLast7DaysSeries(
     const entry = history[dateKey];
     series.push({
       dateKey,
-      shortLabel: TURKISH_DAY_SHORT[date.getDay()],
+      shortLabel: dayLabels[date.getDay()],
       minutes: entry && Number.isFinite(entry.minutes) ? Math.max(0, Math.round(entry.minutes)) : 0,
       sessions:
         entry && Number.isFinite(entry.sessions) ? Math.max(0, Math.round(entry.sessions)) : 0,

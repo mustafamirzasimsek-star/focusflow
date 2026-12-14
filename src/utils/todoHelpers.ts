@@ -1,3 +1,4 @@
+import type { AppLanguage } from '../i18n/core';
 import type {
   PriorityLevel,
   SortOrder,
@@ -28,7 +29,48 @@ export interface MemoryStats {
 /**
  * İlk açılışta kullanıcıyı ferah karşılayan örnek Türkçe görevler.
  */
-export function createStarterTodos(now: number = Date.now()): TodoItem[] {
+export function createStarterTodos(
+  now: number = Date.now(),
+  lang: AppLanguage = 'tr'
+): TodoItem[] {
+  if (lang === 'en') {
+    return [
+      {
+        id: 'starter-1',
+        title: 'Explore memory card task slots',
+        note: 'Switch anytime between Warm Ivory, Graphite Dark, Amber, and Sage themes.',
+        category: 'genel',
+        priority: 'orta',
+        completed: false,
+        schedule: 'today',
+        createdAt: now - 1000 * 60 * 30,
+      },
+      {
+        id: 'starter-2',
+        title: 'Add your top priorities for today',
+        note: 'Tap the + button at the bottom right to save a new task.',
+        category: 'is',
+        priority: 'yuksek',
+        completed: false,
+        schedule: 'today',
+        subtasks: [
+          { id: 'starter-2-sub-1', title: 'Set the priority level', done: false },
+          { id: 'starter-2-sub-2', title: 'Start your first 25 min focus session', done: false },
+        ],
+        createdAt: now - 1000 * 60 * 20,
+      },
+      {
+        id: 'starter-3',
+        title: 'Take a short coffee and music break',
+        category: 'kisisel',
+        priority: 'dusuk',
+        completed: true,
+        schedule: 'today',
+        createdAt: now - 1000 * 60 * 60,
+        completedAt: now - 1000 * 60 * 10,
+      },
+    ];
+  }
   return [
     {
       id: 'starter-1',
@@ -151,14 +193,27 @@ export function computeMemoryStats(todos: TodoItem[]): MemoryStats {
 /**
  * Görev kartı için kompakt Türkçe zaman etiketi üretir.
  */
-export function formatRelativeTimeTr(timestamp: number, now: number = Date.now()): string {
+export function formatRelativeTimeTr(
+  timestamp: number,
+  now: number = Date.now(),
+  lang: AppLanguage = 'tr'
+): string {
   const diffMinutes = Math.max(0, Math.floor((now - timestamp) / 60000));
-  if (diffMinutes < 1) return 'az önce';
-  if (diffMinutes < 60) return `${diffMinutes} dk`;
-  const diffHours = Math.floor(diffMinutes / 60);
-  if (diffHours < 24) return `${diffHours} sa`;
-  const diffDays = Math.floor(diffHours / 24);
-  if (diffDays < 7) return `${diffDays} gün`;
+  if (lang === 'en') {
+    if (diffMinutes < 1) return 'just now';
+    if (diffMinutes < 60) return `${diffMinutes}m`;
+    const diffHours = Math.floor(diffMinutes / 60);
+    if (diffHours < 24) return `${diffHours}h`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 7) return `${diffDays}d`;
+  } else {
+    if (diffMinutes < 1) return 'az önce';
+    if (diffMinutes < 60) return `${diffMinutes} dk`;
+    const diffHours = Math.floor(diffMinutes / 60);
+    if (diffHours < 24) return `${diffHours} sa`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays < 7) return `${diffDays} gün`;
+  }
   const date = new Date(timestamp);
   return `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1)
     .toString()
@@ -197,8 +252,14 @@ export function toggleSubtaskInList(
 /**
  * Günün saatine göre sakin Türkçe selamlama metni döndürür.
  */
-export function getGreetingTr(hour: number): string {
+export function getGreetingTr(hour: number, lang: AppLanguage = 'tr'): string {
   const normalized = ((Math.floor(hour) % 24) + 24) % 24;
+  if (lang === 'en') {
+    if (normalized >= 5 && normalized < 12) return 'Good morning';
+    if (normalized >= 12 && normalized < 18) return 'Good afternoon';
+    if (normalized >= 18 && normalized < 22) return 'Good evening';
+    return 'Good night';
+  }
   if (normalized >= 5 && normalized < 12) return 'Günaydın';
   if (normalized >= 12 && normalized < 18) return 'İyi günler';
   if (normalized >= 18 && normalized < 22) return 'İyi akşamlar';
