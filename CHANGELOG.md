@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 - **Web demo:** The Pomodoro timer now continues after a page reload. Paused timers keep their remaining time in the same tab. ([#1](https://github.com/mustafamirzasimsek/focusflow/pull/1))
 
+- **Tests:** Added three regression tests for restoring web Pomodoro timers after reload, bringing the total on `main` to **38** (up from 35 in v1.0.0).
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
