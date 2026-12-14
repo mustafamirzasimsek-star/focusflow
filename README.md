@@ -1,7 +1,7 @@
 # Butino
 
-[![CI](https://github.com/mustafamirzasimsek-star/focusflow/actions/workflows/ci.yml/badge.svg)](https://github.com/mustafamirzasimsek-star/focusflow/actions/workflows/ci.yml)
-[![Live Web Demo](https://img.shields.io/badge/demo-live%20web-264AD4)](https://mustafamirzasimsek-star.github.io/focusflow/)
+[![CI](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml/badge.svg)](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml)
+[![Live Web Demo](https://img.shields.io/badge/demo-live%20web-264AD4)](https://mustafamirzasimsek.github.io/focusflow/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4CC38A.svg)](./LICENSE)
 [![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-111315)](https://expo.dev)
 [![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6)](https://www.typescriptlang.org/)
@@ -42,7 +42,7 @@ Butino solves both:
 
 Try Butino directly in your browser without cloning or installing anything:
 
-👉 **[Launch Live Web Demo](https://mustafamirzasimsek-star.github.io/focusflow/)**
+👉 **[Launch Live Web Demo](https://mustafamirzasimsek.github.io/focusflow/)**
 
 > [!NOTE]
 > **Privacy & Demo Mode Notice:** The live web demo runs **100% locally in your browser** (`localStorage`) with **no backend credentials or external server sync**. All tasks, timers, and stats stay strictly on your own device. Because Butino is built mobile-first (touch swipe gestures, haptics, and native spring physics), for the best experience open the link on a phone or run Option 2 with **Expo Go**.
@@ -50,7 +50,7 @@ Try Butino directly in your browser without cloning or installing anything:
 #### Option 2: Run Locally from Source (Mobile & Web)
 
 ```bash
-git clone https://github.com/mustafamirzasimsek-star/focusflow.git
+git clone https://github.com/mustafamirzasimsek/focusflow.git
 cd focusflow
 npm install
 npx expo start
@@ -154,7 +154,7 @@ Aynı zamanda UI-thread parmak takipli kaydırma jestleri, ek paketsiz `EN`/`TR`
 
 #### Seçenek 1: Canlı Web Demosu (Anında · Kurulumsuz)
 
-👉 **[Canlı Web Demosunu Aç](https://mustafamirzasimsek-star.github.io/focusflow/)**
+👉 **[Canlı Web Demosunu Aç](https://mustafamirzasimsek.github.io/focusflow/)**
 
 > [!NOTE]
 > **Gizlilik ve Demo Modu Uyarısı:** Canlı web demosu **%100 yerel olarak kendi tarayıcında** (`localStorage`) çalışır; hiçbir sunucu anahtarı veya harici veritabanı bağlantısı içermez. Tüm görevlerin ve odak kayıtların yalnızca kendi cihazında kalır. En iyi mobil dokunmatik deneyim için linki telefondan açabilir veya Seçenek 2 ile **Expo Go** üzerinden çalıştırabilirsin.
@@ -162,7 +162,7 @@ Aynı zamanda UI-thread parmak takipli kaydırma jestleri, ek paketsiz `EN`/`TR`
 #### Seçenek 2: Kaynak Koddan Yerelde Çalıştırma (Mobil & Web)
 
 ```bash
-git clone https://github.com/mustafamirzasimsek-star/focusflow.git
+git clone https://github.com/mustafamirzasimsek/focusflow.git
 cd focusflow
 npm install
 npx expo start
