@@ -6,6 +6,34 @@ Butino pairs tactile retro hardware character with modern mobile ergonomics — 
 
 ---
 
+## Try Butino — Two Ways
+
+### Option 1: Live Web Demo (Instant · No Setup)
+
+Try Butino directly in your browser without cloning or installing anything:
+
+👉 **[Launch Live Web Demo](https://mustafamirzasimsek-star.github.io/focusflow/)**
+
+> [!NOTE]
+> **Privacy & Demo Mode Notice:** The live web demo runs **100% locally in your browser** (`localStorage`) with **no backend credentials or external server sync**. All tasks, timers, and stats stay strictly on your own device. Because Butino is designed mobile-first (touch swipe gestures, haptics, and native animations), for the best experience open the link on a phone or run Option 2 with **Expo Go**.
+
+### Option 2: Run Locally from Source (Mobile & Web)
+
+Clone the repository and run the full app on your phone via **Expo Go** or in your desktop browser:
+
+```bash
+git clone https://github.com/mustafamirzasimsek-star/focusflow.git
+cd focusflow
+npm install
+npx expo start
+```
+
+- **On Mobile:** Install **Expo Go** (iOS / Android) and scan the QR code shown in your terminal.
+- **On Web:** Press `w` in the Expo terminal to open locally in your browser.
+- **Zero-config local mode:** Without a `.env.local` file, Butino runs seamlessly in full offline mode.
+
+---
+
 ## Features
 
 - **Smart Task List (`Liste`)**
@@ -48,13 +76,32 @@ Butino pairs tactile retro hardware character with modern mobile ergonomics — 
   - `todos` — user tasks linked via `user_id` (`auth.users`).
   - `pomodoro_sessions` — completed focus sessions linked via `user_id` and nullable `todo_id`.
 - **Row Level Security (RLS):** Enabled on all three tables with strict `authenticated` policies (`(SELECT auth.uid()) = user_id` / `id`), ensuring users can only read and modify their own rows.
-- **Environment Hygiene:** The app only requires client-safe `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` variables. No `service_role` keys or server secrets exist in the client bundle.
+- **Environment Hygiene:** The app only requires client-safe `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` variables. No `service_role` keys or server secrets exist in the client bundle or GitHub Actions workflow.
+
+---
+
+## Optional: Connect Your Own Supabase Project
+
+To enable cloud sync and authentication in your local copy, copy `.env.example` to `.env.local` and add your own Supabase project credentials:
+
+```bash
+cp .env.example .env.local
+```
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
+```
+
+> [!IMPORTANT]
+> `.env.local` is gitignored. Never commit real credentials or Supabase `service_role` keys to a public repository.
 
 ---
 
 ## Project Structure
 
 ```text
+.github/workflows/      # Automated GitHub Pages static web demo deployment
 src/
 ├── app/                # Expo Router screens and swipeable tab layout
 │   ├── _layout.tsx
@@ -71,44 +118,7 @@ tests/                  # Unit tests (*.test.mjs)
 
 ---
 
-## Getting Started
-
-### 1. Install dependencies
-
-```bash
-npm install
-```
-
-### 2. Configure environment variables (optional)
-
-Without Supabase credentials, Butino automatically runs in full **local offline mode**. To enable cloud sync and authentication, copy `.env.example` to `.env.local` and fill in your Supabase project values:
-
-```bash
-cp .env.example .env.local
-```
-
-```env
-EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
-```
-
-> `.env.local` is gitignored. Never commit real credentials or `service_role` keys.
-
-### 3. Run the development server
-
-```bash
-npx expo start
-```
-
-For testing on a physical device across different networks with Expo Go:
-
-```bash
-npx expo start --tunnel
-```
-
----
-
-## Verification
+## Verification Commands
 
 ```bash
 npx tsc --noEmit   # TypeScript type check
