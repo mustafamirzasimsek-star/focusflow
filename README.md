@@ -24,7 +24,7 @@ Most productivity apps force users to juggle separate to-do, Pomodoro, and stopw
 
 Butino solves both:
 - **Single calm workflow:** Tasks with subtasks and a `Today` filter, a 24-segment Pomodoro timer (`1–180 min` custom durations), a lap stopwatch, Quick Capture, and 7-day focus insights in one unified interface.
-- **Reproducible open-source foundation:** Strict TypeScript, 35 unit tests (`node --test`), zero-secret offline fallback, and a one-paste `supabase/schema.sql` with Row Level Security on all tables.
+- **Reproducible open-source foundation:** Strict TypeScript, 38 unit tests (`node --test`), zero-secret offline fallback, and a one-paste `supabase/schema.sql` with Row Level Security on all tables.
 
 ### Screenshots
 
@@ -109,7 +109,7 @@ src/
 ├── theme/              # Design tokens, 4 hardware palettes & spring presets
 ├── types/              # Strict TypeScript domain models
 └── utils/              # Pure testable helpers (sync merge, timers, filtering)
-tests/                  # 35 unit tests (node --test)
+tests/                  # 38 unit tests (node --test)
 ```
 
 ---
@@ -119,7 +119,7 @@ tests/                  # 35 unit tests (node --test)
 ```bash
 npx tsc --noEmit               # TypeScript strict typecheck
 npx eslint . --max-warnings=0  # ESLint zero-warning check
-npm test                       # Run 35 unit tests (tests/*.test.mjs)
+npm test                       # Run 38 unit tests (tests/*.test.mjs)
 ```
 
 ---
