@@ -64,5 +64,15 @@
     "test": "node --test tests/*.test.mjs",
     "lint": "expo lint"
   },
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "node-forge": "^1.4.5",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.13"
+    },
+    "@expo/fingerprint": {
+      "minimatch": "^11.0.13"
+    }
+  },
   "private": true
 }
