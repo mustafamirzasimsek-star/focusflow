@@ -72,6 +72,10 @@
     },
     "@expo/fingerprint": {
       "minimatch": "^11.0.13"
+    },
+    "react-native-svg": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
     }
   },
   "private": true
