@@ -1,113 +1,123 @@
-# FocusFlow — Görev Kartı PS-01
+# Butino
 
-[English](#english) · [Türkçe](#türkçe)
+A calm, hardware-inspired **Task Management & Focus Timer** mobile application built with **React Native**, **Expo (SDK 58)**, **TypeScript**, and **Supabase**.
+
+Butino pairs tactile retro hardware character with modern mobile ergonomics — bringing tasks, subtasks, Pomodoro focus sessions, a lap stopwatch, and 7-day focus analytics together in one fast, distraction-free workflow.
 
 ---
 
-<a name="english"></a>
+## Features
 
-## English
+- **Smart Task List (`Liste`)**
+  - Subtasks with progress tracking, category filters (`Genel`, `İş`, `Kişisel`, `Acil`), 3-level priority indicators, and a focused **`Bugün` (Today)** schedule filter.
+  - Real-time finger-tracking swipe gestures (swipe right to complete, swipe left to delete with Undo) powered by **Reanimated** & **Gesture Handler**.
+  - Turkish-aware search, priority/date sorting, and one-tap **Focus (`▶`)** launch directly into the Pomodoro timer.
+- **24-Segment Pomodoro & Free Stopwatch (`Odak`)**
+  - Tactile 24-segment circular focus dial with drift-free timestamp countdown (`Odak`, `Kısa Mola`, `Uzun Mola`), quick presets (`15`, `25`, `50 min`), and **custom duration input (`1–180 min`)**.
+  - **Quick Capture (`Hızlı Yakala`)** bottom sheet to jot down stray ideas without interrupting an active focus session.
+  - **Free Stopwatch (`Kronometre`)** with live lap recording, automatic fastest/slowest lap highlighting, and one-tap logging into focus history.
+- **Profile, Focus Insights & Cloud Sync (`Profil`)**
+  - Unified **Focus Insights** (`7-Day Rhythm` bar chart, active streak counter, and recent session log) plus local **JSON Backup** export.
+  - **Offline-First Architecture**: runs completely locally via `AsyncStorage` with zero latency; signing in with Supabase Auth merges local tasks seamlessly via RFC4122 UUID normalization.
+- **Interactive Onboarding & 4 Hardware Themes**
+  - 6-scene animated onboarding story guided by **Buti**, a custom vector mascot.
+  - Swipeable 3-tab horizontal pager with synchronized tab bar feedback, haptic cues (`expo-haptics`), subtle retro WAV audio feedback (`expo-audio`), and optional fine CRT scanline texture.
+  - Four crafted themes: **Fildişi Açık** (Warm Ivory Light), **Grafit Gece** (Matte Graphite Dark), **Obsidyen Kehribar** (Warm Amber Dark), and **Stüdyo Adaçayı** (Matte Sage Dark).
 
-A nostalgic **PlayStation 1 & Retro PC** inspired **To-Do List + Pomodoro** mobile application built with **React Native**, **Expo (SDK 58)**, **TypeScript**, and **Supabase**.
+---
 
-Designed to be clean, airy, and tactile without visual clutter — combining 2px 3D-beveled console panels, custom pixel/low-poly SVG icons, 60fps Reanimated micro-animations, subtle retro WAV sound effects, and offline-first cloud sync.
+## Tech Stack
 
-### Features
+| Layer | Technology |
+| --- | --- |
+| Framework | React Native `0.88` · Expo SDK `58` · Expo Router |
+| Language | TypeScript `6` |
+| Motion & Gestures | `react-native-reanimated` `4` · `react-native-gesture-handler` `3` |
+| Graphics & Typography | `react-native-svg` · `IBM Plex Mono` · `Pixelify Sans` |
+| Local Persistence | `@react-native-async-storage/async-storage` |
+| Backend & Auth (Optional) | Supabase (`@supabase/supabase-js`, PostgreSQL 17, Row Level Security) |
+| Testing & Linting | Node built-in test runner (`node --test`) · ESLint `9` (`eslint-config-expo`) |
 
-- **Tasks (`GÖREVLER`)**:
-  - 15-block PS1 Memory Card capacity HUD (`BELLEK BLOĞU`).
-  - Category slots (`Genel`, `İş`, `Kişisel`, `Acil`), 3-level priority bars, search, and `ÖNCELİK` / `EN YENİ` sorting.
-  - One-tap **Focus (`▶`)** shortcut on active tasks to jump directly into a linked Pomodoro session.
-  - Undo support (`GERİ AL`) on task deletion and clearing completed items.
-- **Pomodoro (`POMODORO`)**:
-  - Retro PC (`ODAK.EXE`) + PS1 LCD timer window with drift-free timestamp countdown.
-  - Phases (`ODAK`, `KISA MOLA`, `UZUN MOLA`) and quick presets (`25/5`, `50/10`, `15/3`).
-  - 15-block progress bar, 4-session cycle tracker, active task linking, and daily focus totals.
-- **Profile & Cloud Sync (`PROFİL`)**:
-  - Works seamlessly offline via `AsyncStorage`; signing in automatically merges local tasks to Supabase Postgres with Row Level Security (`profiles`, `todos`, `pomodoro_sessions`).
-  - Email/Password Sign In & Sign Up terminal (`OTURUM_AÇ.EXE` / `YENİ_KAYIT.EXE`).
-  - Selectable pixel console badges, editable display name/username, and customizable daily focus goal (`1–12` sessions).
-- **Themes, Audio & Feel**:
-  - Instant dual-theme switching: **Klasik Gri** (PS1 Shell Light) and **Gece BIOS** (Midnight Dark).
-  - Toggleable CRT scanline overlay, haptic feedback (`expo-haptics`), and bundled retro WAV chimes (`expo-audio`).
+---
 
-### Setup & Running
+## Architecture & Security
 
-1. **Install dependencies**:
-   ```bash
-   npm install
-   ```
-2. **Configure environment variables (optional for local-only mode)**:
-   Copy `.env.example` to `.env.local` and set your Supabase project credentials:
-   ```env
-   EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
-   ```
-   > `.env.local` is gitignored so your project keys stay private. Without `.env.local`, the app runs in local Memory Card mode.
-3. **Start the Expo dev server**:
-   ```bash
-   npx expo start
-   ```
+- **Offline-First Sync:** Mutations commit immediately to local `AsyncStorage` (`0 ms` UI feedback) and sync asynchronously to Supabase via `src/storage/cloudSync.ts` when authenticated.
+- **Database Schema (`public`):**
+  - `profiles` — user display name, unique username, avatar preset, and daily focus goal (auto-provisioned on sign-up via `handle_new_user()` trigger).
+  - `todos` — user tasks linked via `user_id` (`auth.users`).
+  - `pomodoro_sessions` — completed focus sessions linked via `user_id` and nullable `todo_id`.
+- **Row Level Security (RLS):** Enabled on all three tables with strict `authenticated` policies (`(SELECT auth.uid()) = user_id` / `id`), ensuring users can only read and modify their own rows.
+- **Environment Hygiene:** The app only requires client-safe `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` variables. No `service_role` keys or server secrets exist in the client bundle.
 
-### Verification Commands
+---
+
+## Project Structure
+
+```text
+src/
+├── app/                # Expo Router screens and swipeable tab layout
+│   ├── _layout.tsx
+│   └── (tabs)/         # index.tsx (Tasks), pomodoro.tsx (Focus), profile.tsx (Profile)
+├── components/         # Modular UI, HUD, onboarding mascot, todo, pomodoro & profile components
+├── context/            # AuthContext, AppDataContext, OnboardingContext, SubscriptionContext
+├── lib/                # Supabase client initialization (graceful null fallback in local mode)
+├── storage/            # AsyncStorage modules & cloudSync.ts
+├── theme/              # Design tokens, 4 theme palettes, motion spring presets
+├── types/              # TypeScript domain models
+└── utils/              # Pure helpers (UUID, sync merge, filtering, Pomodoro & Stopwatch math)
+tests/                  # Unit tests (*.test.mjs)
+```
+
+---
+
+## Getting Started
+
+### 1. Install dependencies
 
 ```bash
-npx tsc --noEmit   # TypeScript check
+npm install
+```
+
+### 2. Configure environment variables (optional)
+
+Without Supabase credentials, Butino automatically runs in full **local offline mode**. To enable cloud sync and authentication, copy `.env.example` to `.env.local` and fill in your Supabase project values:
+
+```bash
+cp .env.example .env.local
+```
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
+```
+
+> `.env.local` is gitignored. Never commit real credentials or `service_role` keys.
+
+### 3. Run the development server
+
+```bash
+npx expo start
+```
+
+For testing on a physical device across different networks with Expo Go:
+
+```bash
+npx expo start --tunnel
+```
+
+---
+
+## Verification
+
+```bash
+npx tsc --noEmit   # TypeScript type check
 npx eslint .       # ESLint check
-npm test           # Unit tests (tests/*.test.mjs)
+npm test           # Run unit tests (tests/*.test.mjs)
 ```
 
 ---
 
-<a name="türkçe"></a>
+## License
 
-## Türkçe
-
-**React Native**, **Expo (SDK 58)**, **TypeScript** ve **Supabase** ile geliştirilmiş; **PlayStation 1 ve Eski PC** estetiğinden ilham alan, ferah ve akıcı bir **To-Do List + Pomodoro** mobil uygulaması.
-
-2px kabartmalı konsol pencereleri, özel piksel/low-poly SVG ikonlar, 60fps Reanimated animasyonları, dengeli retro WAV ses efektleri ve çevrimdışı + bulut senkronizasyonuyla boğucu olmayan nostaljik bir deneyim sunar.
-
-### Özellikler
-
-- **Görevler (`GÖREVLER`)**:
-  - 15 bloklu PS1 Bellek Kartı doluluk göstergesi (`BELLEK BLOĞU`).
-  - Kategori slotları (`Genel`, `İş`, `Kişisel`, `Acil`), 3 kademeli öncelik çubuğu, Türkçe uyumlu arama ve `ÖNCELİK` / `EN YENİ` sıralama.
-  - Aktif görevlerde tek dokunuşla Pomodoro başlatan **Odaklan (`▶`)** kısayolu.
-  - Silme ve tamamlananları temizleme işlemlerinde **`GERİ AL`** desteği.
-- **Pomodoro (`POMODORO`)**:
-  - Eski PC (`ODAK.EXE`) + PS1 LCD sayaç penceresi ve zaman kayması yapmayan timestamp tabanlı geri sayım.
-  - Faz sekmeleri (`ODAK`, `KISA MOLA`, `UZUN MOLA`) ve hızlı süre önayarları (`25/5`, `50/10`, `15/3`).
-  - 15 bloklu ilerleme çubuğu, 4 oturumluk döngü göstergesi, görev bağlama ve günlük odak istatistikleri.
-- **Profil & Bulut Senkronizasyonu (`PROFİL`)**:
-  - Oturum açmadan yerel `AsyncStorage` modunda kesintisiz çalışır; giriş yapıldığında yerel görevler RLS korumalı Supabase Postgres (`profiles`, `todos`, `pomodoro_sessions`) hesabına aktarılır.
-  - E-posta ve şifre ile **Giriş Yap / Kayıt Ol** ekranı (`OTURUM_AÇ.EXE` / `YENİ_KAYIT.EXE`).
-  - Seçilebilir piksel konsol rozetleri, görünen ad / kullanıcı adı düzenleme ve günlük odak hedefi (`1–12` oturum).
-- **Tema, Ses ve Hissiyat**:
-  - Tek dokunuşla **Klasik Gri (PS1 Kasa)** ve **Gece BIOS (Lacivert)** tema geçişi.
-  - Ayarlardan açılıp kapatılabilen hafif CRT tarama çizgileri, dokunsal titreşim (`expo-haptics`) ve yerel retro WAV ses efektleri (`expo-audio`).
-
-### Kurulum ve Çalıştırma
-
-1. **Bağımlılıkları yükleyin**:
-   ```bash
-   npm install
-   ```
-2. **Ortam değişkenlerini ayarlayın (yerel mod için isteğe bağlı)**:
-   `.env.example` dosyasını `.env.local` olarak kopyalayıp Supabase bilgilerinizi girin:
-   ```env
-   EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
-   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
-   ```
-   > `.env.local` dosyası `.gitignore` ile korunur. `.env.local` olmadan da uygulama yerel bellek kartı modunda çalışır.
-3. **Geliştirme sunucusunu başlatın**:
-   ```bash
-   npx expo start
-   ```
-
-### Doğrulama Komutları
-
-```bash
-npx tsc --noEmit   # TypeScript kontrolü
-npx eslint .       # ESLint denetimi
-npm test           # Birim testleri (tests/*.test.mjs)
-```
+This project is licensed under the **MIT License** — see the [LICENSE](./LICENSE) file for details.

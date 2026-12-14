@@ -1,17 +1,26 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { ClosePixelIcon, CursorTriangleIcon, SearchPixelIcon } from '@/components/icons/RetroIcons';
-import { BevelBox } from '@/components/ui/BevelBox';
+import Animated, {
+  FadeIn,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { ClosePixelIcon, SearchPixelIcon } from '@/components/icons/RetroIcons';
+import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { CATEGORY_LIST, type CategoryId, type SortOrder, type StatusFilter } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
 
 interface SlotFilterBarProps {
+  searchOpen: boolean;
   query: string;
   onChangeQuery: (value: string) => void;
+  selectedSchedule: 'hepsi' | 'today';
+  onToggleTodaySchedule: () => void;
   selectedCategory: CategoryId | 'hepsi';
   onSelectCategory: (category: CategoryId | 'hepsi') => void;
   selectedStatus: StatusFilter;
@@ -32,8 +41,11 @@ const STATUS_TABS: { id: StatusFilter; label: string }[] = [
 ];
 
 export function SlotFilterBar({
+  searchOpen,
   query,
   onChangeQuery,
+  selectedSchedule,
+  onToggleTodaySchedule,
   selectedCategory,
   onSelectCategory,
   selectedStatus,
@@ -43,23 +55,29 @@ export function SlotFilterBar({
   counts,
 }: SlotFilterBarProps) {
   const { palette, settings } = useAppTheme();
-  const [tabsWidth, setTabsWidth] = useState(0);
+  const { reducedMotion } = useMotionPreference();
+  const [searchFocused, setSearchFocused] = useState(false);
   const indicatorIndex = useSharedValue(0);
 
   useEffect(() => {
-    const idx = STATUS_TABS.findIndex((t) => t.id === selectedStatus);
-    indicatorIndex.value = withSpring(Math.max(0, idx), {
-      damping: 18,
-      stiffness: 260,
-    });
-  }, [selectedStatus, indicatorIndex]);
-
-  const tabWidth = tabsWidth > 0 ? tabsWidth / STATUS_TABS.length : 0;
+    const idx = Math.max(
+      0,
+      STATUS_TABS.findIndex((t) => t.id === selectedStatus)
+    );
+    indicatorIndex.value = reducedMotion
+      ? withTiming(idx, { duration: 0 })
+      : withSpring(idx, MOTION_SPRINGS.snappy);
+  }, [selectedStatus, reducedMotion, indicatorIndex]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
-    width: tabWidth,
-    transform: [{ translateX: indicatorIndex.value * tabWidth }],
+    left: `${indicatorIndex.value * (100 / 3)}%`,
   }));
+
+  const handleTodayPress = () => {
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+    onToggleTodaySchedule();
+  };
 
   const handleCategoryPress = (category: CategoryId | 'hepsi') => {
     void triggerSelectHaptic(settings.hapticsEnabled);
@@ -79,137 +97,95 @@ export function SlotFilterBar({
     onToggleSortOrder();
   };
 
+  const showSearchRow = searchOpen || query.length > 0;
+  const cardShadow = THEME_SHADOWS[palette.mode].card;
+
   return (
     <View style={styles.wrapper}>
-      {/* Arama alanı + kompakt sıralama anahtarı */}
-      <View style={styles.topSearchRow}>
-        <BevelBox
-          variant="inset"
-          backgroundColor={palette.surfaceAlt}
-          style={styles.searchBoxFlex}
-          innerStyle={styles.searchRow}
+      {/* İhtiyaç halinde açılan arama ve sıralama satırı */}
+      {showSearchRow ? (
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeIn.duration(MOTION_DURATIONS.fast)}
+          style={styles.topSearchRow}
         >
-          <SearchPixelIcon size={16} color={palette.inkMuted} />
-          <TextInput
-            value={query}
-            onChangeText={onChangeQuery}
-            placeholder="Görev veya notlarda ara..."
-            placeholderTextColor={palette.inkSubtle}
-            style={[styles.searchInput, { color: palette.ink, fontFamily: FONTS.mono }]}
-            returnKeyType="search"
-          />
-          {query.length > 0 ? (
-            <Pressable
-              accessibilityLabel="Aramayı temizle"
-              onPress={() => onChangeQuery('')}
-              hitSlop={8}
-              style={styles.clearBtn}
-            >
-              <ClosePixelIcon size={13} color={palette.inkMuted} />
-            </Pressable>
-          ) : null}
-        </BevelBox>
-
-        <Pressable
-          accessibilityLabel="Sıralamayı değiştir"
-          onPress={handleSortPress}
-          style={[
-            styles.sortBtn,
-            { backgroundColor: palette.surface, borderColor: palette.bevelDark },
-          ]}
-        >
-          <Text style={[styles.sortText, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-            {sortOrder === 'oncelik' ? 'ÖNCELİK' : 'EN YENİ'}
-          </Text>
-        </Pressable>
-      </View>
-
-      {/* Kategori yuvaları */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoryScroll}
-      >
-        <Pressable
-          onPress={() => handleCategoryPress('hepsi')}
-          style={[
-            styles.categoryChip,
-            {
-              backgroundColor:
-                selectedCategory === 'hepsi' ? palette.primarySoft : palette.surface,
-              borderColor:
-                selectedCategory === 'hepsi' ? palette.primary : palette.bevelDark,
-            },
-          ]}
-        >
-          {selectedCategory === 'hepsi' ? (
-            <CursorTriangleIcon size={8} color={palette.primary} />
-          ) : null}
-          <Text
+          <View
             style={[
-              styles.categoryText,
+              styles.searchRow,
               {
-                color: selectedCategory === 'hepsi' ? palette.primary : palette.inkMuted,
-                fontFamily: FONTS.display,
+                backgroundColor: palette.bgSecondary,
+                borderColor: searchFocused ? palette.brand.primary : palette.borderSubtle,
               },
             ]}
           >
-            HEPSİ
-          </Text>
-        </Pressable>
-
-        {CATEGORY_LIST.map((cat) => {
-          const isSelected = selectedCategory === cat.id;
-          const accent = palette[cat.colorKey];
-          const softBg = palette[`${cat.colorKey}Soft` as keyof typeof palette] as string;
-
-          return (
-            <Pressable
-              key={cat.id}
-              onPress={() => handleCategoryPress(cat.id)}
-              style={[
-                styles.categoryChip,
-                {
-                  backgroundColor: isSelected ? softBg : palette.surface,
-                  borderColor: isSelected ? accent : palette.bevelDark,
-                },
-              ]}
-            >
-              <View style={[styles.slotDot, { backgroundColor: accent }]} />
-              <Text
-                style={[
-                  styles.categoryText,
-                  {
-                    color: isSelected ? accent : palette.inkMuted,
-                    fontFamily: FONTS.display,
-                  },
-                ]}
-              >
-                {cat.label.toLocaleUpperCase('tr-TR')}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-
-      {/* Durum sekmeleri (kayan imleçli) */}
-      <BevelBox variant="inset" backgroundColor={palette.surfaceAlt} innerStyle={styles.tabsOuter}>
-        <View
-          style={styles.tabsTrack}
-          onLayout={(e) => setTabsWidth(e.nativeEvent.layout.width)}
-        >
-          {tabWidth > 0 ? (
-            <Animated.View
-              style={[
-                styles.activeIndicator,
-                indicatorStyle,
-                {
-                  backgroundColor: palette.surface,
-                  borderColor: palette.bevelOutline,
-                },
-              ]}
+            <SearchPixelIcon
+              size={15}
+              color={searchFocused ? palette.brand.primary : palette.inkMuted}
             />
-          ) : null}
+            <TextInput
+              value={query}
+              onChangeText={onChangeQuery}
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => setSearchFocused(false)}
+              placeholder="Ara..."
+              placeholderTextColor={palette.inkSubtle}
+              autoFocus={searchOpen}
+              style={[styles.searchInput, { color: palette.ink, fontFamily: FONTS.mono }]}
+              returnKeyType="search"
+            />
+            {query.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Aramayı temizle"
+                onPress={() => onChangeQuery('')}
+                hitSlop={8}
+                style={styles.clearBtn}
+              >
+                <ClosePixelIcon size={12} color={palette.inkMuted} />
+              </Pressable>
+            ) : null}
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sıralamayı değiştir"
+            onPress={handleSortPress}
+            style={({ pressed }) => [
+              styles.sortBtn,
+              {
+                backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
+                borderColor: palette.borderSubtle,
+              },
+            ]}
+          >
+            <Text style={[styles.sortText, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+              {sortOrder === 'oncelik' ? 'Öncelik' : 'Yeni'}
+            </Text>
+          </Pressable>
+        </Animated.View>
+      ) : null}
+
+      {/* Durum sekmeleri (mat zemin + yükseltilmiş aktif kapsül + tabular sayılar) */}
+      <View
+        style={[
+          styles.tabsOuter,
+          {
+            backgroundColor: palette.bgSecondary,
+            borderColor: palette.borderSubtle,
+          },
+        ]}
+      >
+        <View style={styles.tabsTrack}>
+          <Animated.View
+            style={[
+              styles.activeIndicator,
+              cardShadow,
+              indicatorStyle,
+              {
+                backgroundColor: palette.surfaceElevated,
+                borderColor: palette.borderSubtle,
+              },
+            ]}
+          />
 
           {STATUS_TABS.map((tab) => {
             const isSelected = selectedStatus === tab.id;
@@ -217,25 +193,168 @@ export function SlotFilterBar({
             return (
               <Pressable
                 key={tab.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={count > 0 ? `${tab.label}, ${count} görev` : tab.label}
                 onPress={() => handleStatusPress(tab.id)}
                 style={styles.tabItem}
               >
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    {
-                      color: isSelected ? palette.ink : palette.inkMuted,
-                      fontFamily: isSelected ? FONTS.displayBold : FONTS.display,
-                    },
-                  ]}
-                >
-                  {tab.label} ({count})
-                </Text>
+                <View style={styles.tabLabelRow}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.tabLabel,
+                      {
+                        color: isSelected ? palette.ink : palette.inkMuted,
+                        fontFamily: isSelected ? FONTS.uiBold : FONTS.uiSemiBold,
+                        fontWeight: isSelected ? '700' : '600',
+                      },
+                    ]}
+                  >
+                    {tab.label}
+                  </Text>
+                  {count > 0 ? (
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.tabCount,
+                        NUMERIC_TEXT_STYLE,
+                        {
+                          color: isSelected ? palette.brand.primary : palette.inkMuted,
+                          fontFamily: FONTS.numeric,
+                        },
+                      ]}
+                    >
+                      · {count}
+                    </Text>
+                  ) : null}
+                </View>
               </Pressable>
             );
           })}
         </View>
-      </BevelBox>
+      </View>
+
+      {/* Bugün hızlı filtresi + dengeli kategori çipleri */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.categoryScroll}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedSchedule === 'today' }}
+          accessibilityLabel="Yalnızca bugünkü görevleri göster"
+          onPress={handleTodayPress}
+          style={[
+            styles.categoryChip,
+            {
+              backgroundColor:
+                selectedSchedule === 'today' ? palette.brand.primarySoft : palette.surface,
+              borderColor:
+                selectedSchedule === 'today' ? palette.brand.primary : palette.borderSubtle,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.todayDot,
+              {
+                backgroundColor:
+                  selectedSchedule === 'today' ? palette.brand.primary : palette.inkSubtle,
+              },
+            ]}
+          />
+          <Text
+            style={[
+              styles.categoryText,
+              {
+                color: selectedSchedule === 'today' ? palette.brand.primary : palette.inkMuted,
+                fontFamily: selectedSchedule === 'today' ? FONTS.uiBold : FONTS.uiSemiBold,
+                fontWeight: selectedSchedule === 'today' ? '700' : '600',
+              },
+            ]}
+          >
+            Bugün
+          </Text>
+        </Pressable>
+
+        <View style={[styles.chipDivider, { backgroundColor: palette.divider }]} />
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: selectedCategory === 'hepsi' }}
+          onPress={() => handleCategoryPress('hepsi')}
+          style={[
+            styles.categoryChip,
+            {
+              backgroundColor:
+                selectedCategory === 'hepsi' ? palette.brand.primarySoft : palette.surface,
+              borderColor:
+                selectedCategory === 'hepsi' ? palette.brand.primaryBorder : palette.borderSubtle,
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.categoryText,
+              {
+                color: selectedCategory === 'hepsi' ? palette.brand.primary : palette.inkMuted,
+                fontFamily: selectedCategory === 'hepsi' ? FONTS.uiBold : FONTS.uiSemiBold,
+                fontWeight: selectedCategory === 'hepsi' ? '700' : '600',
+              },
+            ]}
+          >
+            Hepsi
+          </Text>
+        </Pressable>
+
+        {CATEGORY_LIST.map((cat) => {
+          const isSelected = selectedCategory === cat.id;
+          const accent = cat.colorKey === 'primary' ? palette.brand.primary : palette[cat.colorKey];
+          const softBg =
+            cat.colorKey === 'primary'
+              ? palette.brand.primarySoft
+              : (palette[`${cat.colorKey}Soft` as keyof typeof palette] as string);
+          const selectedBorder =
+            cat.colorKey === 'primary' ? palette.brand.primaryBorder : accent;
+
+          return (
+            <Pressable
+              key={cat.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              onPress={() => handleCategoryPress(cat.id)}
+              style={[
+                styles.categoryChip,
+                {
+                  backgroundColor: isSelected ? softBg : palette.surface,
+                  borderColor: isSelected ? selectedBorder : palette.borderSubtle,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.slotDot,
+                  { backgroundColor: accent, opacity: isSelected ? 1 : 0.72 },
+                ]}
+              />
+              <Text
+                style={[
+                  styles.categoryText,
+                  {
+                    color: isSelected ? accent : palette.inkMuted,
+                    fontFamily: isSelected ? FONTS.uiBold : FONTS.uiSemiBold,
+                    fontWeight: isSelected ? '700' : '600',
+                  },
+                ]}
+              >
+                {cat.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 }
@@ -243,75 +362,64 @@ export function SlotFilterBar({
 const styles = StyleSheet.create({
   wrapper: {
     gap: SPACING.sm,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.sm,
   },
   topSearchRow: {
     flexDirection: 'row',
     alignItems: 'stretch',
     gap: 8,
   },
-  searchBoxFlex: {
-    flex: 1,
-  },
   sortBtn: {
-    paddingHorizontal: 10,
-    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sortText: {
     fontSize: 12,
-    letterSpacing: 0.4,
+    fontWeight: '600',
+    letterSpacing: 0.1,
   },
   searchRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 11,
     paddingVertical: 6,
     gap: 8,
   },
   searchInput: {
     flex: 1,
     fontSize: 13,
-    paddingVertical: 4,
+    paddingVertical: 2,
+    outlineWidth: 0,
+    outlineColor: 'transparent',
   },
   clearBtn: {
     padding: 4,
   },
-  categoryScroll: {
-    gap: 6,
-    paddingVertical: 2,
-  },
-  categoryChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderWidth: 1.5,
-  },
-  slotDot: {
-    width: 7,
-    height: 7,
-  },
-  categoryText: {
-    fontSize: 13,
-    letterSpacing: 0.4,
-  },
   tabsOuter: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
     padding: 3,
   },
   tabsTrack: {
     flexDirection: 'row',
     position: 'relative',
     height: 34,
+    overflow: 'hidden',
   },
   activeIndicator: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     left: 0,
-    borderWidth: 1.5,
+    width: '33.3333%',
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
   },
   tabItem: {
     flex: 1,
@@ -319,8 +427,51 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     zIndex: 1,
   },
+  tabLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
   tabLabel: {
     fontSize: 13,
-    letterSpacing: 0.3,
+    letterSpacing: 0.1,
+  },
+  tabCount: {
+    fontSize: 11,
+    letterSpacing: 0.2,
+  },
+  categoryScroll: {
+    gap: 6,
+    paddingVertical: 1,
+    alignItems: 'center',
+  },
+  chipDivider: {
+    width: 1,
+    height: 16,
+    marginHorizontal: 2,
+  },
+  todayDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  categoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+  },
+  slotDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 1.5,
+  },
+  categoryText: {
+    fontSize: 12,
+    letterSpacing: 0.1,
   },
 });

@@ -1,14 +1,16 @@
 import React from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
-  ClosePixelIcon,
   CursorTriangleIcon,
   MemoryCardIcon,
 } from '@/components/icons/RetroIcons';
-import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import { BevelButton } from '@/components/ui/BevelBox';
+import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
+import { triggerSelectHaptic } from '@/utils/haptics';
+import { playSoundEffect } from '@/utils/soundEffects';
 
 interface TaskPickerModalProps {
   visible: boolean;
@@ -25,177 +27,172 @@ export function TaskPickerModal({
   onSelect,
   onClose,
 }: TaskPickerModalProps) {
-  const { palette } = useAppTheme();
+  const { palette, settings } = useAppTheme();
   const activeTodos = todos.filter((t) => !t.completed);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+    <InteractiveBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="Görev Bağla"
+      headerIcon={<MemoryCardIcon size={15} color={palette.inkMuted} />}
+      maxWidth={460}
+      maxHeightRatio={0.78}
+    >
+      <ScrollView
+        style={styles.listScroll}
+        contentContainerStyle={styles.listBody}
+        showsVerticalScrollIndicator={false}
+      >
+        {activeTodos.length === 0 ? (
+          <View
+            style={[
+              styles.emptyBox,
+              {
+                backgroundColor: palette.bgSecondary,
+                borderColor: palette.borderSubtle,
+              },
+            ]}
+          >
+            <Text style={[styles.emptyText, { color: palette.inkMuted, fontFamily: FONTS.mono }]}>
+              Aktif görev bulunmuyor. İstersen görev seçmeden de odak sayacını başlatabilirsin.
+            </Text>
+          </View>
+        ) : (
+          activeTodos.map((item) => {
+            const isSelected = item.id === selectedId;
+            const cat = CATEGORY_MAP[item.category];
+            const accent = palette[cat.colorKey];
 
-        <View style={styles.dialogWrapper}>
-          <BevelBox backgroundColor={palette.surface} innerStyle={styles.dialogInner}>
-            <View
-              style={[
-                styles.headerBar,
-                { backgroundColor: palette.primary, borderBottomColor: palette.bevelOutline },
-              ]}
-            >
-              <View style={styles.headerLeft}>
-                <MemoryCardIcon size={16} color={palette.primaryText} />
-                <Text
-                  style={[
-                    styles.headerTitle,
-                    { color: palette.primaryText, fontFamily: FONTS.displayBold },
-                  ]}
-                >
-                  ODAK GÖREVİ SEÇ
-                </Text>
-              </View>
-
-              <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
-                <ClosePixelIcon size={15} color={palette.primaryText} />
-              </Pressable>
-            </View>
-
-            <ScrollView style={styles.listScroll} contentContainerStyle={styles.listBody}>
-              {activeTodos.length === 0 ? (
-                <View style={styles.emptyBox}>
-                  <Text style={[styles.emptyText, { color: palette.inkMuted, fontFamily: FONTS.mono }]}>
-                    Aktif görev bulunmuyor. İstersen görev seçmeden de odak sayacını başlatabilirsin.
-                  </Text>
-                </View>
-              ) : (
-                activeTodos.map((item) => {
-                  const isSelected = item.id === selectedId;
-                  const cat = CATEGORY_MAP[item.category];
-                  const accent = palette[cat.colorKey];
-
-                  return (
-                    <Pressable
-                      key={item.id}
-                      onPress={() => {
-                        onSelect(item.id);
-                        onClose();
-                      }}
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`Görev seç: ${item.title}`}
+                onPress={() => {
+                  void triggerSelectHaptic(settings.hapticsEnabled);
+                  void playSoundEffect('click', settings.soundEnabled);
+                  onSelect(item.id);
+                  onClose();
+                }}
+                style={({ pressed }) => [
+                  styles.itemRow,
+                  {
+                    backgroundColor: isSelected
+                      ? palette.brand.primarySoft
+                      : pressed
+                      ? palette.surfaceInteractive
+                      : palette.bgSecondary,
+                    borderColor: isSelected
+                      ? palette.brand.primary
+                      : palette.borderSubtle,
+                    borderWidth: isSelected ? 1.5 : 1,
+                  },
+                ]}
+              >
+                <View style={styles.itemLeft}>
+                  {isSelected ? (
+                    <CursorTriangleIcon size={9} color={palette.brand.primary} />
+                  ) : (
+                    <View style={[styles.dot, { backgroundColor: accent }]} />
+                  )}
+                  <View style={styles.itemTextWrap}>
+                    <Text
+                      numberOfLines={1}
                       style={[
-                        styles.itemRow,
-                        {
-                          backgroundColor: isSelected ? palette.primarySoft : palette.surfaceAlt,
-                          borderColor: isSelected ? palette.primary : palette.bevelDark,
-                        },
+                        styles.itemTitle,
+                        { color: palette.ink, fontFamily: FONTS.monoSemiBold },
                       ]}
                     >
-                      <View style={styles.itemLeft}>
-                        {isSelected ? (
-                          <CursorTriangleIcon size={9} color={palette.primary} />
-                        ) : (
-                          <View style={[styles.dot, { backgroundColor: accent }]} />
-                        )}
-                        <View style={styles.itemTextWrap}>
+                      {item.title}
+                    </Text>
+                    <View style={styles.itemMetaRow}>
+                      <Text
+                        style={[
+                          styles.itemMeta,
+                          { color: palette.inkSubtle, fontFamily: FONTS.display },
+                        ]}
+                      >
+                        {cat.label}
+                      </Text>
+                      {typeof item.pomodoroCount === 'number' && item.pomodoroCount > 0 ? (
+                        <View
+                          style={[
+                            styles.countPill,
+                            {
+                              backgroundColor: palette.warningSoft,
+                              borderColor: palette.warning,
+                            },
+                          ]}
+                        >
                           <Text
-                            numberOfLines={1}
                             style={[
-                              styles.itemTitle,
-                              { color: palette.ink, fontFamily: FONTS.monoSemiBold },
+                              styles.countPillText,
+                              NUMERIC_TEXT_STYLE,
+                              { color: palette.warning, fontFamily: FONTS.numeric },
                             ]}
                           >
-                            {item.title}
-                          </Text>
-                          <Text
-                            style={[
-                              styles.itemMeta,
-                              { color: palette.inkMuted, fontFamily: FONTS.display },
-                            ]}
-                          >
-                            {cat.slotCode} · {cat.label.toLocaleUpperCase('tr-TR')}
-                            {item.pomodoroCount ? ` · ${item.pomodoroCount}× ODAK` : ''}
+                            {item.pomodoroCount}×
                           </Text>
                         </View>
-                      </View>
-                    </Pressable>
-                  );
-                })
-              )}
-            </ScrollView>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })
+        )}
+      </ScrollView>
 
-            {selectedId ? (
-              <View style={styles.footer}>
-                <BevelButton
-                  onPress={() => {
-                    onSelect(null);
-                    onClose();
-                  }}
-                  contentStyle={styles.clearBtn}
-                >
-                  <Text style={[styles.clearText, { color: palette.inkMuted, fontFamily: FONTS.displayBold }]}>
-                    GÖREV BAĞLANTISINI KALDIR
-                  </Text>
-                </BevelButton>
-              </View>
-            ) : null}
-          </BevelBox>
+      {selectedId ? (
+        <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
+          <BevelButton
+            accessibilityRole="button"
+            accessibilityLabel="Görev bağlantısını kaldır"
+            onPress={() => {
+              void triggerSelectHaptic(settings.hapticsEnabled);
+              void playSoundEffect('click', settings.soundEnabled);
+              onSelect(null);
+              onClose();
+            }}
+            backgroundColor={palette.surfaceSecondary}
+            pressedBackgroundColor={palette.surfaceInteractive}
+            contentStyle={styles.clearBtn}
+          >
+            <Text style={[styles.clearText, { color: palette.inkMuted, fontFamily: FONTS.displayBold }]}>
+              GÖREV BAĞLANTISINI KALDIR
+            </Text>
+          </BevelButton>
         </View>
-      </View>
-    </Modal>
+      ) : null}
+    </InteractiveBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 14, 24, 0.55)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
-  },
-  dialogWrapper: {
-    width: '100%',
-    maxWidth: 440,
-    alignSelf: 'center',
-    maxHeight: '78%',
-  },
-  dialogInner: {
-    overflow: 'hidden',
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1.5,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: 15,
-    letterSpacing: 0.7,
-  },
-  closeBtn: {
-    padding: 4,
-  },
   listScroll: {
-    maxHeight: 320,
+    maxHeight: 340,
   },
   listBody: {
-    padding: SPACING.md,
+    padding: SPACING.lg,
     gap: 8,
   },
   emptyBox: {
-    padding: 16,
+    padding: SPACING.lg,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
   },
   emptyText: {
     fontSize: 12,
-    lineHeight: 18,
+    lineHeight: 19,
     textAlign: 'center',
   },
   itemRow: {
-    borderWidth: 1.5,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
   },
   itemLeft: {
     flexDirection: 'row',
@@ -203,26 +200,43 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
+    borderRadius: 2,
   },
   itemTextWrap: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   itemTitle: {
     fontSize: 13,
+    lineHeight: 19,
+  },
+  itemMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   itemMeta: {
     fontSize: 11,
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
+  },
+  countPill: {
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+  },
+  countPillText: {
+    fontSize: 10,
   },
   footer: {
-    padding: SPACING.md,
-    paddingTop: 0,
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: SPACING.md,
+    borderTopWidth: 1,
   },
   clearBtn: {
-    paddingVertical: 9,
+    paddingVertical: 10,
     alignItems: 'center',
   },
   clearText: {

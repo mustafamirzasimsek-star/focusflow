@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,66 +9,108 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthTerminalCard } from '@/components/auth/AuthTerminalCard';
 import {
   LogoutPixelIcon,
   LowPolyCrystal,
   MemoryCardIcon,
-  ProfilePixelIcon,
   SettingsPixelIcon,
   ShieldPixelIcon,
   SyncPixelIcon,
   ThemeConsoleIcon,
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
-import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import { ProBadge } from '@/components/pro/ProBadge';
+import { FocusInsightsCard } from '@/components/profile/FocusInsightsCard';
+import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { getPlanLabel } from '@/storage/subscriptionStorage';
+import { SHOW_SUBSCRIPTIONS } from '@/types/subscription';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, SPACING } from '@/theme/tokens';
+import {
+  FONTS,
+  NUMERIC_TEXT_STYLE,
+  PALETTES,
+  RADIUS,
+  SPACING,
+  THEME_SHADOWS,
+  type Palette,
+} from '@/theme/tokens';
 import { AVATAR_PRESETS, type AvatarPresetId } from '@/types/auth';
 import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
 
+type ProfileField = 'displayName' | 'username';
+
+interface StatCardSpec {
+  id: string;
+  label: string;
+  numberText: string;
+  unitText?: string;
+  dotColor: string;
+  accessibilityLabel: string;
+}
+
 function renderAvatarIcon(
   presetId: AvatarPresetId,
   size: number,
-  color: string,
-  isDark: boolean
+  selected: boolean,
+  palette: Palette
 ) {
+  const iconColor = selected ? palette.brand.primary : palette.inkMuted;
   if (presetId === 'crystal') {
     return (
       <LowPolyCrystal
         size={size}
-        primaryColor={color}
-        lightColor={isDark ? '#A5F0FA' : '#7BA0FF'}
-        darkColor={isDark ? '#256B80' : '#1A368A'}
+        primaryColor={iconColor}
+        lightColor={selected ? palette.brand.primaryMuted : palette.inkSubtle}
+        darkColor={selected ? palette.brand.primaryPressed : palette.borderSubtle}
       />
     );
   }
-  if (presetId === 'memory_card') return <MemoryCardIcon size={size} color={color} />;
-  if (presetId === 'hourglass') return <TimerPixelIcon size={size} color={color} />;
-  return <ShieldPixelIcon size={size} color={color} />;
+  if (presetId === 'memory_card') return <MemoryCardIcon size={size} color={iconColor} />;
+  if (presetId === 'hourglass') return <TimerPixelIcon size={size} color={iconColor} />;
+  return <ShieldPixelIcon size={size} color={iconColor} />;
 }
 
 export default function ProfileScreen() {
-  const { palette, settings, toggleThemeMode } = useAppTheme();
+  const { palette, settings, themeProgress, toggleThemeMode } = useAppTheme();
   const { user, profile, authLoading, signOut, updateProfile } = useAuth();
+  const { isPro, tier, activatedAt, openPaywall } = useSubscription();
   const {
     stats,
     dailyStats,
     totalPomodoroStats,
+    focusHistory,
+    sessionLog,
     syncStatus,
     syncNow,
     openSettings,
     showToast,
   } = useAppData();
+  const shadows = THEME_SHADOWS[palette.mode];
+
+  const activeDarkBg = palette.isDark ? palette.bg : PALETTES.bios.bg;
+  const screenBgStyle = useAnimatedStyle(
+    () => ({
+      backgroundColor: interpolateColor(
+        themeProgress.value,
+        [0, 1],
+        [PALETTES.klasik.bg, activeDarkBg]
+      ),
+    }),
+    [activeDarkBg]
+  );
 
   const [draftDisplayName, setDraftDisplayName] = useState<string | null>(null);
   const [draftUsername, setDraftUsername] = useState<string | null>(null);
   const [draftAvatar, setDraftAvatar] = useState<AvatarPresetId | null>(null);
   const [draftGoal, setDraftGoal] = useState<number | null>(null);
+  const [focusedField, setFocusedField] = useState<ProfileField | null>(null);
   const [saving, setSaving] = useState(false);
   const [syncingManual, setSyncingManual] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -87,7 +130,7 @@ export default function ProfileScreen() {
     setProfileError(null);
     const trimmedUsername = username.trim();
     if (trimmedUsername.length > 0 && trimmedUsername.length < 3) {
-      setProfileError('Kullanıcı adı en az 3 karakter olmalıdır.');
+      setProfileError('Kullanıcı adı en az 3 karakter olmalı.');
       return;
     }
 
@@ -109,7 +152,7 @@ export default function ProfileScreen() {
         setDraftUsername(null);
         setDraftAvatar(null);
         setDraftGoal(null);
-        showToast('PROFİL KARTI GÜNCELLENDİ');
+        showToast('Profil kaydedildi');
       }
     } finally {
       setSaving(false);
@@ -122,7 +165,7 @@ export default function ProfileScreen() {
     setSyncingManual(true);
     try {
       await syncNow();
-      showToast('BULUT İLE SENKRONİZE EDİLDİ');
+      showToast('Bulut eşitlendi');
     } finally {
       setSyncingManual(false);
     }
@@ -136,22 +179,14 @@ export default function ProfileScreen() {
     setDraftAvatar(null);
     setDraftGoal(null);
     await signOut();
-    showToast('OTURUM KAPATILDI');
+    showToast('Çıkış yapıldı');
   };
 
   const goalProgressBlocks = Math.min(
     10,
     Math.round((dailyStats.completedSessions / Math.max(1, dailyGoal)) * 10)
   );
-
-  const syncLabel =
-    syncStatus === 'synced'
-      ? 'BULUT // SENKRON'
-      : syncStatus === 'syncing'
-      ? 'SENKRONLANIYOR...'
-      : syncStatus === 'error'
-      ? 'BAĞLANTI HATASI'
-      : 'YEREL MOD';
+  const goalReached = dailyStats.completedSessions >= dailyGoal;
 
   const syncColor =
     syncStatus === 'synced'
@@ -162,342 +197,876 @@ export default function ProfileScreen() {
       ? palette.danger
       : palette.inkMuted;
 
-  return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: palette.bg }]} edges={['top']}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.scrollContent}
+  const syncLabel =
+    syncStatus === 'synced'
+      ? 'Bulut'
+      : syncStatus === 'syncing'
+      ? 'Eşitleniyor'
+      : syncStatus === 'error'
+      ? 'Hata'
+      : 'Yerel';
+
+  const statRows: [StatCardSpec, StatCardSpec][] = [
+    [
+      {
+        id: 'active',
+        label: 'Aktif Görev',
+        numberText: String(stats.activeCount),
+        dotColor: palette.brand.primary,
+        accessibilityLabel: `Aktif görev sayısı: ${stats.activeCount}`,
+      },
+      {
+        id: 'completed',
+        label: 'Tamamlanan',
+        numberText: String(stats.completedCount),
+        dotColor: palette.success,
+        accessibilityLabel: `Tamamlanan görev sayısı: ${stats.completedCount}`,
+      },
+    ],
+    [
+      {
+        id: 'today',
+        label: 'Bugün Odak',
+        numberText: String(dailyStats.completedSessions),
+        unitText: '×',
+        dotColor: palette.warning,
+        accessibilityLabel: `Bugün tamamlanan odak oturumu: ${dailyStats.completedSessions}`,
+      },
+      {
+        id: 'total',
+        label: 'Toplam Süre',
+        numberText: String(totalPomodoroStats.totalMinutes),
+        unitText: 'dk',
+        dotColor: palette.violet,
+        accessibilityLabel: `Toplam odak süresi: ${totalPomodoroStats.totalMinutes} dakika`,
+      },
+    ],
+  ];
+
+  const formattedActivatedDate = activatedAt
+    ? new Date(activatedAt).toLocaleDateString('tr-TR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : null;
+
+  const renderProFlagshipCard = () => (
+    <View style={shadows.card}>
+      <View
+        style={[
+          styles.proCard,
+          {
+            backgroundColor: palette.surface,
+            borderColor: palette.brand.primaryBorder,
+          },
+        ]}
       >
-        {/* Üst Konsol Başlığı */}
-        <BevelBox innerStyle={styles.headerInner}>
-          <View style={styles.headerTopRow}>
-            <View style={styles.brandRow}>
-              <View
-                style={[
-                  styles.iconFrame,
-                  { backgroundColor: palette.surfaceAlt, borderColor: palette.bevelDark },
+        <View style={[styles.proTopRim, { backgroundColor: palette.brand.primary }]} />
+        {isPro ? (
+          <View style={styles.proCardBody}>
+            <View style={styles.proHeaderRow}>
+              <ProBadge
+                label={
+                  tier === 'lifetime'
+                    ? 'ÖMÜR BOYU ÜYE'
+                    : getPlanLabel(tier).toUpperCase()
+                }
+                active
+                size="sm"
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Butino Pro planını yönet"
+                onPress={() => {
+                  void triggerSelectHaptic(settings.hapticsEnabled);
+                  void playSoundEffect('click', settings.soundEnabled);
+                  openPaywall('profile');
+                }}
+                style={({ pressed }) => [
+                  styles.managePlanBtn,
+                  {
+                    backgroundColor: pressed
+                      ? palette.surfaceInteractive
+                      : palette.bgSecondary,
+                    borderColor: palette.borderSubtle,
+                  },
                 ]}
               >
-                {user ? (
-                  renderAvatarIcon(avatarPreset, 26, palette.primary, palette.isDark)
-                ) : (
-                  <ProfilePixelIcon size={24} color={palette.primary} />
-                )}
-              </View>
-              <View>
-                <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
-                  {user ? 'PROFİL KARTI' : 'KULLANICI GİRİŞİ'}
-                </Text>
                 <Text
-                  style={[styles.subtitle, { color: palette.inkMuted, fontFamily: FONTS.monoMedium }]}
-                >
-                  KULLANICI.SYS // {palette.isDark ? 'BIOS' : 'KASA'}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.headerActions}>
-              <BevelButton
-                accessibilityLabel="Temayı değiştir"
-                onPress={toggleThemeMode}
-                contentStyle={styles.iconBtn}
-              >
-                <ThemeConsoleIcon size={18} color={palette.ink} />
-              </BevelButton>
-              <BevelButton
-                accessibilityLabel="Sistem ayarları"
-                onPress={openSettings}
-                contentStyle={styles.iconBtn}
-              >
-                <SettingsPixelIcon size={18} color={palette.ink} />
-              </BevelButton>
-            </View>
-          </View>
-        </BevelBox>
-
-        {authLoading ? (
-          <View style={styles.loadingState}>
-            <ActivityIndicator size="small" color={palette.primary} />
-            <Text style={[styles.loadingText, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-              OTURUM KONTROL EDİLİYOR...
-            </Text>
-          </View>
-        ) : !user ? (
-          <AuthTerminalCard />
-        ) : (
-          <View style={styles.dashboard}>
-            {/* Kimlik & Senkron Kartı */}
-            <BevelBox innerStyle={styles.cardBody}>
-              <View style={styles.identityHeader}>
-                <View style={styles.identityText}>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.userTitle, { color: palette.ink, fontFamily: FONTS.displayBold }]}
-                  >
-                    {displayName || 'Oyuncu'}
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.userEmail, { color: palette.inkMuted, fontFamily: FONTS.mono }]}
-                  >
-                    {user.email}
-                  </Text>
-                </View>
-
-                <View
                   style={[
-                    styles.syncBadge,
-                    { backgroundColor: palette.surfaceAlt, borderColor: syncColor },
+                    styles.managePlanText,
+                    { color: palette.ink, fontFamily: FONTS.uiSemiBold },
                   ]}
                 >
-                  <View style={[styles.syncLed, { backgroundColor: syncColor }]} />
-                  <Text style={[styles.syncText, { color: syncColor, fontFamily: FONTS.display }]}>
-                    {syncLabel}
-                  </Text>
-                </View>
-              </View>
-
-              {/* 4 Seçilebilir Retro Avatar */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-                  KONSOL ROZETİ
+                  Planı Yönet
                 </Text>
-                <View style={styles.avatarGrid}>
-                  {AVATAR_PRESETS.map((item) => {
-                    const selected = avatarPreset === item.id;
-                    return (
-                      <Pressable
-                        key={item.id}
-                        onPress={() => {
-                          void triggerSelectHaptic(settings.hapticsEnabled);
-                          void playSoundEffect('click', settings.soundEnabled);
-                          setDraftAvatar(item.id);
-                        }}
-                        style={[
-                          styles.avatarOption,
-                          {
-                            backgroundColor: selected ? palette.primarySoft : palette.surfaceAlt,
-                            borderColor: selected ? palette.primary : palette.bevelDark,
-                          },
-                        ]}
-                      >
-                        {renderAvatarIcon(
-                          item.id,
-                          20,
-                          selected ? palette.primary : palette.inkMuted,
-                          palette.isDark
-                        )}
-                        <Text
-                          style={[
-                            styles.avatarLabel,
-                            {
-                              color: selected ? palette.primary : palette.inkMuted,
-                              fontFamily: FONTS.display,
-                            },
-                          ]}
-                        >
-                          {item.label.toLocaleUpperCase('tr-TR')}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+              </Pressable>
+            </View>
 
-              {/* Görünen Ad & Kullanıcı Adı */}
-              <View style={styles.inputsRow}>
-                <View style={styles.inputCol}>
-                  <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-                    GÖRÜNEN AD
+            <Text
+              style={[
+                styles.proTitle,
+                { color: palette.ink, fontFamily: FONTS.uiBold },
+              ]}
+            >
+              Butino Pro Aktif
+            </Text>
+            <Text
+              style={[
+                styles.proSubtitle,
+                NUMERIC_TEXT_STYLE,
+                { color: palette.inkMuted, fontFamily: FONTS.ui },
+              ]}
+            >
+              {formattedActivatedDate
+                ? `Aktivasyon: ${formattedActivatedDate} · Tüm Pro araçları açık`
+                : 'Kronometre, özel temalar ve odak analizi aktif'}
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.proCardBody}>
+            <View style={styles.proHeaderRow}>
+              <ProBadge label="BUTINO PRO" size="sm" />
+              <Text
+                style={[
+                  styles.proEyebrowHint,
+                  { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+                ]}
+              >
+                ÖMÜR BOYU SEÇENEĞİ
+              </Text>
+            </View>
+
+            <Text
+              style={[
+                styles.proTitle,
+                { color: palette.ink, fontFamily: FONTS.uiBold },
+              ]}
+            >
+              Odağını bir üst seviyeye taşı.
+            </Text>
+            <Text
+              style={[
+                styles.proSubtitle,
+                { color: palette.inkMuted, fontFamily: FONTS.ui },
+              ]}
+            >
+              Kronometre ve tur kaydı, koleksiyon temaları ve odak analizi.
+            </Text>
+
+            <BevelButton
+              accessibilityRole="button"
+              accessibilityLabel="Butino Pro planlarını incele"
+              onPress={() => {
+                void triggerSelectHaptic(settings.hapticsEnabled);
+                void playSoundEffect('click', settings.soundEnabled);
+                openPaywall('profile');
+              }}
+              backgroundColor={palette.brand.primary}
+              pressedBackgroundColor={palette.brand.primaryPressed}
+              style={{ borderColor: palette.brand.primaryBorder }}
+              contentStyle={styles.proCtaContent}
+            >
+              <Text
+                style={[
+                  styles.proCtaText,
+                  { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+                ]}
+              >
+                Butino Pro&apos;yu Keşfet
+              </Text>
+            </BevelButton>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+
+  const renderTonalMetrics = () => (
+    <View style={styles.statsSection}>
+      <View style={styles.sectionHeaderRow}>
+        <Text
+          style={[
+            styles.sectionEyebrow,
+            { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+          ]}
+        >
+          {user ? 'ÖZET' : 'ÖZET'}
+        </Text>
+        <Text
+          style={[
+            styles.sectionMeta,
+            NUMERIC_TEXT_STYLE,
+            { color: palette.inkMuted, fontFamily: FONTS.mono },
+          ]}
+        >
+          {stats.completedCount}/{stats.totalCount} görev
+        </Text>
+      </View>
+
+      <View style={styles.statsStack}>
+        {statRows.map((row, rowIndex) => (
+          <View key={rowIndex} style={styles.statsRow}>
+            {row.map((stat) => (
+              <View
+                key={stat.id}
+                accessible
+                accessibilityLabel={stat.accessibilityLabel}
+                style={[
+                  styles.statTile,
+                  {
+                    backgroundColor: palette.surfaceSecondary,
+                    borderColor: palette.borderSubtle,
+                  },
+                ]}
+              >
+                <View style={styles.statTopRow}>
+                  <Text
+                    style={[
+                      styles.statLabel,
+                      { color: palette.inkMuted, fontFamily: FONTS.uiMedium },
+                    ]}
+                  >
+                    {stat.label}
                   </Text>
-                  <BevelBox variant="inset" backgroundColor={palette.surfaceAlt}>
-                    <TextInput
-                      value={displayName}
-                      onChangeText={(t) => {
-                        setDraftDisplayName(t);
-                        if (profileError) setProfileError(null);
-                      }}
-                      placeholder="Oyuncu Adı"
-                      placeholderTextColor={palette.inkSubtle}
-                      maxLength={40}
-                      style={[styles.input, { color: palette.ink, fontFamily: FONTS.monoMedium }]}
-                    />
-                  </BevelBox>
+                  <View style={[styles.statDot, { backgroundColor: stat.dotColor }]} />
                 </View>
 
-                <View style={styles.inputCol}>
-                  <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-                    KULLANICI ADI
+                <View style={styles.statValueRow}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.statValue,
+                      NUMERIC_TEXT_STYLE,
+                      { color: palette.ink, fontFamily: FONTS.numericBold },
+                    ]}
+                  >
+                    {stat.numberText}
                   </Text>
-                  <BevelBox variant="inset" backgroundColor={palette.surfaceAlt}>
-                    <TextInput
-                      value={username}
-                      onChangeText={(t) => {
-                        setDraftUsername(t.replace(/\s+/g, '').toLowerCase());
-                        if (profileError) setProfileError(null);
-                      }}
-                      placeholder="@etiket"
-                      placeholderTextColor={palette.inkSubtle}
-                      autoCapitalize="none"
-                      maxLength={24}
-                      style={[styles.input, { color: palette.ink, fontFamily: FONTS.mono }]}
-                    />
-                  </BevelBox>
-                </View>
-              </View>
-
-              {/* Günlük Odak Hedefi */}
-              <View style={styles.goalSection}>
-                <View style={styles.goalHeader}>
-                  <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-                    GÜNLÜK ODAK HEDEFİ
-                  </Text>
-                  <View style={styles.goalControls}>
-                    <Pressable
-                      onPress={() => {
-                        void triggerSelectHaptic(settings.hapticsEnabled);
-                        setDraftGoal(Math.max(1, dailyGoal - 1));
-                      }}
+                  {stat.unitText ? (
+                    <Text
                       style={[
-                        styles.stepBtn,
-                        { backgroundColor: palette.surfaceAlt, borderColor: palette.bevelDark },
+                        styles.statUnit,
+                        NUMERIC_TEXT_STYLE,
+                        { color: palette.inkMuted, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      <Text style={[styles.stepBtnText, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
-                        -
-                      </Text>
-                    </Pressable>
-                    <Text style={[styles.goalValue, { color: palette.ink, fontFamily: FONTS.monoSemiBold }]}>
-                      {dailyStats.completedSessions}/{dailyGoal} OTURUM
+                      {stat.unitText}
                     </Text>
-                    <Pressable
-                      onPress={() => {
-                        void triggerSelectHaptic(settings.hapticsEnabled);
-                        setDraftGoal(Math.min(12, dailyGoal + 1));
-                      }}
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+
+  return (
+    <Animated.View style={[styles.safeArea, screenBgStyle]}>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+        >
+          {/* Asimetrik Editoryal Profil Üst Bandı */}
+          <View style={styles.editorialMasthead}>
+            <View style={styles.mastheadLeft}>
+              <Text
+                style={[
+                  styles.mastheadEyebrow,
+                  { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+                ]}
+              >
+                HESAP
+              </Text>
+              <View style={styles.mastheadTitleRow}>
+                <Text
+                  accessibilityRole="header"
+                  style={[styles.mastheadTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}
+                >
+                  Profil
+                </Text>
+                {isPro ? <ProBadge active size="sm" /> : null}
+              </View>
+            </View>
+
+          <View style={styles.headerActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Temayı değiştir"
+              onPress={toggleThemeMode}
+              style={({ pressed }) => [
+                styles.utilityBtn,
+                {
+                  backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
+                  borderColor: palette.borderSubtle,
+                },
+              ]}
+            >
+              <ThemeConsoleIcon size={17} color={palette.ink} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Sistem ayarları"
+              onPress={openSettings}
+              style={({ pressed }) => [
+                styles.utilityBtn,
+                {
+                  backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
+                  borderColor: palette.borderSubtle,
+                },
+              ]}
+            >
+              <SettingsPixelIcon size={17} color={palette.ink} />
+            </Pressable>
+          </View>
+        </View>
+
+        {authLoading ? (
+          <View
+            accessibilityRole="progressbar"
+            accessibilityLabel="Hesap durumu yükleniyor"
+            style={styles.loadingState}
+          >
+            <ActivityIndicator size="small" color={palette.brand.primary} />
+          </View>
+        ) : !user ? (
+          <View style={styles.signedOutStack}>
+            {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
+            {renderTonalMetrics()}
+            <FocusInsightsCard
+              history={focusHistory}
+              entries={sessionLog}
+              dailyGoalMinutes={dailyGoal * 25}
+            />
+            <AuthTerminalCard />
+          </View>
+        ) : (
+          <View style={styles.dashboard}>
+            {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
+            {/* Asimetrik Kimlik & Tercih Kartı */}
+            <View style={shadows.card}>
+              <View
+                style={[
+                  styles.identityCard,
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.borderSubtle,
+                  },
+                ]}
+              >
+                <View style={[styles.identityHeader, { borderBottomColor: palette.divider }]}>
+                  <View
+                    style={[
+                      styles.avatarHeroFrame,
+                      {
+                        backgroundColor: palette.surfaceSecondary,
+                        borderColor: palette.borderSubtle,
+                      },
+                    ]}
+                  >
+                    {renderAvatarIcon(avatarPreset, 26, true, palette)}
+                  </View>
+
+                  <View style={styles.identityText}>
+                    <Text
+                      numberOfLines={1}
                       style={[
-                        styles.stepBtn,
-                        { backgroundColor: palette.surfaceAlt, borderColor: palette.bevelDark },
+                        styles.userTitle,
+                        { color: palette.ink, fontFamily: FONTS.uiBold },
                       ]}
                     >
-                      <Text style={[styles.stepBtnText, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
-                        +
-                      </Text>
-                    </Pressable>
+                      {displayName || 'Butino Kullanıcısı'}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.userEmail,
+                        NUMERIC_TEXT_STYLE,
+                        { color: palette.inkMuted, fontFamily: FONTS.mono },
+                      ]}
+                    >
+                      {username ? `@${username} · ${user.email}` : user.email}
+                    </Text>
+                  </View>
+
+                  <View
+                    accessible
+                    accessibilityLabel={`Eşitleme durumu: ${syncLabel}`}
+                    style={[
+                      styles.syncBadge,
+                      {
+                        backgroundColor: palette.bgSecondary,
+                        borderColor: palette.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <View style={[styles.syncLed, { backgroundColor: syncColor }]} />
+                    <Text
+                      style={[
+                        styles.syncText,
+                        { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
+                      ]}
+                    >
+                      {syncLabel}
+                    </Text>
                   </View>
                 </View>
 
-                <BevelBox variant="inset" backgroundColor={palette.surfaceAlt} innerStyle={styles.goalBlocks}>
-                  {Array.from({ length: 10 }).map((_, idx) => {
-                    const filled = idx < goalProgressBlocks;
-                    return (
-                      <View
-                        key={idx}
-                        style={[
-                          styles.goalBlockCell,
-                          {
-                            backgroundColor: filled ? palette.success : 'transparent',
-                            borderColor: filled
-                              ? palette.bevelOutline
-                              : palette.isDark
-                              ? palette.bevelLight
-                              : palette.bevelDark,
-                            opacity: filled ? 1 : 0.45,
-                          },
-                        ]}
-                      />
-                    );
-                  })}
-                </BevelBox>
-              </View>
-
-              {profileError ? (
-                <View
-                  style={[
-                    styles.errorBox,
-                    { backgroundColor: palette.dangerSoft, borderColor: palette.danger },
-                  ]}
-                >
-                  <Text style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.mono }]}>
-                    {profileError}
-                  </Text>
-                </View>
-              ) : null}
-
-              {hasChanges ? (
-                <BevelButton
-                  disabled={saving}
-                  onPress={() => void handleSaveProfile()}
-                  backgroundColor={palette.primary}
-                  pressedBackgroundColor={palette.primary}
-                  contentStyle={styles.saveBtnContent}
-                >
+                {/* 4 Seçilebilir Piksel Rozet */}
+                <View style={styles.blockSection}>
                   <Text
                     style={[
-                      styles.saveBtnText,
-                      { color: palette.primaryText, fontFamily: FONTS.displayBold },
+                      styles.sectionEyebrow,
+                      { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
                     ]}
                   >
-                    {saving ? 'KAYDEDİLİYOR...' : 'PROFİLİ KAYDET'}
+                    ROZET
                   </Text>
-                </BevelButton>
-              ) : null}
-            </BevelBox>
+                  <View
+                    accessibilityRole="radiogroup"
+                    accessibilityLabel="Profil rozeti"
+                    style={styles.avatarGrid}
+                  >
+                    {AVATAR_PRESETS.map((item) => {
+                      const selected = avatarPreset === item.id;
+                      return (
+                        <Pressable
+                          key={item.id}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected }}
+                          accessibilityLabel={`${item.label} rozetini seç`}
+                          onPress={() => {
+                            void triggerSelectHaptic(settings.hapticsEnabled);
+                            void playSoundEffect('click', settings.soundEnabled);
+                            setDraftAvatar(item.id);
+                          }}
+                          style={({ pressed }) => [
+                            styles.avatarOption,
+                            {
+                              backgroundColor: selected
+                                ? palette.brand.primarySoft
+                                : pressed
+                                ? palette.surfaceInteractive
+                                : palette.bgSecondary,
+                              borderColor: selected
+                                ? palette.brand.primary
+                                : palette.borderSubtle,
+                            },
+                          ]}
+                        >
+                          {renderAvatarIcon(item.id, 20, selected, palette)}
+                          <Text
+                            style={[
+                              styles.avatarLabel,
+                              {
+                                color: selected ? palette.brand.primary : palette.inkMuted,
+                                fontFamily: selected ? FONTS.uiBold : FONTS.uiSemiBold,
+                                fontWeight: selected ? '700' : '600',
+                              },
+                            ]}
+                          >
+                            {item.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
 
-            {/* 2x2 Ferah İstatistik Izgarası */}
-            <View style={styles.statsGrid}>
-              {[
-                { label: 'AKTİF GÖREV', value: String(stats.activeCount), accent: palette.primary },
-                { label: 'BİTEN GÖREV', value: String(stats.completedCount), accent: palette.success },
-                { label: 'BUGÜN ODAK', value: `${dailyStats.completedSessions}×`, accent: palette.warning },
-                { label: 'TOPLAM ODAK', value: `${totalPomodoroStats.totalMinutes} dk`, accent: palette.violet },
-              ].map((stat) => (
-                <BevelBox key={stat.label} style={styles.statCard} innerStyle={styles.statCardInner}>
-                  <Text style={[styles.statLabel, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-                    {stat.label}
-                  </Text>
-                  <Text style={[styles.statValue, { color: stat.accent, fontFamily: FONTS.displayBold }]}>
-                    {stat.value}
-                  </Text>
-                </BevelBox>
-              ))}
+                {/* Ad & Etiket Alanları */}
+                <View style={styles.inputsRow}>
+                  <View style={styles.inputCol}>
+                    <Text
+                      style={[
+                        styles.label,
+                        { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
+                      ]}
+                    >
+                      Ad
+                    </Text>
+                    <View
+                      style={[
+                        styles.inputFrame,
+                        {
+                          backgroundColor: palette.bgSecondary,
+                          borderColor:
+                            focusedField === 'displayName'
+                              ? palette.brand.primary
+                              : palette.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <TextInput
+                        accessibilityLabel="Görünen ad"
+                        value={displayName}
+                        onChangeText={(t) => {
+                          setDraftDisplayName(t);
+                          if (profileError) setProfileError(null);
+                        }}
+                        onFocus={() => setFocusedField('displayName')}
+                        onBlur={() =>
+                          setFocusedField((prev) => (prev === 'displayName' ? null : prev))
+                        }
+                        placeholder="Adınız"
+                        placeholderTextColor={palette.inkSubtle}
+                        maxLength={40}
+                        style={[
+                          styles.input,
+                          NUMERIC_TEXT_STYLE,
+                          { color: palette.ink, fontFamily: FONTS.monoMedium },
+                        ]}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={styles.inputCol}>
+                    <Text
+                      style={[
+                        styles.label,
+                        { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
+                      ]}
+                    >
+                      Etiket
+                    </Text>
+                    <View
+                      style={[
+                        styles.inputFrame,
+                        {
+                          backgroundColor: palette.bgSecondary,
+                          borderColor:
+                            focusedField === 'username'
+                              ? palette.brand.primary
+                              : palette.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <TextInput
+                        accessibilityLabel="Kullanıcı etiketi"
+                        value={username}
+                        onChangeText={(t) => {
+                          setDraftUsername(t.replace(/\s+/g, '').toLowerCase());
+                          if (profileError) setProfileError(null);
+                        }}
+                        onFocus={() => setFocusedField('username')}
+                        onBlur={() =>
+                          setFocusedField((prev) => (prev === 'username' ? null : prev))
+                        }
+                        placeholder="@kullanici"
+                        placeholderTextColor={palette.inkSubtle}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        maxLength={24}
+                        style={[
+                          styles.input,
+                          NUMERIC_TEXT_STYLE,
+                          { color: palette.ink, fontFamily: FONTS.mono },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Günlük Odak Hedefi */}
+                <View style={styles.goalSection}>
+                  <View style={styles.goalHeader}>
+                    <View style={styles.goalTitleRow}>
+                      <Text
+                        style={[
+                          styles.label,
+                          { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
+                        ]}
+                      >
+                        Günlük Hedef
+                      </Text>
+                      {goalReached ? (
+                        <View
+                          style={[
+                            styles.goalDoneTag,
+                            {
+                              backgroundColor: palette.successSoft,
+                              borderColor: palette.success,
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.goalDoneTagText,
+                              { color: palette.success, fontFamily: FONTS.monoSemiBold },
+                            ]}
+                          >
+                            TAMAM
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <View style={styles.goalControls}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Günlük hedefi azalt"
+                        accessibilityState={{ disabled: dailyGoal <= 1 }}
+                        disabled={dailyGoal <= 1}
+                        hitSlop={6}
+                        onPress={() => {
+                          void triggerSelectHaptic(settings.hapticsEnabled);
+                          setDraftGoal(Math.max(1, dailyGoal - 1));
+                        }}
+                        style={({ pressed }) => [
+                          styles.stepBtn,
+                          {
+                            backgroundColor: pressed
+                              ? palette.surfaceInteractive
+                              : palette.bgSecondary,
+                            borderColor: palette.borderSubtle,
+                            opacity: dailyGoal <= 1 ? 0.42 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.stepBtnText,
+                            NUMERIC_TEXT_STYLE,
+                            { color: palette.ink, fontFamily: FONTS.numericBold },
+                          ]}
+                        >
+                          -
+                        </Text>
+                      </Pressable>
+
+                      <View
+                        accessible
+                        accessibilityLabel={`Günlük hedef: ${dailyStats.completedSessions} bölü ${dailyGoal} oturum`}
+                        style={[
+                          styles.goalValuePill,
+                          {
+                            backgroundColor: palette.bgSecondary,
+                            borderColor: palette.borderSubtle,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.goalValueCurrent,
+                            NUMERIC_TEXT_STYLE,
+                            {
+                              color: goalReached ? palette.success : palette.ink,
+                              fontFamily: FONTS.numericBold,
+                            },
+                          ]}
+                        >
+                          {dailyStats.completedSessions}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.goalValueSlash,
+                            { color: palette.inkSubtle, fontFamily: FONTS.numeric },
+                          ]}
+                        >
+                          /
+                        </Text>
+                        <Text
+                          style={[
+                            styles.goalValueTarget,
+                            NUMERIC_TEXT_STYLE,
+                            { color: palette.inkMuted, fontFamily: FONTS.numericBold },
+                          ]}
+                        >
+                          {dailyGoal}
+                        </Text>
+                      </View>
+
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Günlük hedefi artır"
+                        accessibilityState={{ disabled: dailyGoal >= 12 }}
+                        disabled={dailyGoal >= 12}
+                        hitSlop={6}
+                        onPress={() => {
+                          void triggerSelectHaptic(settings.hapticsEnabled);
+                          setDraftGoal(Math.min(12, dailyGoal + 1));
+                        }}
+                        style={({ pressed }) => [
+                          styles.stepBtn,
+                          {
+                            backgroundColor: pressed
+                              ? palette.surfaceInteractive
+                              : palette.bgSecondary,
+                            borderColor: palette.borderSubtle,
+                            opacity: dailyGoal >= 12 ? 0.42 : 1,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.stepBtnText,
+                            NUMERIC_TEXT_STYLE,
+                            { color: palette.ink, fontFamily: FONTS.numericBold },
+                          ]}
+                        >
+                          +
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+
+                  <View
+                    accessible
+                    accessibilityRole="progressbar"
+                    accessibilityLabel={`Günlük hedef ilerlemesi: ${dailyStats.completedSessions} / ${dailyGoal} oturum`}
+                    accessibilityValue={{
+                      min: 0,
+                      max: dailyGoal,
+                      now: Math.min(dailyGoal, dailyStats.completedSessions),
+                    }}
+                    style={[
+                      styles.goalTrack,
+                      {
+                        backgroundColor: palette.bgSecondary,
+                        borderColor: palette.borderSubtle,
+                      },
+                    ]}
+                  >
+                    {Array.from({ length: 10 }).map((_, idx) => {
+                      const filled = idx < goalProgressBlocks;
+                      return (
+                        <View
+                          key={idx}
+                          style={[
+                            styles.goalBlockCell,
+                            {
+                              backgroundColor: filled
+                                ? goalReached
+                                  ? palette.success
+                                  : palette.brand.primary
+                                : palette.surfaceSecondary,
+                              borderColor: filled
+                                ? goalReached
+                                  ? palette.success
+                                  : palette.brand.primaryBorder
+                                : palette.divider,
+                            },
+                          ]}
+                        />
+                      );
+                    })}
+                  </View>
+                </View>
+
+                {profileError ? (
+                  <View
+                    accessibilityRole="alert"
+                    accessibilityLiveRegion="polite"
+                    style={[
+                      styles.errorBox,
+                      { backgroundColor: palette.dangerSoft, borderColor: palette.danger },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.errorText,
+                        NUMERIC_TEXT_STYLE,
+                        { color: palette.danger, fontFamily: FONTS.monoMedium },
+                      ]}
+                    >
+                      {profileError}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {hasChanges ? (
+                  <BevelButton
+                    accessibilityRole="button"
+                    accessibilityLabel="Profil değişikliklerini kaydet"
+                    accessibilityState={{ disabled: saving, busy: saving }}
+                    disabled={saving}
+                    onPress={() => void handleSaveProfile()}
+                    backgroundColor={palette.brand.primary}
+                    pressedBackgroundColor={palette.brand.primaryPressed}
+                    style={{ borderColor: palette.brand.primaryBorder }}
+                    contentStyle={styles.saveBtnContent}
+                  >
+                    <Text
+                      style={[
+                        styles.saveBtnText,
+                        { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+                      ]}
+                    >
+                      {saving ? 'Kaydediliyor...' : 'Değişiklikleri Kaydet'}
+                    </Text>
+                  </BevelButton>
+                ) : null}
+              </View>
             </View>
+
+            {/* Tonal 2x2 İstatistik Karoları */}
+            {renderTonalMetrics()}
+
+            {/* Birleşik Odak Analizi (7 Günlük Ritim + Son Oturumlar) */}
+            <FocusInsightsCard
+              history={focusHistory}
+              entries={sessionLog}
+              dailyGoalMinutes={dailyGoal * 25}
+            />
 
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
-              <BevelButton
-                disabled={syncingManual}
-                onPress={() => void handleManualSync()}
-                style={styles.flexBtn}
-                contentStyle={styles.footerBtnContent}
-              >
-                <SyncPixelIcon size={15} color={palette.primary} />
-                <Text
-                  style={[styles.footerBtnText, { color: palette.primary, fontFamily: FONTS.displayBold }]}
+              <View style={[styles.flexBtn, shadows.card]}>
+                <BevelButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Verileri bulutla eşitle"
+                  accessibilityState={{ disabled: syncingManual, busy: syncingManual }}
+                  disabled={syncingManual}
+                  onPress={() => void handleManualSync()}
+                  backgroundColor={palette.surface}
+                  pressedBackgroundColor={palette.surfaceInteractive}
+                  style={{ borderColor: palette.borderSubtle }}
+                  contentStyle={styles.footerBtnContent}
                 >
-                  {syncingManual ? 'SENKRON...' : 'SENKRONİZE ET'}
-                </Text>
-              </BevelButton>
+                  <SyncPixelIcon size={15} color={palette.brand.primary} />
+                  <Text
+                    style={[
+                      styles.footerBtnText,
+                      { color: palette.ink, fontFamily: FONTS.uiBold },
+                    ]}
+                  >
+                    {syncingManual ? 'Eşitleniyor...' : 'Bulutu Eşitle'}
+                  </Text>
+                </BevelButton>
+              </View>
 
-              <BevelButton
-                onPress={() => void handleSignOut()}
-                backgroundColor={palette.dangerSoft}
-                style={styles.flexBtn}
-                contentStyle={styles.footerBtnContent}
-              >
-                <LogoutPixelIcon size={15} color={palette.danger} />
-                <Text
-                  style={[styles.footerBtnText, { color: palette.danger, fontFamily: FONTS.displayBold }]}
+              <View style={[styles.flexBtn, shadows.card]}>
+                <BevelButton
+                  accessibilityRole="button"
+                  accessibilityLabel="Hesaptan çıkış yap"
+                  onPress={() => void handleSignOut()}
+                  backgroundColor={palette.dangerSoft}
+                  pressedBackgroundColor={palette.dangerSoft}
+                  style={{ borderColor: palette.danger }}
+                  contentStyle={styles.footerBtnContent}
                 >
-                  OTURUMU KAPAT
-                </Text>
-              </BevelButton>
+                  <LogoutPixelIcon size={15} color={palette.danger} />
+                  <Text
+                    style={[
+                      styles.footerBtnText,
+                      { color: palette.danger, fontFamily: FONTS.uiBold },
+                    ]}
+                  >
+                    Çıkış Yap
+                  </Text>
+                </BevelButton>
+              </View>
             </View>
           </View>
         )}
       </ScrollView>
     </SafeAreaView>
+    </Animated.View>
   );
 }
 
@@ -510,81 +1079,141 @@ const styles = StyleSheet.create({
     maxWidth: 640,
     alignSelf: 'center',
     paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.sm,
-    paddingBottom: 28,
+    paddingTop: SPACING.md,
+    paddingBottom: SPACING.xxl,
+    gap: SPACING.lg,
+  },
+  editorialMasthead: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
     gap: SPACING.md,
+    paddingHorizontal: 2,
   },
-  headerInner: {
+  mastheadLeft: {
+    gap: 2,
+  },
+  mastheadEyebrow: {
+    fontSize: 10,
+    letterSpacing: 1.3,
+  },
+  mastheadTitle: {
+    fontSize: 26,
+    fontWeight: '700',
+    lineHeight: 30,
+    letterSpacing: -0.2,
+  },
+  mastheadTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  proCard: {
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    overflow: 'hidden',
+  },
+  proTopRim: {
+    height: 2,
+    width: '100%',
+    opacity: 0.85,
+  },
+  proCardBody: {
     padding: SPACING.md,
+    gap: 8,
   },
-  headerTopRow: {
+  proHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: SPACING.sm,
+    gap: 8,
   },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.md,
+  proEyebrowHint: {
+    fontSize: 10,
+    letterSpacing: 0.9,
   },
-  iconFrame: {
-    width: 42,
-    height: 42,
+  proTitle: {
+    fontSize: 16.5,
+    fontWeight: '700',
+    letterSpacing: -0.1,
+    lineHeight: 22,
+  },
+  proSubtitle: {
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  proCtaContent: {
+    paddingVertical: 11,
+    paddingHorizontal: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 1.5,
   },
-  title: {
-    fontSize: 22,
-    letterSpacing: 0.8,
-    lineHeight: 24,
+  proCtaText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
-  subtitle: {
-    fontSize: 11,
-    letterSpacing: 0.4,
-    marginTop: 2,
+  managePlanBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+  },
+  managePlanText: {
+    fontSize: 11.5,
+    fontWeight: '600',
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: SPACING.sm,
+    gap: 8,
   },
-  iconBtn: {
-    width: 36,
-    height: 36,
+  utilityBtn: {
+    width: 38,
+    height: 38,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
   loadingState: {
     paddingVertical: 48,
     alignItems: 'center',
-    gap: 10,
   },
-  loadingText: {
-    fontSize: 14,
-    letterSpacing: 0.5,
+  signedOutStack: {
+    gap: SPACING.lg,
   },
   dashboard: {
-    gap: SPACING.md,
+    gap: SPACING.lg,
   },
-  cardBody: {
-    padding: SPACING.md,
-    gap: SPACING.md,
+  identityCard: {
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    gap: 16,
   },
   identityHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+  },
+  avatarHeroFrame: {
+    width: 48,
+    height: 48,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   identityText: {
     flex: 1,
-    gap: 2,
+    gap: 3,
   },
   userTitle: {
     fontSize: 18,
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
   },
   userEmail: {
     fontSize: 11,
@@ -593,24 +1222,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderWidth: 1,
+    borderRadius: RADIUS.sm,
   },
   syncLed: {
     width: 6,
     height: 6,
+    borderRadius: 3,
   },
   syncText: {
     fontSize: 10,
     letterSpacing: 0.4,
   },
-  fieldGroup: {
-    gap: 6,
+  blockSection: {
+    gap: 8,
   },
-  label: {
-    fontSize: 12,
-    letterSpacing: 0.5,
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionEyebrow: {
+    fontSize: 10,
+    letterSpacing: 1.1,
+  },
+  sectionMeta: {
+    fontSize: 11,
   },
   avatarGrid: {
     flexDirection: 'row',
@@ -620,13 +1260,14 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 8,
-    gap: 4,
-    borderWidth: 1.5,
+    paddingVertical: 10,
+    minHeight: 60,
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
   },
   avatarLabel: {
-    fontSize: 10,
-    letterSpacing: 0.3,
+    fontSize: 11,
   },
   inputsRow: {
     flexDirection: 'row',
@@ -634,15 +1275,26 @@ const styles = StyleSheet.create({
   },
   inputCol: {
     flex: 1,
-    gap: 5,
+    gap: 6,
+  },
+  label: {
+    fontSize: 11.5,
+    letterSpacing: 0.2,
+  },
+  inputFrame: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
   },
   input: {
-    paddingHorizontal: 9,
-    paddingVertical: 8,
-    fontSize: 12,
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+    minHeight: 40,
+    fontSize: 12.5,
+    ...(Platform.OS === 'web' ? { outlineWidth: 0 } : null),
   },
   goalSection: {
-    gap: 6,
+    gap: 9,
   },
   goalHeader: {
     flexDirection: 'row',
@@ -650,71 +1302,141 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  goalControls: {
+  goalTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
+  goalDoneTag: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+  },
+  goalDoneTagText: {
+    fontSize: 9,
+    letterSpacing: 0.6,
+  },
+  goalControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   stepBtn: {
-    width: 26,
-    height: 24,
-    borderWidth: 1.5,
+    width: 32,
+    height: 30,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stepBtnText: {
-    fontSize: 14,
+    fontSize: 15,
+    lineHeight: 17,
+  },
+  goalValuePill: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'center',
+    minWidth: 56,
+    height: 30,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+    gap: 2,
+  },
+  goalValueCurrent: {
+    fontSize: 13,
+    lineHeight: 17,
+  },
+  goalValueSlash: {
+    fontSize: 12,
     lineHeight: 16,
   },
-  goalValue: {
-    fontSize: 11,
+  goalValueTarget: {
+    fontSize: 13,
+    lineHeight: 17,
   },
-  goalBlocks: {
+  goalTrack: {
     flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
     padding: 4,
-    gap: 3,
+    gap: 4,
   },
   goalBlockCell: {
     flex: 1,
-    height: 9,
+    height: 8,
     borderWidth: 1,
+    borderRadius: 2,
   },
   errorBox: {
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
   },
   errorText: {
     fontSize: 12,
+    lineHeight: 16,
   },
   saveBtnContent: {
-    paddingVertical: 10,
+    minHeight: 44,
+    paddingVertical: 11,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   saveBtnText: {
-    fontSize: 13,
-    letterSpacing: 0.6,
+    fontSize: 13.5,
+    letterSpacing: 0.3,
   },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  statsSection: {
+    gap: 9,
+  },
+  statsStack: {
     gap: 10,
   },
-  statCard: {
-    width: '48%',
-    flexGrow: 1,
+  statsRow: {
+    flexDirection: 'row',
+    gap: 10,
   },
-  statCardInner: {
-    padding: 12,
-    gap: 4,
+  statTile: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 8,
+  },
+  statTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
   statLabel: {
-    fontSize: 11,
-    letterSpacing: 0.5,
+    fontSize: 11.5,
+    letterSpacing: 0.1,
+  },
+  statDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  statValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 4,
   },
   statValue: {
-    fontSize: 22,
-    letterSpacing: 0.4,
+    fontSize: 24,
+    lineHeight: 28,
+    letterSpacing: -0.4,
+  },
+  statUnit: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   footerActions: {
     flexDirection: 'row',
@@ -727,11 +1449,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
+    minHeight: 44,
     paddingVertical: 11,
   },
   footerBtnText: {
-    fontSize: 12,
-    letterSpacing: 0.5,
+    fontSize: 13,
+    letterSpacing: 0.2,
   },
 });

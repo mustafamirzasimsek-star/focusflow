@@ -1,14 +1,33 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  Easing,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
 import { PALETTES, type Palette } from '@/theme/tokens';
 import type { SystemSettings, ThemeMode } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
 
+const THEME_TRANSITION_DURATION_MS = 220;
+
 interface ThemeContextValue {
   palette: Palette;
   settings: SystemSettings;
   settingsLoaded: boolean;
+  /** 0 = Fildişi Açık (klasik), 1 = Koyu temalar (bios / amber / sage) */
+  themeProgress: SharedValue<number>;
   setThemeMode: (mode: ThemeMode) => void;
   toggleThemeMode: () => void;
   toggleCrt: () => void;
@@ -21,6 +40,10 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const reducedMotion = Boolean(useReducedMotion());
+  const themeProgress = useSharedValue(PALETTES[DEFAULT_SETTINGS.themeMode].isDark ? 1 : 0);
+  const hasSyncedInitialThemeRef = useRef(false);
+  const lastDarkModeRef = useRef<ThemeMode>('bios');
 
   useEffect(() => {
     let active = true;
@@ -35,6 +58,28 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    const isDarkTheme = PALETTES[settings.themeMode].isDark;
+    if (isDarkTheme) {
+      lastDarkModeRef.current = settings.themeMode;
+    }
+    const target = isDarkTheme ? 1 : 0;
+
+    if (!hasSyncedInitialThemeRef.current || reducedMotion) {
+      hasSyncedInitialThemeRef.current = true;
+      themeProgress.set(target);
+      return;
+    }
+
+    themeProgress.set(
+      withTiming(target, {
+        duration: THEME_TRANSITION_DURATION_MS,
+        easing: Easing.out(Easing.cubic),
+      })
+    );
+  }, [reducedMotion, settings.themeMode, settingsLoaded, themeProgress]);
+
   const updateSettings = useCallback((updater: (prev: SystemSettings) => SystemSettings) => {
     setSettings((prev) => {
       const next = updater(prev);
@@ -47,6 +92,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     (mode: ThemeMode) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
       void playSoundEffect('click', settings.soundEnabled);
+      if (PALETTES[mode].isDark) {
+        lastDarkModeRef.current = mode;
+      }
       updateSettings((prev) => ({ ...prev, themeMode: mode }));
     },
     [settings.hapticsEnabled, settings.soundEnabled, updateSettings]
@@ -55,10 +103,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const toggleThemeMode = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
     void playSoundEffect('click', settings.soundEnabled);
-    updateSettings((prev) => ({
-      ...prev,
-      themeMode: prev.themeMode === 'klasik' ? 'bios' : 'klasik',
-    }));
+    updateSettings((prev) => {
+      if (prev.themeMode === 'klasik') {
+        const nextDark = lastDarkModeRef.current !== 'klasik' ? lastDarkModeRef.current : 'bios';
+        return { ...prev, themeMode: nextDark };
+      }
+      lastDarkModeRef.current = prev.themeMode;
+      return { ...prev, themeMode: 'klasik' };
+    });
   }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
 
   const toggleCrt = useCallback(() => {
@@ -94,6 +146,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       palette: PALETTES[settings.themeMode],
       settings,
       settingsLoaded,
+      themeProgress,
       setThemeMode,
       toggleThemeMode,
       toggleCrt,
@@ -103,6 +156,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [
       settings,
       settingsLoaded,
+      themeProgress,
       setThemeMode,
       toggleThemeMode,
       toggleCrt,

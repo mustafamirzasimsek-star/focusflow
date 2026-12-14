@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  clampCustomMinutes,
   computePhaseProgressBlocks,
   computeRemainingSeconds,
   formatCountdown,
   getLocalDateKey,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
+  MAX_CUSTOM_MINUTES,
+  MIN_CUSTOM_MINUTES,
   POMODORO_CYCLE_LENGTH,
 } from '../src/utils/pomodoroHelpers.ts';
 
@@ -63,4 +66,41 @@ test('getPhaseDurationSeconds and getLocalDateKey return expected values', () =>
 
   const d = new Date(2026, 10, 5); // Nov 5, 2026
   assert.equal(getLocalDateKey(d), '2026-11-05');
+});
+
+test('clampCustomMinutes validates integers 1..180 and rejects invalid input', () => {
+  assert.equal(clampCustomMinutes(1), MIN_CUSTOM_MINUTES);
+  assert.equal(clampCustomMinutes(42), 42);
+  assert.equal(clampCustomMinutes(180), MAX_CUSTOM_MINUTES);
+  assert.equal(clampCustomMinutes(' 35 '), 35);
+  assert.equal(clampCustomMinutes('042'), 42);
+  assert.equal(clampCustomMinutes(240), MAX_CUSTOM_MINUTES);
+  assert.equal(clampCustomMinutes('999'), MAX_CUSTOM_MINUTES);
+
+  assert.equal(clampCustomMinutes(0), null);
+  assert.equal(clampCustomMinutes('0'), null);
+  assert.equal(clampCustomMinutes(-10), null);
+  assert.equal(clampCustomMinutes('-5'), null);
+  assert.equal(clampCustomMinutes(''), null);
+  assert.equal(clampCustomMinutes('   '), null);
+  assert.equal(clampCustomMinutes('abc'), null);
+  assert.equal(clampCustomMinutes('25.5'), null);
+  assert.equal(clampCustomMinutes('25dk'), null);
+  assert.equal(clampCustomMinutes(Number.NaN), null);
+  assert.equal(clampCustomMinutes(Number.POSITIVE_INFINITY), null);
+});
+
+test('getPhaseDurationSeconds honors custom minutes and formatCountdown handles 3-digit minutes', () => {
+  const preset = {
+    id: 'klasik',
+    label: '25 / 5',
+    focusMinutes: 25,
+    shortBreakMinutes: 5,
+    longBreakMinutes: 15,
+  };
+  assert.equal(getPhaseDurationSeconds('odak', preset, 42), 2520);
+  assert.equal(getPhaseDurationSeconds('kisa_mola', preset, 8), 480);
+  assert.equal(getPhaseDurationSeconds('odak', preset, null), 1500);
+  assert.equal(getPhaseDurationSeconds('odak', preset, 0), 1500);
+  assert.equal(formatCountdown(180 * 60), '180:00');
 });

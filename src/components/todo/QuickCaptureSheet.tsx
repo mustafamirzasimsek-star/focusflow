@@ -1,0 +1,257 @@
+import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { PlusPixelIcon } from '@/components/icons/RetroIcons';
+import { BevelButton } from '@/components/ui/BevelBox';
+import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
+import { useMotionPreference } from '@/theme/motion';
+import { useAppTheme } from '@/theme/ThemeContext';
+import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
+import { triggerSelectHaptic } from '@/utils/haptics';
+import { playSoundEffect } from '@/utils/soundEffects';
+
+export interface QuickCaptureSheetProps {
+  visible: boolean;
+  onClose: () => void;
+  onCapture: (title: string) => void;
+}
+
+function QuickCaptureForm({
+  visible,
+  onClose,
+  onCapture,
+}: QuickCaptureSheetProps) {
+  const { palette, settings } = useAppTheme();
+  const { reducedMotion } = useMotionPreference();
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const [text, setText] = useState('');
+  const [focused, setFocused] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    const delay = reducedMotion ? 60 : 260;
+    const timer = setTimeout(() => {
+      const node = inputRef.current as
+        | (ComponentRef<typeof TextInput> & {
+            focus?: (options?: { preventScroll?: boolean }) => void;
+          })
+        | null;
+      if (!node) return;
+      if (Platform.OS === 'web') {
+        node.focus?.({ preventScroll: true });
+      } else {
+        node.focus();
+      }
+    }, delay);
+
+    return () => clearTimeout(timer);
+  }, [reducedMotion, visible]);
+
+  const handleSubmit = () => {
+    const trimmed = text.trim();
+    if (!trimmed) {
+      setError('Önce kısa bir fikir veya görev yaz.');
+      return;
+    }
+
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+    onCapture(trimmed);
+    onClose();
+  };
+
+  const borderColor = error
+    ? palette.danger
+    : focused
+    ? palette.brand.primary
+    : palette.borderSubtle;
+
+  return (
+    <View style={styles.body}>
+      <Text
+        style={[
+          styles.helper,
+          { color: palette.inkMuted, fontFamily: FONTS.ui },
+        ]}
+      >
+        Odağını bölmeden bugünün görev listesine eklenir.
+      </Text>
+
+      <View
+        style={[
+          styles.inputShell,
+          {
+            backgroundColor: palette.bgSecondary,
+            borderColor,
+          },
+        ]}
+      >
+        <TextInput
+          ref={inputRef}
+          value={text}
+          onChangeText={(next) => {
+            setText(next);
+            if (error) setError(null);
+          }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          placeholder="Aklındaki fikri yaz..."
+          placeholderTextColor={palette.inkSubtle}
+          maxLength={120}
+          returnKeyType="done"
+          onSubmitEditing={handleSubmit}
+          accessibilityLabel="Hızlı yakala metin girişi"
+          style={[
+            styles.input,
+            Platform.OS === 'web' && styles.webInput,
+            { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
+          ]}
+        />
+      </View>
+
+      {error ? (
+        <Text
+          style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}
+        >
+          {error}
+        </Text>
+      ) : null}
+
+      <View style={[styles.footer, { borderTopColor: palette.borderSubtle }]}>
+        <BevelButton
+          accessibilityRole="button"
+          accessibilityLabel="Vazgeç"
+          onPress={onClose}
+          backgroundColor={palette.surfaceSecondary}
+          pressedBackgroundColor={palette.surfaceInteractive}
+          style={styles.cancelBtn}
+          contentStyle={styles.btnContent}
+        >
+          <Text
+            style={[
+              styles.btnText,
+              { color: palette.inkMuted, fontFamily: FONTS.uiBold },
+            ]}
+          >
+            Vazgeç
+          </Text>
+        </BevelButton>
+
+        <BevelButton
+          accessibilityRole="button"
+          accessibilityLabel="Listeye Ekle"
+          onPress={handleSubmit}
+          backgroundColor={palette.brand.primary}
+          pressedBackgroundColor={palette.brand.primaryPressed}
+          style={styles.submitBtn}
+          contentStyle={styles.btnContent}
+        >
+          <Text
+            style={[
+              styles.btnText,
+              { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+            ]}
+          >
+            Listeye Ekle
+          </Text>
+        </BevelButton>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Odak sırasında akla gelen fikirleri 2 saniyede yakalayıp listeye aktaran alt çekmece.
+ */
+export function QuickCaptureSheet({
+  visible,
+  onClose,
+  onCapture,
+}: QuickCaptureSheetProps) {
+  const { palette } = useAppTheme();
+  const [prevVisible, setPrevVisible] = useState(visible);
+  const [sessionId, setSessionId] = useState(0);
+
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) {
+      setSessionId((n) => n + 1);
+    }
+  }
+
+  return (
+    <InteractiveBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title="Hızlı Yakala"
+      headerIcon={<PlusPixelIcon size={14} color={palette.inkMuted} />}
+      maxWidth={460}
+      accessibilityLabel="Hızlı Yakala penceresi"
+    >
+      <QuickCaptureForm
+        key={`quick-capture-${sessionId}`}
+        visible={visible}
+        onClose={onClose}
+        onCapture={onCapture}
+      />
+    </InteractiveBottomSheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {
+    padding: SPACING.lg,
+    gap: SPACING.md,
+  },
+  helper: {
+    fontSize: 13,
+    fontWeight: '400',
+    lineHeight: 19,
+  },
+  inputShell: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+  },
+  input: {
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontSize: 14.5,
+  },
+  webInput: {
+    outlineWidth: 0,
+    outlineColor: 'transparent',
+  },
+  errorText: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  footer: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
+  },
+  cancelBtn: {
+    flex: 0.4,
+  },
+  submitBtn: {
+    flex: 0.6,
+  },
+  btnContent: {
+    paddingVertical: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+});

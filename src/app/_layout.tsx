@@ -2,6 +2,7 @@ import {
   IBMPlexMono_400Regular,
   IBMPlexMono_500Medium,
   IBMPlexMono_600SemiBold,
+  IBMPlexMono_700Bold,
 } from '@expo-google-fonts/ibm-plex-mono';
 import {
   PixelifySans_500Medium,
@@ -12,33 +13,65 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { OnboardingStoryModal } from '@/components/onboarding/OnboardingStoryModal';
+import { PaywallModal } from '@/components/pro/PaywallModal';
 import { CrtOverlay } from '@/components/ui/CrtOverlay';
 import { AppDataProvider } from '@/context/AppDataContext';
 import { AuthProvider } from '@/context/AuthContext';
+import { OnboardingProvider } from '@/context/OnboardingContext';
+import { SubscriptionProvider, useSubscription } from '@/context/SubscriptionContext';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
+import { PALETTES } from '@/theme/tokens';
+import { isProThemeMode } from '@/types/todo';
 import { releaseSoundEffects } from '@/utils/soundEffects';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootShell() {
-  const { palette } = useAppTheme();
+  const { palette, settings, settingsLoaded, setThemeMode, themeProgress } = useAppTheme();
+  const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
+
+  useEffect(() => {
+    if (
+      settingsLoaded &&
+      subscriptionHydrated &&
+      !isPro &&
+      isProThemeMode(settings.themeMode)
+    ) {
+      setThemeMode('bios');
+    }
+  }, [settingsLoaded, subscriptionHydrated, isPro, settings.themeMode, setThemeMode]);
+
+  const activeDarkBg = palette.isDark ? palette.bg : PALETTES.bios.bg;
+
+  const animatedShellStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      themeProgress.get(),
+      [0, 1],
+      [PALETTES.klasik.bg, activeDarkBg]
+    ),
+  }), [activeDarkBg]);
 
   return (
-    <View style={[styles.root, { backgroundColor: palette.bg }]}>
+    <Animated.View style={[styles.root, animatedShellStyle]}>
       <StatusBar style={palette.isDark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
+          animation: 'fade',
           contentStyle: { backgroundColor: palette.bg },
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       </Stack>
+      <OnboardingStoryModal />
+      <PaywallModal />
       <CrtOverlay />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -49,6 +82,7 @@ export default function RootLayout() {
     IBMPlexMono_400Regular,
     IBMPlexMono_500Medium,
     IBMPlexMono_600SemiBold,
+    IBMPlexMono_700Bold,
   });
 
   useEffect(() => {
@@ -73,7 +107,11 @@ export default function RootLayout() {
         <ThemeProvider>
           <AuthProvider>
             <AppDataProvider>
-              <RootShell />
+              <SubscriptionProvider>
+                <OnboardingProvider>
+                  <RootShell />
+                </OnboardingProvider>
+              </SubscriptionProvider>
             </AppDataProvider>
           </AuthProvider>
         </ThemeProvider>

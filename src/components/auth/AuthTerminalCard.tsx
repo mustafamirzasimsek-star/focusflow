@@ -1,44 +1,57 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import React, { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
-  CursorTriangleIcon,
-  EyePixelIcon,
-  MemoryCardIcon,
-  ProfilePixelIcon,
-} from '@/components/icons/RetroIcons';
-import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { EyePixelIcon, MemoryCardIcon } from '@/components/icons/RetroIcons';
+import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
+import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
 
 type AuthMode = 'login' | 'register';
+type AuthField = 'name' | 'email' | 'password';
 
 /**
- * Oturum kapalıyken Profil sekmesinde gösterilen ferah PS1 / Eski PC Giriş & Kayıt terminali.
+ * Butino Grafit Premium Giriş / Kayıt kartı.
+ * Kontrollü Cobalt aksanı yalnız aktif sekme çizgisi, odaklanan alan çerçevesi ve ana eylemde kullanır.
  */
 export function AuthTerminalCard() {
   const { palette, settings } = useAppTheme();
+  const { reducedMotion } = useMotionPreference();
   const { signIn, signUp } = useAuth();
   const { showToast } = useAppData();
+  const shadows = THEME_SHADOWS[palette.mode];
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState<AuthField | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
+  const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+
   const tabIndicator = useSharedValue(0);
 
   useEffect(() => {
-    tabIndicator.value = withTiming(mode === 'login' ? 0 : 1, { duration: 180 });
-  }, [mode, tabIndicator]);
+    const target = mode === 'login' ? 0 : 1;
+    tabIndicator.set(reducedMotion ? target : withSpring(target, MOTION_SPRINGS.snappy));
+  }, [mode, reducedMotion, tabIndicator]);
 
   const indicatorStyle = useAnimatedStyle(() => ({
     left: `${tabIndicator.value * 50}%`,
@@ -59,15 +72,15 @@ export function AuthTerminalCard() {
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setErrorMsg('Lütfen geçerli bir e-posta adresi gir.');
+      setErrorMsg('Geçerli bir e-posta adresi gir.');
       return;
     }
     if (password.length < 6) {
-      setErrorMsg('Şifre en az 6 karakter olmalıdır.');
+      setErrorMsg('Şifre en az 6 karakter olmalı.');
       return;
     }
     if (mode === 'register' && displayName.trim().length < 2) {
-      setErrorMsg('Lütfen en az 2 karakterlik bir oyuncu/görünen ad yaz.');
+      setErrorMsg('En az 2 karakterlik bir ad yaz.');
       return;
     }
 
@@ -80,7 +93,7 @@ export function AuthTerminalCard() {
         } else {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          showToast('OTURUM AÇILDI · SENKRONİZASYON BAŞLADI');
+          showToast('Hoş geldin · Bulut bağlı');
         }
       } else {
         const res = await signUp(trimmedEmail, password, displayName);
@@ -89,14 +102,12 @@ export function AuthTerminalCard() {
         } else if (res.needsEmailConfirmation) {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          setInfoMsg(
-            'Doğrulama e-postası gönderildi! Gelen kutundaki bağlantıyı onayladıktan sonra giriş yapabilirsin.'
-          );
+          setInfoMsg('Doğrulama bağlantısı e-postana gönderildi.');
           setMode('login');
         } else {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          showToast('HESAP OLUŞTURULDU · HOŞ GELDİN');
+          showToast('Hesap oluşturuldu');
         }
       }
     } finally {
@@ -106,157 +117,268 @@ export function AuthTerminalCard() {
 
   return (
     <View style={styles.wrapper}>
-      {/* Mod Seçici (GİRİŞ YAP / KAYIT OL) */}
-      <BevelBox variant="inset" backgroundColor={palette.surfaceAlt} innerStyle={styles.tabsOuter}>
-        <View style={styles.tabsTrack}>
+      {/* Segmented Mode Switcher */}
+      <View
+        style={[
+          styles.tabsShell,
+          {
+            backgroundColor: palette.bgSecondary,
+            borderColor: palette.borderSubtle,
+          },
+        ]}
+      >
+        <View accessibilityRole="tablist" style={styles.tabsTrack}>
           <Animated.View
+            pointerEvents="none"
             style={[
               styles.activeIndicator,
               indicatorStyle,
               {
-                backgroundColor: palette.surface,
-                borderColor: palette.bevelOutline,
+                backgroundColor: palette.surfaceSecondary,
+                borderColor: palette.borderSubtle,
               },
             ]}
-          />
+          >
+            <View
+              style={[styles.activeAccentLine, { backgroundColor: palette.brand.primary }]}
+            />
+          </Animated.View>
 
-          <Pressable onPress={() => switchMode('login')} style={styles.tabItem}>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === 'login' }}
+            accessibilityLabel="Giriş Yap sekmesi"
+            onPress={() => switchMode('login')}
+            style={styles.tabItem}
+          >
             <Text
               style={[
                 styles.tabLabel,
                 {
                   color: mode === 'login' ? palette.ink : palette.inkMuted,
-                  fontFamily: mode === 'login' ? FONTS.displayBold : FONTS.display,
+                  fontFamily: mode === 'login' ? FONTS.uiBold : FONTS.uiMedium,
+                  fontWeight: mode === 'login' ? '700' : '500',
                 },
               ]}
             >
-              GİRİŞ YAP
+              Giriş Yap
             </Text>
           </Pressable>
 
-          <Pressable onPress={() => switchMode('register')} style={styles.tabItem}>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: mode === 'register' }}
+            accessibilityLabel="Kayıt Ol sekmesi"
+            onPress={() => switchMode('register')}
+            style={styles.tabItem}
+          >
             <Text
               style={[
                 styles.tabLabel,
                 {
                   color: mode === 'register' ? palette.ink : palette.inkMuted,
-                  fontFamily: mode === 'register' ? FONTS.displayBold : FONTS.display,
+                  fontFamily: mode === 'register' ? FONTS.uiBold : FONTS.uiMedium,
+                  fontWeight: mode === 'register' ? '700' : '500',
                 },
               ]}
             >
-              KAYIT OL
+              Kayıt Ol
             </Text>
           </Pressable>
         </View>
-      </BevelBox>
+      </View>
 
-      {/* Eski PC / PS1 Giriş Penceresi */}
-      <BevelBox backgroundColor={palette.surface} innerStyle={styles.windowInner}>
+      {/* Form Yüzeyi */}
+      <View style={shadows.card}>
         <View
           style={[
-            styles.windowBar,
-            { backgroundColor: palette.primary, borderBottomColor: palette.bevelOutline },
+            styles.formCard,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.borderSubtle,
+            },
           ]}
         >
-          <View style={styles.windowBarLeft}>
-            <CursorTriangleIcon size={8} color={palette.primaryText} />
-            <Text
+          <View style={[styles.cardHeader, { borderBottomColor: palette.divider }]}>
+            <View
               style={[
-                styles.windowBarTitle,
-                { color: palette.primaryText, fontFamily: FONTS.displayBold },
+                styles.cardIconWrap,
+                {
+                  backgroundColor: palette.surfaceSecondary,
+                  borderColor: palette.borderSubtle,
+                },
               ]}
             >
-              {mode === 'login' ? 'OTURUM_AÇ.EXE' : 'YENİ_KAYIT.EXE'}
-            </Text>
+              <MemoryCardIcon size={16} color={palette.inkMuted} />
+            </View>
+            <View style={styles.cardHeaderText}>
+              <Text style={[styles.cardTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
+                {mode === 'login' ? 'Hesabına Giriş Yap' : 'Yeni Hesap Oluştur'}
+              </Text>
+              <Text style={[styles.cardSubtitle, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                {mode === 'login'
+                  ? 'Görevlerin ve odak kayıtların güvenle eşitlenir.'
+                  : 'Yerel verilerini tüm cihazlarınla senkronize et.'}
+              </Text>
+            </View>
           </View>
-          <ProfilePixelIcon size={15} color={palette.primaryText} />
-        </View>
 
-        <View style={styles.formBody}>
           {mode === 'register' ? (
             <View style={styles.fieldGroup}>
-              <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-                OYUNCU / GÖRÜNEN AD
+              <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+                Ad
               </Text>
-              <BevelBox variant="inset" backgroundColor={palette.surfaceAlt}>
+              <View
+                style={[
+                  styles.inputFrame,
+                  {
+                    backgroundColor: palette.bgSecondary,
+                    borderColor:
+                      focusedField === 'name' ? palette.brand.primary : palette.borderSubtle,
+                  },
+                ]}
+              >
                 <TextInput
+                  accessibilityLabel="Görünen ad"
                   value={displayName}
                   onChangeText={(text) => {
                     setDisplayName(text);
                     if (errorMsg) setErrorMsg(null);
                   }}
-                  placeholder="Örn: Kaptan Piksel"
+                  onFocus={() => setFocusedField('name')}
+                  onBlur={() => setFocusedField((prev) => (prev === 'name' ? null : prev))}
+                  placeholder="Görünen adın"
                   placeholderTextColor={palette.inkSubtle}
+                  autoComplete="name"
+                  textContentType="name"
+                  returnKeyType="next"
+                  onSubmitEditing={() => emailInputRef.current?.focus()}
                   maxLength={40}
-                  style={[styles.input, { color: palette.ink, fontFamily: FONTS.monoMedium }]}
+                  style={[
+                    styles.input,
+                    NUMERIC_TEXT_STYLE,
+                    { color: palette.ink, fontFamily: FONTS.monoMedium },
+                  ]}
                 />
-              </BevelBox>
+              </View>
             </View>
           ) : null}
 
           <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-              E-POSTA ADRESİ
+            <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+              E-posta
             </Text>
-            <BevelBox variant="inset" backgroundColor={palette.surfaceAlt}>
+            <View
+              style={[
+                styles.inputFrame,
+                {
+                  backgroundColor: palette.bgSecondary,
+                  borderColor:
+                    focusedField === 'email' ? palette.brand.primary : palette.borderSubtle,
+                },
+              ]}
+            >
               <TextInput
+                ref={emailInputRef}
+                accessibilityLabel="E-posta adresi"
                 value={email}
                 onChangeText={(text) => {
                   setEmail(text);
                   if (errorMsg) setErrorMsg(null);
                 }}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField((prev) => (prev === 'email' ? null : prev))}
                 placeholder="ornek@eposta.com"
                 placeholderTextColor={palette.inkSubtle}
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
                 keyboardType="email-address"
-                style={[styles.input, { color: palette.ink, fontFamily: FONTS.mono }]}
+                returnKeyType="next"
+                onSubmitEditing={() => passwordInputRef.current?.focus()}
+                style={[
+                  styles.input,
+                  NUMERIC_TEXT_STYLE,
+                  { color: palette.ink, fontFamily: FONTS.mono },
+                ]}
               />
-            </BevelBox>
+            </View>
           </View>
 
           <View style={styles.fieldGroup}>
-            <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-              ŞİFRE
+            <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+              Şifre
             </Text>
-            <BevelBox
-              variant="inset"
-              backgroundColor={palette.surfaceAlt}
-              innerStyle={styles.passwordRow}
+            <View
+              style={[
+                styles.inputFrame,
+                styles.passwordRow,
+                {
+                  backgroundColor: palette.bgSecondary,
+                  borderColor:
+                    focusedField === 'password' ? palette.brand.primary : palette.borderSubtle,
+                },
+              ]}
             >
               <TextInput
+                ref={passwordInputRef}
+                accessibilityLabel="Şifre"
                 value={password}
                 onChangeText={(text) => {
                   setPassword(text);
                   if (errorMsg) setErrorMsg(null);
                 }}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField((prev) => (prev === 'password' ? null : prev))}
                 placeholder="En az 6 karakter"
                 placeholderTextColor={palette.inkSubtle}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                textContentType={mode === 'login' ? 'password' : 'newPassword'}
                 returnKeyType="done"
                 onSubmitEditing={() => void handleSubmit()}
-                style={[styles.passwordInput, { color: palette.ink, fontFamily: FONTS.mono }]}
+                style={[
+                  styles.passwordInput,
+                  NUMERIC_TEXT_STYLE,
+                  { color: palette.ink, fontFamily: FONTS.mono },
+                ]}
               />
               <Pressable
+                accessibilityRole="button"
                 accessibilityLabel={showPassword ? 'Şifreyi gizle' : 'Şifreyi göster'}
+                accessibilityState={{ expanded: showPassword }}
                 onPress={() => setShowPassword((prev) => !prev)}
                 hitSlop={8}
                 style={styles.eyeBtn}
               >
                 <EyePixelIcon size={16} color={palette.inkMuted} hidden={!showPassword} />
               </Pressable>
-            </BevelBox>
+            </View>
           </View>
 
           {errorMsg ? (
             <View
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
               style={[
                 styles.alertBox,
-                { backgroundColor: palette.dangerSoft, borderColor: palette.danger },
+                {
+                  backgroundColor: palette.dangerSoft,
+                  borderColor: palette.danger,
+                  borderLeftColor: palette.danger,
+                },
               ]}
             >
-              <Text style={[styles.alertText, { color: palette.danger, fontFamily: FONTS.mono }]}>
+              <Text
+                style={[
+                  styles.alertText,
+                  NUMERIC_TEXT_STYLE,
+                  { color: palette.danger, fontFamily: FONTS.monoMedium },
+                ]}
+              >
                 {errorMsg}
               </Text>
             </View>
@@ -264,47 +386,62 @@ export function AuthTerminalCard() {
 
           {infoMsg ? (
             <View
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
               style={[
                 styles.alertBox,
-                { backgroundColor: palette.successSoft, borderColor: palette.success },
+                {
+                  backgroundColor: palette.successSoft,
+                  borderColor: palette.success,
+                  borderLeftColor: palette.success,
+                },
               ]}
             >
-              <Text style={[styles.alertText, { color: palette.success, fontFamily: FONTS.mono }]}>
+              <Text
+                style={[
+                  styles.alertText,
+                  NUMERIC_TEXT_STYLE,
+                  { color: palette.success, fontFamily: FONTS.monoMedium },
+                ]}
+              >
                 {infoMsg}
               </Text>
             </View>
           ) : null}
 
           <BevelButton
+            accessibilityRole="button"
+            accessibilityLabel={mode === 'login' ? 'Giriş yap' : 'Hesap oluştur'}
+            accessibilityState={{ disabled: submitting, busy: submitting }}
             disabled={submitting}
             onPress={() => void handleSubmit()}
-            backgroundColor={palette.primary}
-            pressedBackgroundColor={palette.primary}
+            backgroundColor={palette.brand.primary}
+            pressedBackgroundColor={palette.brand.primaryPressed}
+            style={{ borderColor: palette.brand.primaryBorder }}
             contentStyle={styles.submitBtnContent}
           >
             {submitting ? (
-              <ActivityIndicator size="small" color={palette.primaryText} />
+              <ActivityIndicator size="small" color={palette.brand.onPrimary} />
             ) : (
               <Text
                 style={[
                   styles.submitBtnText,
-                  { color: palette.primaryText, fontFamily: FONTS.displayBold },
+                  { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
                 ]}
               >
-                {mode === 'login' ? 'OTURUM AÇ' : 'HESAP OLUŞTUR'}
+                {mode === 'login' ? 'Giriş Yap' : 'Hesap Oluştur'}
               </Text>
             )}
           </BevelButton>
         </View>
-      </BevelBox>
+      </View>
 
-      {/* Sade Bulut Senkron Bilgilendirmesi */}
-      <BevelBox variant="inset" backgroundColor={palette.surfaceAlt} innerStyle={styles.hintRow}>
-        <MemoryCardIcon size={15} color={palette.primary} />
-        <Text style={[styles.hintText, { color: palette.inkMuted, fontFamily: FONTS.mono }]}>
-          Giriş yaptığında cihazındaki görevler bulut hesabına güvenle aktarılır.
+      <View style={styles.hintRow}>
+        <MemoryCardIcon size={13} color={palette.inkSubtle} />
+        <Text style={[styles.hintText, { color: palette.inkSubtle, fontFamily: FONTS.ui }]}>
+          Giriş yapınca yerel listen bulutla eşitlenir.
         </Text>
-      </BevelBox>
+      </View>
     </View>
   );
 }
@@ -313,13 +450,15 @@ const styles = StyleSheet.create({
   wrapper: {
     gap: SPACING.md,
   },
-  tabsOuter: {
+  tabsShell: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
     padding: 3,
   },
   tabsTrack: {
     flexDirection: 'row',
     position: 'relative',
-    height: 36,
+    height: 40,
     overflow: 'hidden',
   },
   activeIndicator: {
@@ -328,7 +467,16 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     width: '50%',
-    borderWidth: 1.5,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+    overflow: 'hidden',
+  },
+  activeAccentLine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2,
   },
   tabItem: {
     flex: 1,
@@ -337,87 +485,114 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   tabLabel: {
-    fontSize: 13,
-    letterSpacing: 0.5,
+    fontSize: 13.5,
+    letterSpacing: 0.1,
   },
-  windowInner: {
-    overflow: 'hidden',
-  },
-  windowBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderBottomWidth: 1.5,
-  },
-  windowBarLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  windowBarTitle: {
-    fontSize: 13,
-    letterSpacing: 0.6,
-  },
-  formBody: {
+  formCard: {
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
     padding: SPACING.lg,
-    gap: SPACING.md,
+    gap: 14,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+  },
+  cardIconWrap: {
+    width: 36,
+    height: 36,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardHeaderText: {
+    flex: 1,
+    gap: 2,
+  },
+  cardTitle: {
+    fontSize: 15.5,
+    fontWeight: '700',
+    letterSpacing: 0.1,
+  },
+  cardSubtitle: {
+    fontSize: 12,
+    fontWeight: '400',
+    lineHeight: 17,
   },
   fieldGroup: {
     gap: 6,
   },
   label: {
     fontSize: 12,
-    letterSpacing: 0.5,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+  },
+  inputFrame: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
   },
   input: {
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    minHeight: 44,
     fontSize: 13,
+    ...(Platform.OS === 'web' ? { outlineWidth: 0 } : null),
   },
   passwordRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingRight: 8,
+    paddingRight: 6,
   },
   passwordInput: {
     flex: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
+    minHeight: 44,
     fontSize: 13,
+    ...(Platform.OS === 'web' ? { outlineWidth: 0 } : null),
   },
   eyeBtn: {
-    padding: 4,
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   alertBox: {
-    borderWidth: 1.5,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: 11,
+    paddingVertical: 9,
   },
   alertText: {
     fontSize: 12,
     lineHeight: 17,
   },
   submitBtnContent: {
+    minHeight: 46,
     paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   submitBtnText: {
     fontSize: 14,
-    letterSpacing: 0.7,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   hintRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 4,
   },
   hintText: {
-    flex: 1,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 11.5,
+    fontWeight: '400',
   },
 });

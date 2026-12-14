@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Görev Kartı PS-01",
-    "slug": "ps1-gorev-karti",
-    "scheme": "ps1gorev",
+    "name": "Butino",
+    "slug": "butino",
+    "scheme": "butino",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

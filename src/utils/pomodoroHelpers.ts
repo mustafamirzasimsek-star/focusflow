@@ -1,6 +1,27 @@
 import type { PomodoroPhase, PomodoroPreset } from '../types/todo';
 
 export const POMODORO_CYCLE_LENGTH = 4;
+export const MIN_CUSTOM_MINUTES = 1;
+export const MAX_CUSTOM_MINUTES = 180;
+
+/**
+ * Kullanıcının girdiği özel süreyi (1–180 dk tam sayı) doğrular ve üst sınıra sabitler.
+ * Boş, sayısal olmayan veya 1'den küçük girdiler için null döndürür.
+ */
+export function clampCustomMinutes(raw: number | string): number | null {
+  if (typeof raw === 'number') {
+    if (!Number.isFinite(raw)) return null;
+    const rounded = Math.round(raw);
+    if (rounded < MIN_CUSTOM_MINUTES) return null;
+    return Math.min(MAX_CUSTOM_MINUTES, rounded);
+  }
+
+  const trimmed = raw.trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) return null;
+  const parsed = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(parsed) || parsed < MIN_CUSTOM_MINUTES) return null;
+  return Math.min(MAX_CUSTOM_MINUTES, parsed);
+}
 
 /**
  * Saniyeyi sabit genişlikli "MM:SS" dijital saat biçimine çevirir.
@@ -21,9 +42,17 @@ export function computeRemainingSeconds(endTimestamp: number, now: number = Date
 }
 
 /**
- * Seçili faz ve önayara göre toplam saniye süresini döndürür.
+ * Seçili faz, önayar ve varsa özel dakikaya göre toplam saniye süresini döndürür.
  */
-export function getPhaseDurationSeconds(phase: PomodoroPhase, preset: PomodoroPreset): number {
+export function getPhaseDurationSeconds(
+  phase: PomodoroPhase,
+  preset: PomodoroPreset,
+  customMinutes?: number | null
+): number {
+  if (customMinutes != null) {
+    const clamped = clampCustomMinutes(customMinutes);
+    if (clamped !== null) return clamped * 60;
+  }
   if (phase === 'odak') return preset.focusMinutes * 60;
   if (phase === 'kisa_mola') return preset.shortBreakMinutes * 60;
   return preset.longBreakMinutes * 60;

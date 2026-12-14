@@ -1,4 +1,10 @@
-import type { PriorityLevel, SortOrder, TodoFilterState, TodoItem } from '../types/todo';
+import type {
+  PriorityLevel,
+  SortOrder,
+  TodoFilterState,
+  TodoItem,
+  TodoSubtask,
+} from '../types/todo';
 
 const PRIORITY_WEIGHT: Record<PriorityLevel, number> = {
   yuksek: 3,
@@ -27,10 +33,11 @@ export function createStarterTodos(now: number = Date.now()): TodoItem[] {
     {
       id: 'starter-1',
       title: 'Bellek kartı görev yuvalarını keşfet',
-      note: 'Üstteki tema butonuyla Klasik Gri ve Gece BIOS arasında geçiş yapabilirsin.',
+      note: 'Fildişi Açık, Grafit Gece, Kehribar ve Adaçayı temaları arasında geçiş yapabilirsin.',
       category: 'genel',
       priority: 'orta',
       completed: false,
+      schedule: 'today',
       createdAt: now - 1000 * 60 * 30,
     },
     {
@@ -40,6 +47,11 @@ export function createStarterTodos(now: number = Date.now()): TodoItem[] {
       category: 'is',
       priority: 'yuksek',
       completed: false,
+      schedule: 'today',
+      subtasks: [
+        { id: 'starter-2-sub-1', title: 'Öncelik seviyesini belirle', done: false },
+        { id: 'starter-2-sub-2', title: 'İlk 25 dk odak turunu başlat', done: false },
+      ],
       createdAt: now - 1000 * 60 * 20,
     },
     {
@@ -48,6 +60,7 @@ export function createStarterTodos(now: number = Date.now()): TodoItem[] {
       category: 'kisisel',
       priority: 'dusuk',
       completed: true,
+      schedule: 'today',
       createdAt: now - 1000 * 60 * 60,
       completedAt: now - 1000 * 60 * 10,
     },
@@ -64,6 +77,10 @@ export function filterTodos(todos: TodoItem[], filter: TodoFilterState): TodoIte
     if (filter.status === 'aktif' && item.completed) return false;
     if (filter.status === 'tamamlanan' && !item.completed) return false;
     if (filter.category !== 'hepsi' && item.category !== filter.category) return false;
+    if (filter.schedule && filter.schedule !== 'hepsi') {
+      const itemSchedule = item.schedule ?? 'today';
+      if (itemSchedule !== filter.schedule) return false;
+    }
 
     if (normalizedQuery.length > 0) {
       const titleMatch = item.title.toLocaleLowerCase('tr-TR').includes(normalizedQuery);
@@ -146,4 +163,44 @@ export function formatRelativeTimeTr(timestamp: number, now: number = Date.now()
   return `${date.getDate().toString().padStart(2, '0')}.${(date.getMonth() + 1)
     .toString()
     .padStart(2, '0')}`;
+}
+
+/**
+ * Görevin alt adımlarındaki tamamlanma özetini döndürür.
+ */
+export function getSubtaskProgress(todo: Pick<TodoItem, 'subtasks'>): {
+  done: number;
+  total: number;
+} {
+  const list = todo.subtasks ?? [];
+  const total = list.length;
+  if (total === 0) {
+    return { done: 0, total: 0 };
+  }
+  const done = list.filter((item) => item.done).length;
+  return { done, total };
+}
+
+/**
+ * Alt görev listesinde verilen kimliğe sahip adımı tersine çevirir (immutable).
+ */
+export function toggleSubtaskInList(
+  subtasks: TodoSubtask[] | undefined,
+  subtaskId: string
+): TodoSubtask[] {
+  if (!subtasks || subtasks.length === 0) return [];
+  return subtasks.map((item) =>
+    item.id === subtaskId ? { ...item, done: !item.done } : item
+  );
+}
+
+/**
+ * Günün saatine göre sakin Türkçe selamlama metni döndürür.
+ */
+export function getGreetingTr(hour: number): string {
+  const normalized = ((Math.floor(hour) % 24) + 24) % 24;
+  if (normalized >= 5 && normalized < 12) return 'Günaydın';
+  if (normalized >= 12 && normalized < 18) return 'İyi günler';
+  if (normalized >= 18 && normalized < 22) return 'İyi akşamlar';
+  return 'İyi geceler';
 }

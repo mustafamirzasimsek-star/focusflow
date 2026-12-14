@@ -41,3 +41,13 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# IDE, AI tools & local artifacts
+.claude/
+.cursor/
+.vscode/
+AGENTS.md
+*.pdf
+*.sql
+*.bak
+Thumbs.db

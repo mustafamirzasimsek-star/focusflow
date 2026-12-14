@@ -1,10 +1,26 @@
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  cancelAnimation,
+  Extrapolation,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { MemoryCardIcon, UndoPixelIcon } from '@/components/icons/RetroIcons';
 import { BevelBox } from '@/components/ui/BevelBox';
+import {
+  GESTURE_THRESHOLDS,
+  MOTION_DURATIONS,
+  MOTION_SPRINGS,
+  useMotionPreference,
+} from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS } from '@/theme/tokens';
+import { FONTS, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
 
 export interface ToastState {
   id: number;
@@ -12,50 +28,287 @@ export interface ToastState {
   canUndo?: boolean;
 }
 
-interface SaveToastProps {
+export interface SaveToastProps {
   toast: ToastState | null;
   onUndo?: () => void;
+  onDismiss?: () => void;
   hasFab?: boolean;
 }
 
-export function SaveToast({ toast, onUndo, hasFab = false }: SaveToastProps) {
-  const { palette } = useAppTheme();
+const TOAST_DISMISS_DISTANCE = Math.round(GESTURE_THRESHOLDS.swipeDistance * 0.5);
+const TOAST_DISMISS_TRAVEL = 112;
 
-  if (!toast) return null;
+export function SaveToast({
+  toast,
+  onUndo,
+  onDismiss,
+  hasFab = false,
+}: SaveToastProps) {
+  const { palette } = useAppTheme();
+  const { reducedMotion } = useMotionPreference();
+
+  const [dismissedToastId, setDismissedToastId] = useState<number | null>(null);
+  const activeToast = toast && toast.id !== dismissedToastId ? toast : null;
+  const activeToastId = activeToast?.id ?? null;
+
+  const [displayedToast, setDisplayedToast] = useState<ToastState | null>(activeToast);
+  if (activeToast && displayedToast?.id !== activeToast.id) {
+    setDisplayedToast(activeToast);
+  }
+  const displayedToastId = displayedToast?.id ?? null;
+
+  const enterProgress = useSharedValue(0);
+  const dragY = useSharedValue(0);
+  const isSwipingOut = useSharedValue(false);
+  const lastAnimatedToastIdRef = useRef<number | null>(null);
+
+  const clearDisplayedToast = useCallback((targetId: number) => {
+    setDisplayedToast((current) => (current?.id === targetId ? null : current));
+  }, []);
+
+  const completeGestureDismiss = useCallback(
+    (targetId: number) => {
+      setDismissedToastId(targetId);
+      setDisplayedToast((current) => (current?.id === targetId ? null : current));
+      onDismiss?.();
+    },
+    [onDismiss]
+  );
+
+  useEffect(() => {
+    if (activeToastId !== null) {
+      if (lastAnimatedToastIdRef.current !== activeToastId) {
+        lastAnimatedToastIdRef.current = activeToastId;
+        isSwipingOut.set(false);
+        cancelAnimation(dragY);
+        cancelAnimation(enterProgress);
+        dragY.set(0);
+        enterProgress.set(0);
+        enterProgress.set(
+          reducedMotion
+            ? withTiming(1, { duration: MOTION_DURATIONS.instant })
+            : withSpring(1, MOTION_SPRINGS.snappy)
+        );
+      }
+      return;
+    }
+
+    lastAnimatedToastIdRef.current = null;
+    if (displayedToastId === null) {
+      return;
+    }
+
+    if (isSwipingOut.get()) {
+      return;
+    }
+
+    cancelAnimation(enterProgress);
+    enterProgress.set(
+      withTiming(
+        0,
+        {
+          duration: reducedMotion ? MOTION_DURATIONS.instant : MOTION_DURATIONS.fast,
+        },
+        (finished) => {
+          if (finished) {
+            scheduleOnRN(clearDisplayedToast, displayedToastId);
+          }
+        }
+      )
+    );
+  }, [
+    activeToastId,
+    clearDisplayedToast,
+    displayedToastId,
+    dragY,
+    enterProgress,
+    isSwipingOut,
+    reducedMotion,
+  ]);
+
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activeOffsetY([-6, 6])
+        .failOffsetX([-24, 24])
+        .onBegin(() => {
+          if (isSwipingOut.get()) return;
+          cancelAnimation(dragY);
+        })
+        .onUpdate((event) => {
+          if (isSwipingOut.get()) return;
+          if (event.translationY >= 0) {
+            dragY.set(event.translationY);
+          } else {
+            dragY.set(event.translationY * GESTURE_THRESHOLDS.rubberBandFactor);
+          }
+        })
+        .onEnd((event) => {
+          if (isSwipingOut.get()) return;
+
+          const shouldDismiss =
+            event.translationY >= TOAST_DISMISS_DISTANCE ||
+            (event.velocityY >= GESTURE_THRESHOLDS.swipeVelocity &&
+              event.translationY > 8);
+
+          if (shouldDismiss && displayedToastId !== null) {
+            isSwipingOut.set(true);
+            if (reducedMotion) {
+              enterProgress.set(
+                withTiming(0, { duration: MOTION_DURATIONS.instant }, (finished) => {
+                  if (finished) {
+                    scheduleOnRN(completeGestureDismiss, displayedToastId);
+                  }
+                })
+              );
+            } else {
+              dragY.set(
+                withSpring(TOAST_DISMISS_TRAVEL, {
+                  ...MOTION_SPRINGS.swipeDismiss,
+                  velocity: Math.max(event.velocityY, 0),
+                })
+              );
+              enterProgress.set(
+                withTiming(0, { duration: MOTION_DURATIONS.fast }, (finished) => {
+                  if (finished) {
+                    scheduleOnRN(completeGestureDismiss, displayedToastId);
+                  }
+                })
+              );
+            }
+            return;
+          }
+
+          dragY.set(
+            reducedMotion
+              ? withTiming(0, { duration: MOTION_DURATIONS.instant })
+              : withSpring(0, {
+                  ...MOTION_SPRINGS.cardReturn,
+                  velocity: event.velocityY,
+                })
+          );
+        })
+        .onFinalize((_event, success) => {
+          if (success || isSwipingOut.get()) return;
+          dragY.set(
+            reducedMotion
+              ? withTiming(0, { duration: MOTION_DURATIONS.instant })
+              : withSpring(0, MOTION_SPRINGS.cardReturn)
+          );
+        }),
+    [
+      completeGestureDismiss,
+      displayedToastId,
+      dragY,
+      enterProgress,
+      isSwipingOut,
+      reducedMotion,
+    ]
+  );
+
+  const animatedToastStyle = useAnimatedStyle(() => {
+    const progress = enterProgress.get();
+    const yDrag = dragY.get();
+
+    const enterOffsetY = reducedMotion
+      ? 0
+      : interpolate(progress, [0, 1], [24, 0]);
+    const enterScale = reducedMotion
+      ? 1
+      : interpolate(progress, [0, 1], [0.96, 1]);
+
+    const dragOpacity = interpolate(
+      yDrag,
+      [0, TOAST_DISMISS_TRAVEL * 0.85],
+      [1, 0.25],
+      Extrapolation.CLAMP
+    );
+    const dragScale = reducedMotion
+      ? 1
+      : interpolate(
+          yDrag,
+          [-24, 0, TOAST_DISMISS_TRAVEL],
+          [1.01, 1, 0.96],
+          Extrapolation.CLAMP
+        );
+
+    return {
+      opacity: Math.max(0, Math.min(1, progress * dragOpacity)),
+      transform: [
+        { translateY: enterOffsetY + yDrag },
+        { scale: enterScale * dragScale },
+      ],
+    };
+  }, [dragY, enterProgress, reducedMotion]);
+
+  if (!displayedToast) return null;
+
+  const toastShadow = THEME_SHADOWS[palette.mode].floating;
 
   return (
-    <Animated.View
-      entering={FadeInDown.duration(180)}
-      exiting={FadeOutDown.duration(160)}
+    <View
       pointerEvents="box-none"
       style={[styles.wrapper, { right: hasFab ? 88 : 16 }]}
     >
-      <BevelBox backgroundColor={palette.surface} innerStyle={styles.inner}>
-        <View style={styles.left}>
-          <MemoryCardIcon size={16} color={palette.primary} />
-          <Text
-            numberOfLines={1}
-            style={[styles.message, { color: palette.ink, fontFamily: FONTS.monoMedium }]}
+      <GestureDetector gesture={panGesture}>
+        <Animated.View
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          style={[styles.toastFrame, toastShadow, animatedToastStyle]}
+        >
+          <BevelBox
+            variant="elevated"
+            backgroundColor={palette.surfaceElevated}
+            style={{ borderColor: palette.borderSubtle }}
+            innerStyle={styles.inner}
           >
-            {toast.message}
-          </Text>
-        </View>
+            <View
+              pointerEvents="none"
+              style={[styles.dragPip, { backgroundColor: palette.inkSubtle }]}
+            />
 
-        {toast.canUndo && onUndo ? (
-          <Pressable
-            onPress={onUndo}
-            style={[styles.undoBtn, { backgroundColor: palette.primarySoft, borderColor: palette.primary }]}
-          >
-            <UndoPixelIcon size={13} color={palette.primary} />
-            <Text
-              style={[styles.undoText, { color: palette.primary, fontFamily: FONTS.displayBold }]}
-            >
-              GERİ AL
-            </Text>
-          </Pressable>
-        ) : null}
-      </BevelBox>
-    </Animated.View>
+            <View style={styles.left}>
+              <MemoryCardIcon size={16} color={palette.brand.primary} />
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.message,
+                  { color: palette.ink, fontFamily: FONTS.uiSemiBold },
+                ]}
+              >
+                {displayedToast.message}
+              </Text>
+            </View>
+
+            {displayedToast.canUndo && onUndo ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Son silme işlemini geri al"
+                onPress={onUndo}
+                style={({ pressed }) => [
+                  styles.undoBtn,
+                  {
+                    backgroundColor: palette.brand.primarySoft,
+                    borderColor: palette.brand.primaryBorder,
+                    opacity: pressed ? 0.78 : 1,
+                  },
+                ]}
+              >
+                <UndoPixelIcon size={13} color={palette.brand.primary} />
+                <Text
+                  style={[
+                    styles.undoText,
+                    { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+                  ]}
+                >
+                  Geri Al
+                </Text>
+              </Pressable>
+            ) : null}
+          </BevelBox>
+        </Animated.View>
+      </GestureDetector>
+    </View>
   );
 }
 
@@ -66,13 +319,29 @@ const styles = StyleSheet.create({
     bottom: 16,
     zIndex: 40,
   },
+  toastFrame: {
+    width: '100%',
+    borderRadius: RADIUS.md,
+  },
   inner: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingTop: 11,
+    paddingBottom: 9,
     gap: 8,
+  },
+  dragPip: {
+    position: 'absolute',
+    top: 3,
+    left: '50%',
+    width: 24,
+    height: 2,
+    marginLeft: -12,
+    borderRadius: 1,
+    opacity: 0.4,
   },
   left: {
     flexDirection: 'row',
@@ -81,19 +350,22 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   message: {
-    fontSize: 12,
+    fontSize: 13,
+    fontWeight: '600',
     flexShrink: 1,
   },
   undoBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4.5,
     borderWidth: 1,
+    borderRadius: RADIUS.sm,
   },
   undoText: {
     fontSize: 12,
-    letterSpacing: 0.4,
+    fontWeight: '700',
+    letterSpacing: 0.1,
   },
 });

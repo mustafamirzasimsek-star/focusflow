@@ -1,7 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
-  KeyboardAvoidingView,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -10,24 +8,38 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ClosePixelIcon, CursorTriangleIcon, MemoryCardIcon } from '@/components/icons/RetroIcons';
-import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import {
+  CheckPixelIcon,
+  ClosePixelIcon,
+  CursorTriangleIcon,
+  EditPixelIcon,
+  PlusPixelIcon,
+} from '@/components/icons/RetroIcons';
+import { BevelButton } from '@/components/ui/BevelBox';
+import { InteractiveBottomSheet } from '@/components/ui/InteractiveBottomSheet';
+import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import {
   CATEGORY_LIST,
   PRIORITY_LIST,
+  SCHEDULE_LIST,
   type CategoryId,
   type PriorityLevel,
   type TodoItem,
+  type TodoSchedule,
+  type TodoSubtask,
 } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
+import { playSoundEffect } from '@/utils/soundEffects';
 
-interface TaskPayload {
+export interface TaskPayload {
   title: string;
   note?: string;
   category: CategoryId;
   priority: PriorityLevel;
+  schedule?: TodoSchedule;
+  subtasks?: TodoSubtask[];
 }
 
 interface TaskModalProps {
@@ -38,323 +50,609 @@ interface TaskModalProps {
 }
 
 function TaskForm({
+  visible,
   editingTodo,
   onClose,
   onSave,
 }: {
+  visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
   onSave: (payload: TaskPayload) => void;
 }) {
   const { palette, settings } = useAppTheme();
+  const { reducedMotion } = useMotionPreference();
+  const titleInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [title, setTitle] = useState(editingTodo?.title ?? '');
   const [note, setNote] = useState(editingTodo?.note ?? '');
   const [category, setCategory] = useState<CategoryId>(editingTodo?.category ?? 'genel');
   const [priority, setPriority] = useState<PriorityLevel>(editingTodo?.priority ?? 'orta');
+  const [schedule, setSchedule] = useState<TodoSchedule>(editingTodo?.schedule ?? 'today');
+  const [subtasks, setSubtasks] = useState<TodoSubtask[]>(editingTodo?.subtasks ?? []);
+  const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [focusedField, setFocusedField] = useState<'title' | 'note' | 'subtask' | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    const delay = reducedMotion ? 60 : 280;
+    const timer = setTimeout(() => {
+      const node = titleInputRef.current as
+        | (ComponentRef<typeof TextInput> & {
+            focus?: (options?: { preventScroll?: boolean }) => void;
+          })
+        | null;
+      if (!node) return;
+      if (Platform.OS === 'web') {
+        node.focus?.({ preventScroll: true });
+      } else {
+        node.focus();
+      }
+    }, delay);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [reducedMotion, visible]);
+
+  const handleAddSubtask = () => {
+    const trimmed = newSubtaskTitle.trim();
+    if (!trimmed) return;
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+    setSubtasks((prev) => [
+      ...prev,
+      {
+        id: `sub-${Date.now()}-${prev.length + 1}`,
+        title: trimmed,
+        done: false,
+      },
+    ]);
+    setNewSubtaskTitle('');
+  };
+
+  const handleToggleDraftSubtask = (subId: string) => {
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    setSubtasks((prev) =>
+      prev.map((s) => (s.id === subId ? { ...s, done: !s.done } : s))
+    );
+  };
+
+  const handleRemoveSubtask = (subId: string) => {
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    setSubtasks((prev) => prev.filter((s) => s.id !== subId));
+  };
 
   const handleSubmit = () => {
     const trimmed = title.trim();
     if (!trimmed) {
-      setError('Lütfen bir görev başlığı yazın.');
+      setError('Bir görev başlığı yaz.');
       return;
     }
+
+    const pendingSub = newSubtaskTitle.trim();
+    const finalSubtasks = pendingSub
+      ? [
+          ...subtasks,
+          {
+            id: `sub-${Date.now()}-${subtasks.length + 1}`,
+            title: pendingSub,
+            done: false,
+          },
+        ]
+      : subtasks;
 
     onSave({
       title: trimmed,
       note: note.trim() ? note.trim() : undefined,
       category,
       priority,
+      schedule,
+      subtasks: finalSubtasks.length > 0 ? finalSubtasks : undefined,
     });
   };
 
-  return (
-    <BevelBox backgroundColor={palette.surface} innerStyle={styles.dialogInner}>
-      {/* Başlık çubuğu */}
-      <View
-        style={[
-          styles.headerBar,
-          { backgroundColor: palette.primary, borderBottomColor: palette.bevelOutline },
-        ]}
-      >
-        <View style={styles.headerLeft}>
-          <MemoryCardIcon size={16} color={palette.primaryText} />
-          <Text
-            style={[
-              styles.headerTitle,
-              { color: palette.primaryText, fontFamily: FONTS.displayBold },
-            ]}
-          >
-            {editingTodo ? 'GÖREVİ DÜZENLE' : 'YENİ GÖREV KAYDI'}
-          </Text>
-        </View>
+  const titleBorderColor = error
+    ? palette.danger
+    : focusedField === 'title'
+    ? palette.brand.primary
+    : palette.borderSubtle;
 
-        <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
-          <ClosePixelIcon size={15} color={palette.primaryText} />
-        </Pressable>
+  const noteBorderColor =
+    focusedField === 'note' ? palette.brand.primary : palette.borderSubtle;
+
+  const subtaskBorderColor =
+    focusedField === 'subtask' ? palette.brand.primary : palette.borderSubtle;
+
+  const completedSubtaskCount = subtasks.filter((s) => s.done).length;
+
+  return (
+    <ScrollView
+      bounces={false}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.formBody}
+    >
+      <View style={styles.fieldGroup}>
+        <View
+          style={[
+            styles.inputShell,
+            {
+              backgroundColor: palette.bgSecondary,
+              borderColor: titleBorderColor,
+            },
+          ]}
+        >
+          <TextInput
+            ref={titleInputRef}
+            value={title}
+            onChangeText={(text) => {
+              setTitle(text);
+              if (error) setError(null);
+            }}
+            onFocus={() => setFocusedField('title')}
+            onBlur={() => setFocusedField((prev) => (prev === 'title' ? null : prev))}
+            placeholder="Ne yapılacak?"
+            placeholderTextColor={palette.inkSubtle}
+            maxLength={120}
+            returnKeyType="done"
+            onSubmitEditing={handleSubmit}
+            accessibilityLabel="Görev başlığı"
+            style={[
+              styles.input,
+              Platform.OS === 'web' && styles.webInput,
+              { color: palette.ink, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
+            ]}
+          />
+        </View>
+        {error ? (
+          <Text style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
+            {error}
+          </Text>
+        ) : null}
       </View>
 
-      <ScrollView
-        bounces={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.formBody}
+      <View
+        style={[
+          styles.inputShell,
+          {
+            backgroundColor: palette.bgSecondary,
+            borderColor: noteBorderColor,
+          },
+        ]}
       >
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-            GÖREV BAŞLIĞI
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          onFocus={() => setFocusedField('note')}
+          onBlur={() => setFocusedField((prev) => (prev === 'note' ? null : prev))}
+          placeholder="Not (isteğe bağlı)"
+          placeholderTextColor={palette.inkSubtle}
+          multiline
+          numberOfLines={2}
+          maxLength={240}
+          accessibilityLabel="Görev notu"
+          style={[
+            styles.input,
+            styles.noteInput,
+            Platform.OS === 'web' && styles.webInput,
+            { color: palette.ink, fontFamily: FONTS.ui },
+          ]}
+        />
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+          Kategori
+        </Text>
+        <View style={styles.optionGrid}>
+          {CATEGORY_LIST.map((cat) => {
+            const selected = category === cat.id;
+            const accent = palette[cat.colorKey];
+            const softBg = palette[`${cat.colorKey}Soft` as keyof typeof palette] as string;
+            return (
+              <Pressable
+                key={cat.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`Kategori: ${cat.label}`}
+                onPress={() => {
+                  void triggerSelectHaptic(settings.hapticsEnabled);
+                  void playSoundEffect('click', settings.soundEnabled);
+                  setCategory(cat.id);
+                }}
+                style={({ pressed }) => [
+                  styles.optionChip,
+                  {
+                    backgroundColor: selected
+                      ? softBg
+                      : pressed
+                      ? palette.surfaceInteractive
+                      : palette.surfaceSecondary,
+                    borderColor: selected ? accent : palette.borderSubtle,
+                  },
+                ]}
+              >
+                {selected ? (
+                  <CursorTriangleIcon size={7} color={accent} />
+                ) : (
+                  <View style={[styles.dot, { backgroundColor: accent }]} />
+                )}
+                <Text
+                  style={[
+                    styles.optionText,
+                    {
+                      color: selected ? accent : palette.inkMuted,
+                      fontFamily: selected ? FONTS.uiSemiBold : FONTS.uiMedium,
+                      fontWeight: selected ? '600' : '500',
+                    },
+                  ]}
+                >
+                  {cat.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+          Öncelik
+        </Text>
+        <View style={styles.priorityRow}>
+          {PRIORITY_LIST.map((prio) => {
+            const selected = priority === prio.id;
+            const accent = palette[prio.colorKey];
+            return (
+              <Pressable
+                key={prio.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`Öncelik: ${prio.label}`}
+                onPress={() => {
+                  void triggerSelectHaptic(settings.hapticsEnabled);
+                  void playSoundEffect('click', settings.soundEnabled);
+                  setPriority(prio.id);
+                }}
+                style={({ pressed }) => [
+                  styles.priorityChip,
+                  {
+                    backgroundColor: selected
+                      ? palette.surfaceInteractive
+                      : pressed
+                      ? palette.surfaceInteractive
+                      : palette.surfaceSecondary,
+                    borderColor: selected ? accent : palette.borderSubtle,
+                  },
+                ]}
+              >
+                <View style={[styles.dot, { backgroundColor: accent }]} />
+                <Text
+                  style={[
+                    styles.optionText,
+                    {
+                      color: selected ? palette.ink : palette.inkMuted,
+                      fontFamily: selected ? FONTS.uiSemiBold : FONTS.uiMedium,
+                      fontWeight: selected ? '600' : '500',
+                    },
+                  ]}
+                >
+                  {prio.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+          Zaman
+        </Text>
+        <View style={styles.priorityRow}>
+          {SCHEDULE_LIST.map((item) => {
+            const selected = schedule === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="radio"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`Zaman: ${item.label}`}
+                onPress={() => {
+                  void triggerSelectHaptic(settings.hapticsEnabled);
+                  void playSoundEffect('click', settings.soundEnabled);
+                  setSchedule(item.id);
+                }}
+                style={({ pressed }) => [
+                  styles.priorityChip,
+                  {
+                    backgroundColor: selected
+                      ? palette.brand.primarySoft
+                      : pressed
+                      ? palette.surfaceInteractive
+                      : palette.surfaceSecondary,
+                    borderColor: selected
+                      ? palette.brand.primaryBorder
+                      : palette.borderSubtle,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.optionText,
+                    {
+                      color: selected ? palette.brand.primary : palette.inkMuted,
+                      fontFamily: selected ? FONTS.uiSemiBold : FONTS.uiMedium,
+                      fontWeight: selected ? '600' : '500',
+                    },
+                  ]}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.fieldGroup}>
+        <View style={styles.subtaskHeaderRow}>
+          <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+            Alt Adımlar
           </Text>
-          <BevelBox variant="inset" backgroundColor={palette.surfaceAlt}>
-            <TextInput
-              value={title}
-              onChangeText={(text) => {
-                setTitle(text);
-                if (error) setError(null);
-              }}
-              placeholder="Örn: Haftalık raporu tamamla"
-              placeholderTextColor={palette.inkSubtle}
-              autoFocus
-              maxLength={120}
-              returnKeyType="done"
-              onSubmitEditing={handleSubmit}
-              style={[styles.input, { color: palette.ink, fontFamily: FONTS.monoMedium }]}
-            />
-          </BevelBox>
-          {error ? (
-            <Text style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.mono }]}>
-              {error}
+          {subtasks.length > 0 ? (
+            <Text
+              style={[
+                styles.subtaskCountLabel,
+                NUMERIC_TEXT_STYLE,
+                { color: palette.inkSubtle, fontFamily: FONTS.numeric },
+              ]}
+            >
+              {`${completedSubtaskCount}/${subtasks.length}`}
             </Text>
           ) : null}
         </View>
 
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-            KISA NOT (İSTEĞE BAĞLI)
-          </Text>
-          <BevelBox variant="inset" backgroundColor={palette.surfaceAlt}>
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              placeholder="Detay veya hatırlatma ekle..."
-              placeholderTextColor={palette.inkSubtle}
-              multiline
-              numberOfLines={3}
-              maxLength={240}
-              style={[
-                styles.input,
-                styles.noteInput,
-                { color: palette.ink, fontFamily: FONTS.mono },
-              ]}
-            />
-          </BevelBox>
-        </View>
-
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-            KATEGORİ SLOTU
-          </Text>
-          <View style={styles.optionGrid}>
-            {CATEGORY_LIST.map((cat) => {
-              const selected = category === cat.id;
-              const accent = palette[cat.colorKey];
-              const softBg = palette[`${cat.colorKey}Soft` as keyof typeof palette] as string;
-              return (
+        {subtasks.length > 0 ? (
+          <View
+            style={[
+              styles.subtaskListBox,
+              {
+                backgroundColor: palette.bgSecondary,
+                borderColor: palette.borderSubtle,
+              },
+            ]}
+          >
+            {subtasks.map((sub, idx) => (
+              <View
+                key={sub.id}
+                style={[
+                  styles.subtaskRow,
+                  idx > 0
+                    ? { borderTopWidth: 1, borderTopColor: palette.divider }
+                    : undefined,
+                ]}
+              >
                 <Pressable
-                  key={cat.id}
-                  onPress={() => {
-                    void triggerSelectHaptic(settings.hapticsEnabled);
-                    setCategory(cat.id);
-                  }}
-                  style={[
-                    styles.optionChip,
-                    {
-                      backgroundColor: selected ? softBg : palette.surfaceAlt,
-                      borderColor: selected ? accent : palette.bevelDark,
-                    },
-                  ]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: sub.done }}
+                  accessibilityLabel={sub.title}
+                  onPress={() => handleToggleDraftSubtask(sub.id)}
+                  style={styles.subtaskCheckHit}
                 >
-                  {selected ? <CursorTriangleIcon size={8} color={accent} /> : null}
-                  <Text
+                  <View
                     style={[
-                      styles.optionText,
+                      styles.subtaskCheckbox,
                       {
-                        color: selected ? accent : palette.inkMuted,
-                        fontFamily: FONTS.display,
+                        backgroundColor: sub.done ? palette.success : palette.surface,
+                        borderColor: sub.done ? palette.success : palette.borderSubtle,
                       },
                     ]}
                   >
-                    {cat.slotCode} · {cat.label.toLocaleUpperCase('tr-TR')}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={styles.fieldGroup}>
-          <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.display }]}>
-            ÖNCELİK SEVİYESİ
-          </Text>
-          <View style={styles.priorityRow}>
-            {PRIORITY_LIST.map((prio) => {
-              const selected = priority === prio.id;
-              const accent = palette[prio.colorKey];
-              return (
-                <Pressable
-                  key={prio.id}
-                  onPress={() => {
-                    void triggerSelectHaptic(settings.hapticsEnabled);
-                    setPriority(prio.id);
-                  }}
-                  style={[
-                    styles.priorityChip,
-                    {
-                      backgroundColor: selected ? palette.surface : palette.surfaceAlt,
-                      borderColor: selected ? accent : palette.bevelDark,
-                    },
-                  ]}
-                >
-                  <View style={styles.barsMini}>
-                    {[1, 2, 3].map((b) => (
-                      <View
-                        key={b}
-                        style={{
-                          width: 3,
-                          height: 4 + b * 2,
-                          backgroundColor: b <= prio.bars ? accent : palette.bevelDark,
-                          opacity: b <= prio.bars ? 1 : 0.35,
-                        }}
-                      />
-                    ))}
+                    {sub.done ? (
+                      <CheckPixelIcon size={10} color={palette.brand.onPrimary} />
+                    ) : null}
                   </View>
                   <Text
+                    numberOfLines={1}
                     style={[
-                      styles.optionText,
+                      styles.subtaskRowTitle,
                       {
-                        color: selected ? palette.ink : palette.inkMuted,
-                        fontFamily: FONTS.display,
+                        color: sub.done ? palette.inkMuted : palette.ink,
+                        fontFamily: FONTS.uiMedium,
+                        textDecorationLine: sub.done ? 'line-through' : 'none',
                       },
                     ]}
                   >
-                    {prio.label.toLocaleUpperCase('tr-TR')}
+                    {sub.title}
                   </Text>
                 </Pressable>
-              );
-            })}
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Alt adımı sil: ${sub.title}`}
+                  onPress={() => handleRemoveSubtask(sub.id)}
+                  hitSlop={6}
+                  style={styles.subtaskRemoveBtn}
+                >
+                  <ClosePixelIcon size={11} color={palette.inkSubtle} />
+                </Pressable>
+              </View>
+            ))}
           </View>
-        </View>
+        ) : null}
 
-        <View style={styles.footerButtons}>
-          <BevelButton
-            onPress={onClose}
-            style={styles.flexBtn}
-            contentStyle={styles.actionBtnContent}
+        <View style={styles.subtaskAddRow}>
+          <View
+            style={[
+              styles.inputShell,
+              styles.subtaskInputShell,
+              {
+                backgroundColor: palette.bgSecondary,
+                borderColor: subtaskBorderColor,
+              },
+            ]}
           >
-            <Text
-              style={[styles.btnText, { color: palette.inkMuted, fontFamily: FONTS.displayBold }]}
-            >
-              VAZGEÇ
-            </Text>
-          </BevelButton>
-
-          <BevelButton
-            onPress={handleSubmit}
-            backgroundColor={palette.primary}
-            pressedBackgroundColor={palette.primary}
-            style={styles.flexBtn}
-            contentStyle={styles.actionBtnContent}
-          >
-            <Text
+            <TextInput
+              value={newSubtaskTitle}
+              onChangeText={setNewSubtaskTitle}
+              onFocus={() => setFocusedField('subtask')}
+              onBlur={() =>
+                setFocusedField((prev) => (prev === 'subtask' ? null : prev))
+              }
+              placeholder="Alt adım ekle..."
+              placeholderTextColor={palette.inkSubtle}
+              maxLength={80}
+              returnKeyType="done"
+              onSubmitEditing={handleAddSubtask}
+              accessibilityLabel="Yeni alt adım"
               style={[
-                styles.btnText,
-                { color: palette.primaryText, fontFamily: FONTS.displayBold },
+                styles.subtaskInput,
+                Platform.OS === 'web' && styles.webInput,
+                { color: palette.ink, fontFamily: FONTS.ui },
               ]}
-            >
-              KARTA KAYDET
-            </Text>
-          </BevelButton>
+            />
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Alt adım ekle"
+            onPress={handleAddSubtask}
+            style={({ pressed }) => [
+              styles.subtaskAddBtn,
+              {
+                backgroundColor: newSubtaskTitle.trim()
+                  ? palette.brand.primarySoft
+                  : palette.surfaceSecondary,
+                borderColor: newSubtaskTitle.trim()
+                  ? palette.brand.primaryBorder
+                  : palette.borderSubtle,
+                opacity: pressed ? 0.78 : 1,
+              },
+            ]}
+          >
+            <PlusPixelIcon
+              size={14}
+              color={
+                newSubtaskTitle.trim() ? palette.brand.primary : palette.inkMuted
+              }
+            />
+          </Pressable>
         </View>
-      </ScrollView>
-    </BevelBox>
+      </View>
+
+      <View style={[styles.footerButtons, { borderTopColor: palette.borderSubtle }]}>
+        <BevelButton
+          accessibilityRole="button"
+          accessibilityLabel="Vazgeç"
+          onPress={onClose}
+          backgroundColor={palette.surfaceSecondary}
+          pressedBackgroundColor={palette.surfaceInteractive}
+          style={styles.flexBtn}
+          contentStyle={styles.actionBtnContent}
+        >
+          <Text
+            style={[styles.btnText, { color: palette.inkMuted, fontFamily: FONTS.uiBold }]}
+          >
+            Vazgeç
+          </Text>
+        </BevelButton>
+
+        <BevelButton
+          accessibilityRole="button"
+          accessibilityLabel="Görevi kaydet"
+          onPress={handleSubmit}
+          backgroundColor={palette.brand.primary}
+          pressedBackgroundColor={palette.brand.primaryPressed}
+          style={styles.flexBtn}
+          contentStyle={styles.actionBtnContent}
+        >
+          <Text
+            style={[
+              styles.btnText,
+              { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+            ]}
+          >
+            Kaydet
+          </Text>
+        </BevelButton>
+      </View>
+    </ScrollView>
   );
 }
 
 export function TaskModal({ visible, editingTodo, onClose, onSave }: TaskModalProps) {
-  return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.backdrop}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
+  const { palette } = useAppTheme();
 
-        <View style={styles.dialogWrapper}>
-          {visible ? (
-            <TaskForm
-              key={editingTodo?.id ?? 'new-task'}
-              editingTodo={editingTodo}
-              onClose={onClose}
-              onSave={onSave}
-            />
-          ) : null}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+  const [prevVisible, setPrevVisible] = useState(visible);
+  const [sessionTodo, setSessionTodo] = useState<TodoItem | null>(editingTodo);
+  const [sessionId, setSessionId] = useState(0);
+
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
+    if (visible) {
+      setSessionTodo(editingTodo);
+      setSessionId((n) => n + 1);
+    }
+  }
+
+  const modalTitle = sessionTodo ? 'Görevi Düzenle' : 'Yeni Görev';
+
+  return (
+    <InteractiveBottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={modalTitle}
+      headerIcon={
+        sessionTodo ? (
+          <EditPixelIcon size={14} color={palette.inkMuted} />
+        ) : (
+          <PlusPixelIcon size={14} color={palette.inkMuted} />
+        )
+      }
+      maxWidth={460}
+    >
+      <TaskForm
+        key={`${sessionTodo?.id ?? 'new-task'}-${sessionId}`}
+        visible={visible}
+        editingTodo={sessionTodo}
+        onClose={onClose}
+        onSave={onSave}
+      />
+    </InteractiveBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(10, 14, 24, 0.55)',
-    justifyContent: 'center',
-    padding: SPACING.lg,
-  },
-  dialogWrapper: {
-    width: '100%',
-    maxWidth: 460,
-    alignSelf: 'center',
-  },
-  dialogInner: {
-    overflow: 'hidden',
-  },
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1.5,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  headerTitle: {
-    fontSize: 16,
-    letterSpacing: 0.7,
-  },
-  closeBtn: {
-    padding: 4,
-  },
   formBody: {
     padding: SPACING.lg,
     gap: SPACING.md,
   },
   fieldGroup: {
-    gap: 6,
+    gap: 7,
   },
   label: {
-    fontSize: 13,
-    letterSpacing: 0.5,
+    fontSize: 12.5,
+    fontWeight: '600',
+    letterSpacing: 0.1,
+  },
+  inputShell: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
   },
   input: {
-    paddingHorizontal: 10,
-    paddingVertical: 9,
-    fontSize: 13,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+  },
+  webInput: {
+    outlineWidth: 0,
+    outlineColor: 'transparent',
   },
   noteInput: {
-    minHeight: 68,
+    minHeight: 60,
     textAlignVertical: 'top',
   },
   errorText: {
@@ -369,13 +667,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderWidth: 1.5,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 2,
   },
   optionText: {
-    fontSize: 13,
-    letterSpacing: 0.4,
+    fontSize: 12,
   },
   priorityRow: {
     flexDirection: 'row',
@@ -387,19 +690,82 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 8,
-    borderWidth: 1.5,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderRadius: RADIUS.sm,
   },
-  barsMini: {
+  subtaskHeaderRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 2,
-    height: 11,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  subtaskCountLabel: {
+    fontSize: 11,
+  },
+  subtaskListBox: {
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+  },
+  subtaskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 8,
+  },
+  subtaskCheckHit: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  subtaskCheckbox: {
+    width: 16,
+    height: 16,
+    borderWidth: 1.25,
+    borderRadius: RADIUS.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subtaskRowTitle: {
+    fontSize: 12,
+    flex: 1,
+  },
+  subtaskRemoveBtn: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  subtaskAddRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  subtaskInputShell: {
+    flex: 1,
+  },
+  subtaskInput: {
+    paddingHorizontal: 11,
+    paddingVertical: 9,
+    fontSize: 12.5,
+  },
+  subtaskAddBtn: {
+    width: 38,
+    height: 38,
+    borderWidth: 1,
+    borderRadius: RADIUS.md,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   footerButtons: {
     flexDirection: 'row',
     gap: 10,
     marginTop: 6,
+    paddingTop: SPACING.md,
+    borderTopWidth: 1,
   },
   flexBtn: {
     flex: 1,
@@ -411,6 +777,7 @@ const styles = StyleSheet.create({
   },
   btnText: {
     fontSize: 14,
-    letterSpacing: 0.6,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
 });

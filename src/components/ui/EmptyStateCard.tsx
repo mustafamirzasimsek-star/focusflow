@@ -1,0 +1,198 @@
+import React from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { ButiMascot } from '@/components/onboarding/ButiMascot';
+import type { OnboardingSceneId } from '@/components/onboarding/onboardingData';
+import { BevelButton } from '@/components/ui/BevelBox';
+import { useAppTheme } from '@/theme/ThemeContext';
+import { FONTS, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+
+export type EmptyStateVariant = 'all_done' | 'empty' | 'search_empty';
+
+export interface EmptyStateCardProps {
+  variant: EmptyStateVariant;
+  onAction?: () => void;
+  actionLabel?: string;
+}
+
+const VARIANT_CONTENT: Record<
+  EmptyStateVariant,
+  {
+    scene: OnboardingSceneId;
+    eyebrow: string;
+    title: string;
+    description: string;
+    mascotLabel: string;
+  }
+> = {
+  all_done: {
+    scene: 'breaks',
+    eyebrow: 'ZİHNİN TEMİZ',
+    title: 'Bugünkü tüm görevler tamamlandı.',
+    description: 'Zihnin temiz. Kısa bir mola verebilir ya da yarın için sakin bir adım ekleyebilirsin.',
+    mascotLabel: 'Buti maskotu dinlenerek günün tamamlanmasını kutluyor',
+  },
+  empty: {
+    scene: 'welcome',
+    eyebrow: 'SADE BAŞLANGIÇ',
+    title: 'İlk görevini ekleyerek gününü sadeleştir.',
+    description: 'Önemli adımlarını tek bir yerde topla, gerisini zihninden bırak.',
+    mascotLabel: 'Buti maskotu ilk görevini eklemen için seni karşılıyor',
+  },
+  search_empty: {
+    scene: 'tasks',
+    eyebrow: 'SONUÇ YOK',
+    title: 'Bu aramayla eşleşen görev yok.',
+    description: 'Farklı bir kelime deneyebilir ya da filtreleri temizleyerek tüm listeyi görebilirsin.',
+    mascotLabel: 'Buti maskotu arama sonucunun boş olduğunu gösteriyor',
+  },
+};
+
+/**
+ * Grace-over-Guilt felsefesiyle tasarlanmış, sakin ve Buti eşlikli boş durum kartı.
+ */
+export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCardProps) {
+  const { palette } = useAppTheme();
+  const shadows = THEME_SHADOWS[palette.mode];
+  const content = VARIANT_CONTENT[variant];
+  const isPrimaryCta = variant === 'empty';
+
+  return (
+    <View style={shadows.card}>
+      <View
+        accessible
+        accessibilityLabel={`${content.title} ${content.description}`}
+        style={[
+          styles.card,
+          {
+            backgroundColor: palette.surface,
+            borderColor: palette.borderSubtle,
+          },
+        ]}
+      >
+        <View
+          accessibilityRole="image"
+          accessibilityLabel={content.mascotLabel}
+          style={[
+            styles.mascotWell,
+            {
+              backgroundColor: palette.bgSecondary,
+              borderColor: palette.borderSubtle,
+            },
+          ]}
+        >
+          <ButiMascot scene={content.scene} size={86} />
+        </View>
+
+        <View style={styles.copyStack}>
+          <Text
+            style={[
+              styles.eyebrow,
+              {
+                color: variant === 'all_done' ? palette.success : palette.inkSubtle,
+                fontFamily: FONTS.monoSemiBold,
+              },
+            ]}
+          >
+            {content.eyebrow}
+          </Text>
+          <Text
+            style={[
+              styles.title,
+              { color: palette.ink, fontFamily: FONTS.uiBold, fontWeight: '700' },
+            ]}
+          >
+            {content.title}
+          </Text>
+          <Text style={[styles.description, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+            {content.description}
+          </Text>
+        </View>
+
+        {onAction && actionLabel ? (
+          <BevelButton
+            accessibilityRole="button"
+            accessibilityLabel={actionLabel}
+            onPress={onAction}
+            backgroundColor={isPrimaryCta ? palette.brand.primary : palette.surfaceSecondary}
+            pressedBackgroundColor={
+              isPrimaryCta ? palette.brand.primaryPressed : palette.surfaceInteractive
+            }
+            style={[
+              styles.actionBtn,
+              {
+                borderColor: isPrimaryCta ? palette.brand.primaryBorder : palette.borderSubtle,
+              },
+            ]}
+            contentStyle={styles.actionBtnContent}
+          >
+            <Text
+              style={[
+                styles.actionBtnText,
+                {
+                  color: isPrimaryCta ? palette.brand.onPrimary : palette.ink,
+                  fontFamily: FONTS.uiBold,
+                  fontWeight: '700',
+                },
+              ]}
+            >
+              {actionLabel}
+            </Text>
+          </BevelButton>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.xxl,
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  mascotWell: {
+    width: 108,
+    height: 108,
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  copyStack: {
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: 300,
+  },
+  eyebrow: {
+    fontSize: 10,
+    letterSpacing: 1.2,
+  },
+  title: {
+    fontSize: 17,
+    lineHeight: 22,
+    textAlign: 'center',
+    letterSpacing: 0.2,
+  },
+  description: {
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  actionBtn: {
+    marginTop: 4,
+    minWidth: 168,
+  },
+  actionBtnContent: {
+    paddingHorizontal: SPACING.lg,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionBtnText: {
+    fontSize: 13,
+    letterSpacing: 0.2,
+  },
+});

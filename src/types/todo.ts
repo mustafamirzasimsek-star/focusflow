@@ -6,9 +6,23 @@ export type StatusFilter = 'tumu' | 'aktif' | 'tamamlanan';
 
 export type SortOrder = 'oncelik' | 'tarih';
 
-export type ThemeMode = 'klasik' | 'bios';
+export type ThemeMode = 'klasik' | 'bios' | 'amber' | 'sage';
+
+export const PRO_THEME_MODES: readonly ThemeMode[] = ['amber', 'sage'] as const;
+
+export function isProThemeMode(mode: ThemeMode): boolean {
+  return PRO_THEME_MODES.includes(mode);
+}
 
 export type PomodoroPhase = 'odak' | 'kisa_mola' | 'uzun_mola';
+
+export type TodoSchedule = 'today' | 'tomorrow' | 'someday';
+
+export interface TodoSubtask {
+  id: string;
+  title: string;
+  done: boolean;
+}
 
 export interface TodoItem {
   id: string;
@@ -20,7 +34,15 @@ export interface TodoItem {
   createdAt: number;
   completedAt?: number;
   pomodoroCount?: number;
+  subtasks?: TodoSubtask[];
+  schedule?: TodoSchedule;
 }
+
+export const SCHEDULE_LIST: { id: TodoSchedule; label: string }[] = [
+  { id: 'today', label: 'Bugün' },
+  { id: 'tomorrow', label: 'Yarın' },
+  { id: 'someday', label: 'Sonra' },
+];
 
 export interface SystemSettings {
   themeMode: ThemeMode;
@@ -33,6 +55,7 @@ export interface TodoFilterState {
   status: StatusFilter;
   category: CategoryId | 'hepsi';
   query: string;
+  schedule?: TodoSchedule | 'hepsi';
 }
 
 export interface PomodoroPreset {

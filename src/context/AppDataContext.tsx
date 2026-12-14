@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { AppState } from 'react-native';
+import type { CompletedSessionSummary } from '@/components/pomodoro/FocusCompleteModal';
 import type { ToastState } from '@/components/ui/SaveToast';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -18,6 +19,19 @@ import {
   insertCloudPomodoroSession,
   upsertCloudTodos,
 } from '@/storage/cloudSync';
+import {
+  computeStreakDays,
+  loadFocusHistory,
+  recordFocusHistoryEntry,
+  saveFocusHistory,
+  type FocusHistoryMap,
+} from '@/storage/focusHistoryStorage';
+import {
+  appendSessionLogEntry,
+  loadSessionLog,
+  saveSessionLog,
+  type FocusSessionLogEntry,
+} from '@/storage/sessionLogStorage';
 import {
   loadPomodoroStats,
   loadTodos,
@@ -34,6 +48,8 @@ import {
   type PomodoroPreset,
   type PriorityLevel,
   type TodoItem,
+  type TodoSchedule,
+  type TodoSubtask,
 } from '@/types/todo';
 import {
   triggerImpactHaptic,
@@ -41,6 +57,7 @@ import {
   triggerSuccessHaptic,
 } from '@/utils/haptics';
 import {
+  clampCustomMinutes,
   computeRemainingSeconds,
   getLocalDateKey,
   getNextPomodoroPhase,
@@ -48,7 +65,11 @@ import {
 } from '@/utils/pomodoroHelpers';
 import { playSoundEffect } from '@/utils/soundEffects';
 import { mergeLocalAndRemoteTodos } from '@/utils/syncHelpers';
-import { computeMemoryStats, type MemoryStats } from '@/utils/todoHelpers';
+import {
+  computeMemoryStats,
+  toggleSubtaskInList,
+  type MemoryStats,
+} from '@/utils/todoHelpers';
 import { ensureUuid, generateUuid } from '@/utils/uuid';
 
 interface TaskPayload {
@@ -56,6 +77,8 @@ interface TaskPayload {
   note?: string;
   category: CategoryId;
   priority: PriorityLevel;
+  subtasks?: TodoSubtask[];
+  schedule?: TodoSchedule;
 }
 
 interface TotalPomodoroStats {
@@ -73,9 +96,11 @@ interface AppDataContextValue {
   addTodo: (payload: TaskPayload) => void;
   updateTodo: (id: string, payload: TaskPayload) => void;
   toggleTodo: (id: string) => void;
+  toggleSubtask: (todoId: string, subtaskId: string) => void;
   deleteTodo: (id: string) => void;
   clearCompleted: () => void;
   undoLastDelete: () => void;
+  exportBackupJson: () => string;
 
   // Toast & Settings modal
   toast: ToastState | null;
@@ -87,6 +112,7 @@ interface AppDataContextValue {
   // Pomodoro state
   preset: PomodoroPreset;
   phase: PomodoroPhase;
+  customDurationMinutes: number | null;
   isRunning: boolean;
   remainingSeconds: number;
   totalPhaseSeconds: number;
@@ -95,12 +121,19 @@ interface AppDataContextValue {
   focusedTodo: TodoItem | null;
   dailyStats: PomodoroDailyStats;
   totalPomodoroStats: TotalPomodoroStats;
+  focusHistory: FocusHistoryMap;
+  sessionLog: FocusSessionLogEntry[];
+  completedSessionPrompt: CompletedSessionSummary | null;
+  dismissCompletedSessionPrompt: () => void;
+  startBreakFromPrompt: () => void;
   hasActiveTimerProgress: boolean;
   startOrPause: () => void;
   resetTimer: () => void;
   skipPhase: () => void;
   selectPhase: (phase: PomodoroPhase) => void;
   selectPreset: (preset: PomodoroPreset) => void;
+  setCustomPhaseDuration: (minutes: number) => void;
+  logManualFocusMinutes: (minutes: number) => void;
   setFocusedTodoId: (id: string | null) => void;
 }
 
@@ -123,6 +156,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   // --- Pomodoro state ---
   const [preset, setPreset] = useState<PomodoroPreset>(POMODORO_PRESETS[0]);
   const [phase, setPhase] = useState<PomodoroPhase>('odak');
+  const [customPhaseDurations, setCustomPhaseDurations] = useState<
+    Partial<Record<PomodoroPhase, number>>
+  >({});
   const [isRunning, setIsRunning] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(
     getPhaseDurationSeconds('odak', POMODORO_PRESETS[0])
@@ -138,14 +174,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     totalSessions: 0,
     totalMinutes: 0,
   });
+  const [focusHistory, setFocusHistory] = useState<FocusHistoryMap>({});
+  const [sessionLog, setSessionLog] = useState<FocusSessionLogEntry[]>([]);
+  const [completedSessionPrompt, setCompletedSessionPrompt] =
+    useState<CompletedSessionSummary | null>(null);
 
   const endTimestampRef = useRef<number | null>(null);
 
+  const customDurationMinutes = customPhaseDurations[phase] ?? null;
+
   const latestRef = useRef({
+    todos,
     phase,
     preset,
+    customPhaseDurations,
     cycleCount,
     focusedTodoId,
+    focusHistory,
     userId,
     hapticsEnabled: settings.hapticsEnabled,
     soundEnabled: settings.soundEnabled,
@@ -153,19 +198,25 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     latestRef.current = {
+      todos,
       phase,
       preset,
+      customPhaseDurations,
       cycleCount,
       focusedTodoId,
+      focusHistory,
       userId,
       hapticsEnabled: settings.hapticsEnabled,
       soundEnabled: settings.soundEnabled,
     };
   }, [
+    todos,
     phase,
     preset,
+    customPhaseDurations,
     cycleCount,
     focusedTodoId,
+    focusHistory,
     userId,
     settings.hapticsEnabled,
     settings.soundEnabled,
@@ -208,7 +259,12 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([loadTodos(), loadPomodoroStats()]).then(([loadedTodos, loadedStats]) => {
+    Promise.all([
+      loadTodos(),
+      loadPomodoroStats(),
+      loadFocusHistory(),
+      loadSessionLog(),
+    ]).then(([loadedTodos, loadedStats, loadedHistory, loadedSessionLog]) => {
       if (!active) return;
       setTodos(loadedTodos);
       setDailyStats(loadedStats);
@@ -216,6 +272,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         totalSessions: loadedStats.completedSessions,
         totalMinutes: loadedStats.totalFocusMinutes,
       });
+      setFocusHistory(loadedHistory);
+      setSessionLog(loadedSessionLog);
       setTodosLoading(false);
 
       if (userId) {
@@ -282,6 +340,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         note: payload.note,
         category: payload.category,
         priority: payload.priority,
+        subtasks: payload.subtasks,
+        schedule: payload.schedule ?? 'today',
         completed: false,
         createdAt: Date.now(),
         pomodoroCount: 0,
@@ -290,7 +350,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (userId) {
         runCloudTask(() => upsertCloudTodos(userId, [newTodo]));
       }
-      showToast('BELLEK KARTINA KAYDEDİLDİ');
+      showToast('Görev kaydedildi');
     },
     [settings.hapticsEnabled, settings.soundEnabled, commitTodos, userId, runCloudTask, showToast]
   );
@@ -309,6 +369,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             note: payload.note,
             category: payload.category,
             priority: payload.priority,
+            subtasks: payload.subtasks,
+            schedule: payload.schedule,
           };
           return updatedItem;
         })
@@ -317,7 +379,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         const target = updatedItem;
         runCloudTask(() => upsertCloudTodos(userId, [target]));
       }
-      showToast('KAYIT GÜNCELLENDİ');
+      showToast('Görev güncellendi');
     },
     [settings.hapticsEnabled, settings.soundEnabled, commitTodos, userId, runCloudTask, showToast]
   );
@@ -355,10 +417,27 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (completing) {
-        showToast('GÖREV TAMAMLANDI');
+        showToast('Görev tamamlandı');
       }
     },
     [todos, settings.hapticsEnabled, settings.soundEnabled, commitTodos, userId, runCloudTask, showToast]
+  );
+
+  const toggleSubtask = useCallback(
+    (todoId: string, subtaskId: string) => {
+      void triggerSelectHaptic(settings.hapticsEnabled);
+      void playSoundEffect('click', settings.soundEnabled);
+      commitTodos((prev) =>
+        prev.map((item) => {
+          if (item.id !== todoId) return item;
+          return {
+            ...item,
+            subtasks: toggleSubtaskInList(item.subtasks ?? [], subtaskId),
+          };
+        })
+      );
+    },
+    [settings.hapticsEnabled, settings.soundEnabled, commitTodos]
   );
 
   const deleteTodo = useCallback(
@@ -375,7 +454,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       if (userId) {
         runCloudTask(() => deleteCloudTodo(userId, id));
       }
-      showToast('GÖREV SİLİNDİ', true);
+      showToast('Görev silindi', true);
     },
     [settings.hapticsEnabled, settings.soundEnabled, userId, runCloudTask, showToast]
   );
@@ -392,7 +471,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     if (userId) {
       runCloudTask(() => deleteCompletedCloudTodos(userId));
     }
-    showToast('BİTEN GÖREVLER TEMİZLENDİ', true);
+    showToast('Tamamlananlar temizlendi', true);
   }, [settings.hapticsEnabled, settings.soundEnabled, userId, runCloudTask, showToast]);
 
   const undoLastDelete = useCallback(() => {
@@ -414,10 +493,13 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const completeCurrentPhase = useCallback(
     (awardProgress: boolean) => {
       const {
+        todos: curTodos,
         phase: curPhase,
         preset: curPreset,
+        customPhaseDurations: curCustomDurations,
         cycleCount: curCycle,
         focusedTodoId: curFocusedId,
+        focusHistory: curHistory,
         userId: curUserId,
         hapticsEnabled,
         soundEnabled,
@@ -426,12 +508,24 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       endTimestampRef.current = null;
       setIsRunning(false);
 
+      const { nextPhase, nextCycleCount } = getNextPomodoroPhase(curPhase, curCycle);
+      const nextPhaseSeconds = getPhaseDurationSeconds(
+        nextPhase,
+        curPreset,
+        curCustomDurations[nextPhase] ?? null
+      );
+
       if (awardProgress) {
         void triggerSuccessHaptic(hapticsEnabled);
         void playSoundEffect('pomodoroDone', soundEnabled);
 
         if (curPhase === 'odak') {
+          const completedFocusMinutes = curCustomDurations.odak ?? curPreset.focusMinutes;
           const todayKey = getLocalDateKey();
+          const linkedTodo = curFocusedId
+            ? curTodos.find((t) => t.id === curFocusedId) ?? null
+            : null;
+
           setDailyStats((prev) => {
             const base =
               prev.dateKey === todayKey
@@ -440,7 +534,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             const nextStats: PomodoroDailyStats = {
               dateKey: todayKey,
               completedSessions: base.completedSessions + 1,
-              totalFocusMinutes: base.totalFocusMinutes + curPreset.focusMinutes,
+              totalFocusMinutes: base.totalFocusMinutes + completedFocusMinutes,
             };
             void savePomodoroStats(nextStats);
             return nextStats;
@@ -448,8 +542,30 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
           setTotalPomodoroStats((prev) => ({
             totalSessions: prev.totalSessions + 1,
-            totalMinutes: prev.totalMinutes + curPreset.focusMinutes,
+            totalMinutes: prev.totalMinutes + completedFocusMinutes,
           }));
+
+          const nextHistory = recordFocusHistoryEntry(
+            curHistory,
+            todayKey,
+            completedFocusMinutes,
+            1
+          );
+          setFocusHistory(nextHistory);
+          void saveFocusHistory(nextHistory);
+
+          const logEntry: FocusSessionLogEntry = {
+            id: generateUuid(),
+            mode: 'pomodoro',
+            minutes: completedFocusMinutes,
+            todoTitle: linkedTodo?.title ?? null,
+            completedAt: Date.now(),
+          };
+          setSessionLog((prev) => {
+            const nextLog = appendSessionLogEntry(prev, logEntry);
+            void saveSessionLog(nextLog);
+            return nextLog;
+          });
 
           let updatedFocused: TodoItem | null = null;
           if (curFocusedId) {
@@ -472,30 +588,43 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
               }
               await insertCloudPomodoroSession(curUserId, {
                 todoId: curFocusedId,
-                durationMinutes: curPreset.focusMinutes,
+                durationMinutes: completedFocusMinutes,
                 presetId: curPreset.id,
                 dateKey: todayKey,
               });
             });
           }
+
+          const nextBreakPhase: 'kisa_mola' | 'uzun_mola' =
+            nextPhase === 'uzun_mola' ? 'uzun_mola' : 'kisa_mola';
+
+          setCompletedSessionPrompt({
+            minutes: completedFocusMinutes,
+            completedPhase: 'odak',
+            nextPhase: nextBreakPhase,
+            nextBreakMinutes: Math.max(1, Math.round(nextPhaseSeconds / 60)),
+            todoId: curFocusedId,
+            todoTitle: linkedTodo?.title ?? null,
+            todoAlreadyCompleted: Boolean(linkedTodo?.completed),
+            streakDays: computeStreakDays(nextHistory, todayKey),
+          });
         }
       } else {
         void triggerSelectHaptic(hapticsEnabled);
         void playSoundEffect('click', soundEnabled);
       }
 
-      const { nextPhase, nextCycleCount } = getNextPomodoroPhase(curPhase, curCycle);
       setPhase(nextPhase);
       setCycleCount(nextCycleCount);
-      setRemainingSeconds(getPhaseDurationSeconds(nextPhase, curPreset));
+      setRemainingSeconds(nextPhaseSeconds);
 
       if (awardProgress) {
         showToast(
           curPhase === 'odak'
             ? nextPhase === 'uzun_mola'
-              ? '4 OTURUM TAMAM! UZUN MOLA HAZIR'
-              : 'ODAK TAMAMLANDI! MOLA HAZIR'
-            : 'MOLA BİTTİ! YENİ ODAK HAZIR'
+              ? 'Odak tamamlandı · Uzun mola hazır'
+              : 'Odak tamamlandı'
+            : 'Mola bitti'
         );
       }
     },
@@ -541,20 +670,30 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       setIsRunning(false);
     } else {
       const safeRemaining =
-        remainingSeconds > 0 ? remainingSeconds : getPhaseDurationSeconds(phase, preset);
+        remainingSeconds > 0
+          ? remainingSeconds
+          : getPhaseDurationSeconds(phase, preset, customDurationMinutes);
       endTimestampRef.current = Date.now() + safeRemaining * 1000;
       setRemainingSeconds(safeRemaining);
       setIsRunning(true);
     }
-  }, [isRunning, remainingSeconds, phase, preset, settings.hapticsEnabled, settings.soundEnabled]);
+  }, [
+    isRunning,
+    remainingSeconds,
+    phase,
+    preset,
+    customDurationMinutes,
+    settings.hapticsEnabled,
+    settings.soundEnabled,
+  ]);
 
   const resetTimer = useCallback(() => {
     void triggerImpactHaptic(settings.hapticsEnabled);
     void playSoundEffect('click', settings.soundEnabled);
     endTimestampRef.current = null;
     setIsRunning(false);
-    setRemainingSeconds(getPhaseDurationSeconds(phase, preset));
-  }, [phase, preset, settings.hapticsEnabled, settings.soundEnabled]);
+    setRemainingSeconds(getPhaseDurationSeconds(phase, preset, customDurationMinutes));
+  }, [phase, preset, customDurationMinutes, settings.hapticsEnabled, settings.soundEnabled]);
 
   const skipPhase = useCallback(() => {
     completeCurrentPhase(false);
@@ -567,9 +706,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       endTimestampRef.current = null;
       setIsRunning(false);
       setPhase(nextPhase);
-      setRemainingSeconds(getPhaseDurationSeconds(nextPhase, preset));
+      setRemainingSeconds(
+        getPhaseDurationSeconds(nextPhase, preset, customPhaseDurations[nextPhase] ?? null)
+      );
     },
-    [preset, settings.hapticsEnabled, settings.soundEnabled]
+    [preset, customPhaseDurations, settings.hapticsEnabled, settings.soundEnabled]
   );
 
   const selectPreset = useCallback(
@@ -578,14 +719,167 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       void playSoundEffect('click', settings.soundEnabled);
       endTimestampRef.current = null;
       setIsRunning(false);
+      setCustomPhaseDurations({});
       setPreset(nextPreset);
       setRemainingSeconds(getPhaseDurationSeconds(phase, nextPreset));
     },
     [phase, settings.hapticsEnabled, settings.soundEnabled]
   );
 
+  const setCustomPhaseDuration = useCallback(
+    (minutes: number) => {
+      const validMinutes = clampCustomMinutes(minutes);
+      if (validMinutes === null) return;
+      void triggerSelectHaptic(settings.hapticsEnabled);
+      void playSoundEffect('click', settings.soundEnabled);
+      endTimestampRef.current = null;
+      setIsRunning(false);
+      setCustomPhaseDurations((prev) => ({
+        ...prev,
+        [phase]: validMinutes,
+      }));
+      setRemainingSeconds(validMinutes * 60);
+      showToast(`Özel süre · ${validMinutes} dk`);
+    },
+    [phase, settings.hapticsEnabled, settings.soundEnabled, showToast]
+  );
+
+  const logManualFocusMinutes = useCallback(
+    (minutes: number) => {
+      if (!Number.isFinite(minutes) || minutes <= 0) return;
+      const safeMinutes = Math.max(1, Math.round(minutes));
+      const {
+        preset: curPreset,
+        focusedTodoId: curFocusedId,
+        userId: curUserId,
+        hapticsEnabled,
+        soundEnabled,
+      } = latestRef.current;
+
+      void triggerSuccessHaptic(hapticsEnabled);
+      void playSoundEffect('complete', soundEnabled);
+
+      const todayKey = getLocalDateKey();
+      setDailyStats((prev) => {
+        const base =
+          prev.dateKey === todayKey
+            ? prev
+            : { dateKey: todayKey, completedSessions: 0, totalFocusMinutes: 0 };
+        const nextStats: PomodoroDailyStats = {
+          dateKey: todayKey,
+          completedSessions: base.completedSessions + 1,
+          totalFocusMinutes: base.totalFocusMinutes + safeMinutes,
+        };
+        void savePomodoroStats(nextStats);
+        return nextStats;
+      });
+
+      setTotalPomodoroStats((prev) => ({
+        totalSessions: prev.totalSessions + 1,
+        totalMinutes: prev.totalMinutes + safeMinutes,
+      }));
+
+      setFocusHistory((prev) => {
+        const next = recordFocusHistoryEntry(prev, todayKey, safeMinutes, 1);
+        void saveFocusHistory(next);
+        return next;
+      });
+
+      const linkedTodo = curFocusedId
+        ? latestRef.current.todos.find((t) => t.id === curFocusedId) ?? null
+        : null;
+      const logEntry: FocusSessionLogEntry = {
+        id: generateUuid(),
+        mode: 'stopwatch',
+        minutes: safeMinutes,
+        todoTitle: linkedTodo?.title ?? null,
+        completedAt: Date.now(),
+      };
+      setSessionLog((prev) => {
+        const nextLog = appendSessionLogEntry(prev, logEntry);
+        void saveSessionLog(nextLog);
+        return nextLog;
+      });
+
+      let updatedFocused: TodoItem | null = null;
+      if (curFocusedId) {
+        commitTodos((prev) =>
+          prev.map((item) => {
+            if (item.id !== curFocusedId) return item;
+            updatedFocused = {
+              ...item,
+              pomodoroCount: (item.pomodoroCount ?? 0) + 1,
+            };
+            return updatedFocused;
+          })
+        );
+      }
+
+      if (curUserId) {
+        runCloudTask(async () => {
+          if (updatedFocused) {
+            await upsertCloudTodos(curUserId, [updatedFocused]);
+          }
+          await insertCloudPomodoroSession(curUserId, {
+            todoId: curFocusedId,
+            durationMinutes: safeMinutes,
+            presetId: curPreset.id,
+            dateKey: todayKey,
+          });
+        });
+      }
+
+      showToast(`Kronometre kaydedildi · ${safeMinutes} dk`);
+    },
+    [commitTodos, runCloudTask, showToast]
+  );
+
+  const dismissCompletedSessionPrompt = useCallback(() => {
+    setCompletedSessionPrompt(null);
+  }, []);
+
+  const startBreakFromPrompt = useCallback(() => {
+    setCompletedSessionPrompt(null);
+    const {
+      phase: curPhase,
+      preset: curPreset,
+      customPhaseDurations: curCustomDurations,
+      hapticsEnabled,
+      soundEnabled,
+    } = latestRef.current;
+    void triggerSelectHaptic(hapticsEnabled);
+    void playSoundEffect('click', soundEnabled);
+    const duration = getPhaseDurationSeconds(
+      curPhase,
+      curPreset,
+      curCustomDurations[curPhase] ?? null
+    );
+    endTimestampRef.current = Date.now() + duration * 1000;
+    setRemainingSeconds(duration);
+    setIsRunning(true);
+  }, []);
+
+  const exportBackupJson = useCallback(() => {
+    return JSON.stringify(
+      {
+        app: 'Butino',
+        version: '1.0',
+        exportedAt: new Date().toISOString(),
+        todos,
+        dailyStats,
+        focusHistory,
+        sessionLog,
+      },
+      null,
+      2
+    );
+  }, [todos, dailyStats, focusHistory, sessionLog]);
+
   const stats = useMemo(() => computeMemoryStats(todos), [todos]);
-  const totalPhaseSeconds = useMemo(() => getPhaseDurationSeconds(phase, preset), [phase, preset]);
+  const totalPhaseSeconds = useMemo(
+    () => getPhaseDurationSeconds(phase, preset, customDurationMinutes),
+    [phase, preset, customDurationMinutes]
+  );
   const focusedTodo = useMemo(
     () => (focusedTodoId ? todos.find((t) => t.id === focusedTodoId) ?? null : null),
     [todos, focusedTodoId]
@@ -602,9 +896,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       addTodo,
       updateTodo,
       toggleTodo,
+      toggleSubtask,
       deleteTodo,
       clearCompleted,
       undoLastDelete,
+      exportBackupJson,
       toast,
       showToast,
       settingsOpen,
@@ -612,6 +908,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       closeSettings,
       preset,
       phase,
+      customDurationMinutes,
       isRunning,
       remainingSeconds,
       totalPhaseSeconds,
@@ -620,12 +917,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       focusedTodo,
       dailyStats,
       totalPomodoroStats,
+      focusHistory,
+      sessionLog,
+      completedSessionPrompt,
+      dismissCompletedSessionPrompt,
+      startBreakFromPrompt,
       hasActiveTimerProgress,
       startOrPause,
       resetTimer,
       skipPhase,
       selectPhase,
       selectPreset,
+      setCustomPhaseDuration,
+      logManualFocusMinutes,
       setFocusedTodoId,
     }),
     [
@@ -637,9 +941,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       addTodo,
       updateTodo,
       toggleTodo,
+      toggleSubtask,
       deleteTodo,
       clearCompleted,
       undoLastDelete,
+      exportBackupJson,
       toast,
       showToast,
       settingsOpen,
@@ -647,6 +953,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       closeSettings,
       preset,
       phase,
+      customDurationMinutes,
       isRunning,
       remainingSeconds,
       totalPhaseSeconds,
@@ -655,12 +962,19 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       focusedTodo,
       dailyStats,
       totalPomodoroStats,
+      focusHistory,
+      sessionLog,
+      completedSessionPrompt,
+      dismissCompletedSessionPrompt,
+      startBreakFromPrompt,
       hasActiveTimerProgress,
       startOrPause,
       resetTimer,
       skipPhase,
       selectPhase,
       selectPreset,
+      setCustomPhaseDuration,
+      logManualFocusMinutes,
     ]
   );
 

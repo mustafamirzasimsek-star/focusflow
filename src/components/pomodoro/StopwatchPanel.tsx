@@ -1,0 +1,782 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  CheckPixelIcon,
+  PausePixelIcon,
+  PlayPixelIcon,
+  Ps2SegmentDial,
+  ResetPixelIcon,
+  TimerPixelIcon,
+} from '@/components/icons/RetroIcons';
+import { ProBadge } from '@/components/pro/ProBadge';
+import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import { useSubscription } from '@/context/SubscriptionContext';
+import { useAppTheme } from '@/theme/ThemeContext';
+import {
+  FONTS,
+  NUMERIC_TEXT_STYLE,
+  THEME_SHADOWS,
+} from '@/theme/tokens';
+import {
+  triggerImpactHaptic,
+  triggerSelectHaptic,
+  triggerSuccessHaptic,
+} from '@/utils/haptics';
+import { playSoundEffect } from '@/utils/soundEffects';
+import {
+  elapsedMsToFocusMinutes,
+  findExtremeLapIds,
+  formatStopwatchMs,
+  type StopwatchLap,
+} from '@/utils/stopwatchHelpers';
+
+export interface StopwatchPanelProps {
+  focusedTodoTitle?: string | null;
+  onOpenTaskPicker: () => void;
+  onSaveFocusMinutes: (minutes: number) => void;
+}
+
+const STOPWATCH_TICK_MS = 50;
+const DIAL_SWEEP_MS = 60_000;
+
+/**
+ * Butino Pro için Apple Watch Ultra hassasiyetinde mat kronometre ve tur kaydı enstrümanı.
+ */
+export function StopwatchPanel({
+  focusedTodoTitle,
+  onOpenTaskPicker,
+  onSaveFocusMinutes,
+}: StopwatchPanelProps) {
+  const { palette, settings } = useAppTheme();
+  const { isPro, openPaywall } = useSubscription();
+
+  const [isRunning, setIsRunning] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [laps, setLaps] = useState<StopwatchLap[]>([]);
+
+  const startedAtRef = useRef<number | null>(null);
+  const accumulatedMsRef = useRef(0);
+  const lastLapTotalMsRef = useRef(0);
+
+  useEffect(() => {
+    if (!isRunning) return;
+
+    const tick = () => {
+      if (startedAtRef.current === null) return;
+      const nowTotal = accumulatedMsRef.current + (Date.now() - startedAtRef.current);
+      setElapsedMs(nowTotal);
+    };
+
+    const timer = setInterval(tick, STOPWATCH_TICK_MS);
+    return () => clearInterval(timer);
+  }, [isRunning]);
+
+  const getCurrentElapsedMs = useCallback(() => {
+    if (isRunning && startedAtRef.current !== null) {
+      return accumulatedMsRef.current + (Date.now() - startedAtRef.current);
+    }
+    return accumulatedMsRef.current;
+  }, [isRunning]);
+
+  const handleToggleRun = useCallback(() => {
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+
+    if (isRunning) {
+      const currentTotal = getCurrentElapsedMs();
+      accumulatedMsRef.current = currentTotal;
+      startedAtRef.current = null;
+      setElapsedMs(currentTotal);
+      setIsRunning(false);
+    } else {
+      startedAtRef.current = Date.now();
+      setIsRunning(true);
+    }
+  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
+
+  const handleRecordLap = useCallback(() => {
+    if (!isRunning) return;
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+
+    const currentTotal = getCurrentElapsedMs();
+    const splitMs = Math.max(0, currentTotal - lastLapTotalMsRef.current);
+    lastLapTotalMsRef.current = currentTotal;
+
+    setElapsedMs(currentTotal);
+    setLaps((prev) => [
+      {
+        id: prev.length + 1,
+        totalMs: currentTotal,
+        splitMs,
+      },
+      ...prev,
+    ]);
+  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
+
+  const handleReset = useCallback(() => {
+    void triggerImpactHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+    startedAtRef.current = null;
+    accumulatedMsRef.current = 0;
+    lastLapTotalMsRef.current = 0;
+    setIsRunning(false);
+    setElapsedMs(0);
+    setLaps([]);
+  }, [settings.hapticsEnabled, settings.soundEnabled]);
+
+  const saveableMinutes = elapsedMsToFocusMinutes(elapsedMs);
+
+  const handleSaveSession = useCallback(() => {
+    const currentTotal = getCurrentElapsedMs();
+    const minutes = elapsedMsToFocusMinutes(currentTotal);
+    if (minutes <= 0) return;
+
+    void triggerSuccessHaptic(settings.hapticsEnabled);
+    void playSoundEffect('complete', settings.soundEnabled);
+    onSaveFocusMinutes(minutes);
+
+    startedAtRef.current = null;
+    accumulatedMsRef.current = 0;
+    lastLapTotalMsRef.current = 0;
+    setIsRunning(false);
+    setElapsedMs(0);
+    setLaps([]);
+  }, [
+    getCurrentElapsedMs,
+    onSaveFocusMinutes,
+    settings.hapticsEnabled,
+    settings.soundEnabled,
+  ]);
+
+  const extremeLaps = useMemo(() => findExtremeLapIds(laps), [laps]);
+
+  if (!isPro) {
+    return (
+      <View style={styles.root}>
+        <BevelBox
+          variant="raised"
+          backgroundColor={palette.surface}
+          style={THEME_SHADOWS[palette.mode].card}
+          innerStyle={styles.lockedHousing}
+        >
+          <View style={styles.lockedHeader}>
+            <View style={styles.lockedTitleRow}>
+              <TimerPixelIcon size={16} color={palette.brand.primary} />
+              <Text
+                style={[
+                  styles.lockedEyebrow,
+                  { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold },
+                ]}
+              >
+                SERBEST KRONOMETRE
+              </Text>
+            </View>
+            <ProBadge label="PRO" active size="sm" />
+          </View>
+
+          <BevelBox
+            variant="inset"
+            backgroundColor={palette.bgSecondary}
+            innerStyle={styles.lockedDialWell}
+          >
+            <View style={styles.dialContainer}>
+              <Ps2SegmentDial
+                size={196}
+                progressRatio={0.33}
+                activeColor={palette.brand.primary}
+                idleColor={palette.surfaceInteractive}
+                highlightColor={palette.brand.primaryMuted}
+              />
+              <View pointerEvents="none" style={styles.dialOverlay}>
+                <Text
+                  style={[
+                    styles.previewClock,
+                    NUMERIC_TEXT_STYLE,
+                    { color: palette.ink, fontFamily: FONTS.numericBold },
+                  ]}
+                >
+                  00:00.00
+                </Text>
+                <Text
+                  style={[
+                    styles.dialStatus,
+                    { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+                  ]}
+                >
+                  TUR KAYDI · PRO
+                </Text>
+              </View>
+            </View>
+          </BevelBox>
+
+          <View style={styles.lockedCopy}>
+            <Text
+              style={[
+                styles.lockedTitle,
+                { color: palette.ink, fontFamily: FONTS.uiBold },
+              ]}
+            >
+              Hassas Kronometre & Tur Kaydı
+            </Text>
+            <Text
+              style={[
+                styles.lockedDesc,
+                { color: palette.inkMuted, fontFamily: FONTS.ui },
+              ]}
+            >
+              Açık uçlu çalışma oturumlarını ölç, turları karşılaştır ve tek dokunuşla odak sürene ekle.
+            </Text>
+          </View>
+
+          <BevelButton
+            accessibilityRole="button"
+            accessibilityLabel="Butino Pro ile Kilidi Aç"
+            onPress={() => openPaywall('stopwatch')}
+            backgroundColor={palette.brand.primary}
+            pressedBackgroundColor={palette.brand.primaryPressed}
+            style={styles.fullWidthBtn}
+            contentStyle={styles.primaryBtnContent}
+          >
+            <Text
+              style={[
+                styles.primaryBtnText,
+                { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+              ]}
+            >
+              Butino Pro ile Kilidi Aç
+            </Text>
+          </BevelButton>
+        </BevelBox>
+      </View>
+    );
+  }
+
+  const formattedClock = formatStopwatchMs(elapsedMs);
+  const isLongFormat = formattedClock.length > 8;
+  const sweepRatio = (elapsedMs % DIAL_SWEEP_MS) / DIAL_SWEEP_MS;
+  const dialProgress = isRunning
+    ? Math.max(sweepRatio, 1 / 24)
+    : elapsedMs > 0
+    ? Math.max(sweepRatio, 1 / 24)
+    : 0;
+
+  const statusText = isRunning
+    ? 'ÖLÇÜLÜYOR'
+    : elapsedMs > 0
+    ? 'DURAKLATILDI'
+    : 'HAZIR';
+  const statusColor = isRunning
+    ? palette.brand.primary
+    : elapsedMs > 0
+    ? palette.warning
+    : palette.inkSubtle;
+
+  return (
+    <View style={styles.root}>
+      {/* Ana Kronometre Kasası */}
+      <BevelBox
+        variant="raised"
+        backgroundColor={palette.surface}
+        style={THEME_SHADOWS[palette.mode].card}
+        innerStyle={styles.instrumentInner}
+      >
+        <BevelBox
+          variant="inset"
+          backgroundColor={palette.bgSecondary}
+          innerStyle={styles.dialWell}
+        >
+          <View style={styles.dialContainer}>
+            <Ps2SegmentDial
+              size={216}
+              progressRatio={dialProgress}
+              activeColor={isRunning ? palette.brand.primary : palette.inkMuted}
+              idleColor={palette.surfaceInteractive}
+              highlightColor={isRunning ? palette.brand.primaryMuted : palette.borderSubtle}
+            />
+            <View pointerEvents="none" style={styles.dialOverlay}>
+              <Text
+                accessibilityLiveRegion="none"
+                style={[
+                  styles.clockText,
+                  isLongFormat && styles.clockTextLong,
+                  NUMERIC_TEXT_STYLE,
+                  {
+                    color: isRunning ? palette.brand.primary : palette.ink,
+                    fontFamily: FONTS.numericBold,
+                  },
+                ]}
+              >
+                {formattedClock}
+              </Text>
+              <Text
+                style={[
+                  styles.dialStatus,
+                  { color: statusColor, fontFamily: FONTS.monoSemiBold },
+                ]}
+              >
+                {statusText}
+              </Text>
+            </View>
+          </View>
+        </BevelBox>
+
+        {/* Kontroller: Tur/Sıfırla + Başlat/Duraklat */}
+        <View style={styles.controlsRow}>
+          <BevelButton
+            accessibilityRole="button"
+            accessibilityLabel={isRunning ? 'Tur kaydet' : 'Kronometreyi sıfırla'}
+            disabled={!isRunning && elapsedMs === 0 && laps.length === 0}
+            onPress={isRunning ? handleRecordLap : handleReset}
+            backgroundColor={palette.surfaceSecondary}
+            pressedBackgroundColor={palette.surfaceInteractive}
+            style={styles.secondaryControl}
+            contentStyle={[
+              styles.controlContent,
+              !isRunning && elapsedMs === 0 && laps.length === 0
+                ? styles.disabledControl
+                : undefined,
+            ]}
+          >
+            {isRunning ? (
+              <TimerPixelIcon size={15} color={palette.ink} />
+            ) : (
+              <ResetPixelIcon size={15} color={palette.inkMuted} />
+            )}
+            <Text
+              style={[
+                styles.secondaryBtnText,
+                { color: palette.ink, fontFamily: FONTS.uiBold },
+              ]}
+            >
+              {isRunning ? 'Tur' : 'Sıfırla'}
+            </Text>
+          </BevelButton>
+
+          <BevelButton
+            accessibilityRole="button"
+            accessibilityLabel={isRunning ? 'Duraklat' : 'Başlat'}
+            onPress={handleToggleRun}
+            backgroundColor={isRunning ? palette.warning : palette.brand.primary}
+            pressedBackgroundColor={
+              isRunning ? palette.warning : palette.brand.primaryPressed
+            }
+            style={styles.primaryControl}
+            contentStyle={styles.controlContent}
+          >
+            {isRunning ? (
+              <PausePixelIcon size={15} color={palette.brand.onPrimary} />
+            ) : (
+              <PlayPixelIcon size={15} color={palette.brand.onPrimary} />
+            )}
+            <Text
+              style={[
+                styles.primaryBtnText,
+                { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
+              ]}
+            >
+              {isRunning ? 'Duraklat' : elapsedMs > 0 ? 'Devam Et' : 'Başlat'}
+            </Text>
+          </BevelButton>
+        </View>
+
+        {/* Odak Süresine Kaydet */}
+        {saveableMinutes > 0 ? (
+          <BevelButton
+            accessibilityRole="button"
+            accessibilityLabel={`Odak süresine ${saveableMinutes} dakika kaydet`}
+            onPress={handleSaveSession}
+            backgroundColor={palette.successSoft}
+            pressedBackgroundColor={palette.surfaceInteractive}
+            style={{ borderColor: palette.success }}
+            contentStyle={styles.saveSessionContent}
+          >
+            <CheckPixelIcon size={14} color={palette.success} />
+            <Text
+              style={[
+                styles.saveSessionText,
+                NUMERIC_TEXT_STYLE,
+                { color: palette.success, fontFamily: FONTS.numericBold },
+              ]}
+            >
+              {`Odak Süresine Kaydet · +${saveableMinutes} dk`}
+            </Text>
+          </BevelButton>
+        ) : null}
+      </BevelBox>
+
+      {/* Görev Bağlantı Kartı */}
+      <BevelBox
+        variant="raised"
+        backgroundColor={palette.surface}
+        innerStyle={styles.taskBindInner}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kronometre için odak görevi seç"
+          onPress={onOpenTaskPicker}
+          style={({ pressed }) => [
+            styles.taskBindHit,
+            { opacity: pressed ? 0.78 : 1 },
+          ]}
+        >
+          <View style={styles.taskBindLeft}>
+            <Text
+              style={[
+                styles.taskBindLabel,
+                { color: palette.inkSubtle, fontFamily: FONTS.uiSemiBold },
+              ]}
+            >
+              BAĞLI GÖREV
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.taskBindTitle,
+                {
+                  color: focusedTodoTitle ? palette.ink : palette.inkMuted,
+                  fontFamily: FONTS.uiMedium,
+                },
+              ]}
+            >
+              {focusedTodoTitle ?? 'Görev seç (isteğe bağlı)'}
+            </Text>
+          </View>
+          <Text
+            style={[
+              styles.taskBindAction,
+              { color: palette.brand.primary, fontFamily: FONTS.uiBold },
+            ]}
+          >
+            {focusedTodoTitle ? 'Değiştir' : 'Seç'}
+          </Text>
+        </Pressable>
+      </BevelBox>
+
+      {/* Tur Kaydı Listesi */}
+      {laps.length > 0 ? (
+        <BevelBox
+          variant="raised"
+          backgroundColor={palette.surface}
+          innerStyle={styles.lapsCardInner}
+        >
+          <View style={[styles.lapsHeader, { borderBottomColor: palette.divider }]}>
+            <Text
+              style={[
+                styles.lapsColHead,
+                styles.lapColLeft,
+                { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+              ]}
+            >
+              TUR
+            </Text>
+            <Text
+              style={[
+                styles.lapsColHead,
+                styles.lapColMid,
+                { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+              ]}
+            >
+              ARALIK
+            </Text>
+            <Text
+              style={[
+                styles.lapsColHead,
+                styles.lapColRight,
+                { color: palette.inkSubtle, fontFamily: FONTS.monoSemiBold },
+              ]}
+            >
+              TOPLAM
+            </Text>
+          </View>
+
+          {laps.map((lap, idx) => {
+            const isFastest = lap.id === extremeLaps.fastestId;
+            const isSlowest = lap.id === extremeLaps.slowestId;
+            const splitColor = isFastest
+              ? palette.success
+              : isSlowest
+              ? palette.danger
+              : palette.ink;
+
+            return (
+              <View
+                key={lap.id}
+                style={[
+                  styles.lapRow,
+                  idx > 0
+                    ? { borderTopWidth: 1, borderTopColor: palette.divider }
+                    : undefined,
+                ]}
+              >
+                <View style={styles.lapColLeft}>
+                  <View style={styles.lapIdWrap}>
+                    <Text
+                      style={[
+                        styles.lapIndexText,
+                        NUMERIC_TEXT_STYLE,
+                        { color: palette.inkMuted, fontFamily: FONTS.numeric },
+                      ]}
+                    >
+                      {`Tur ${lap.id}`}
+                    </Text>
+                    {isFastest ? (
+                      <Text
+                        style={[
+                          styles.lapExtremeTag,
+                          { color: palette.success, fontFamily: FONTS.monoSemiBold },
+                        ]}
+                      >
+                        EN HIZLI
+                      </Text>
+                    ) : isSlowest ? (
+                      <Text
+                        style={[
+                          styles.lapExtremeTag,
+                          { color: palette.danger, fontFamily: FONTS.monoSemiBold },
+                        ]}
+                      >
+                        EN YAVAŞ
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+
+                <Text
+                  style={[
+                    styles.lapSplitText,
+                    styles.lapColMid,
+                    NUMERIC_TEXT_STYLE,
+                    { color: splitColor, fontFamily: FONTS.numericBold },
+                  ]}
+                >
+                  {formatStopwatchMs(lap.splitMs)}
+                </Text>
+
+                <Text
+                  style={[
+                    styles.lapTotalText,
+                    styles.lapColRight,
+                    NUMERIC_TEXT_STYLE,
+                    { color: palette.inkMuted, fontFamily: FONTS.numeric },
+                  ]}
+                >
+                  {formatStopwatchMs(lap.totalMs)}
+                </Text>
+              </View>
+            );
+          })}
+        </BevelBox>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    width: '100%',
+    gap: 12,
+  },
+  lockedHousing: {
+    padding: 16,
+    gap: 14,
+  },
+  lockedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  lockedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
+  lockedEyebrow: {
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+  },
+  lockedDialWell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+  },
+  lockedCopy: {
+    alignItems: 'center',
+    gap: 6,
+  },
+  lockedTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  lockedDesc: {
+    fontSize: 13,
+    fontWeight: '400',
+    lineHeight: 19,
+    textAlign: 'center',
+  },
+  fullWidthBtn: {
+    width: '100%',
+  },
+  primaryBtnContent: {
+    height: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  instrumentInner: {
+    padding: 14,
+    gap: 12,
+  },
+  dialWell: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 16,
+  },
+  dialContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  dialOverlay: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  previewClock: {
+    fontSize: 28,
+    letterSpacing: 0.4,
+  },
+  clockText: {
+    fontSize: 30,
+    letterSpacing: 0.4,
+  },
+  clockTextLong: {
+    fontSize: 24,
+  },
+  dialStatus: {
+    fontSize: 10,
+    letterSpacing: 1,
+  },
+  controlsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  secondaryControl: {
+    flex: 0.42,
+  },
+  primaryControl: {
+    flex: 0.58,
+  },
+  controlContent: {
+    height: 46,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+  },
+  disabledControl: {
+    opacity: 0.45,
+  },
+  secondaryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  primaryBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    letterSpacing: 0.2,
+  },
+  saveSessionContent: {
+    height: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingHorizontal: 12,
+  },
+  saveSessionText: {
+    fontSize: 12,
+    letterSpacing: 0.2,
+  },
+  taskBindInner: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  taskBindHit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  taskBindLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  taskBindLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+  },
+  taskBindTitle: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  taskBindAction: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  lapsCardInner: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  lapsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: 7,
+    borderBottomWidth: 1,
+  },
+  lapsColHead: {
+    fontSize: 10,
+    letterSpacing: 0.7,
+  },
+  lapRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  lapColLeft: {
+    flex: 1.15,
+  },
+  lapColMid: {
+    flex: 1,
+    textAlign: 'right',
+  },
+  lapColRight: {
+    flex: 1,
+    textAlign: 'right',
+  },
+  lapIdWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  lapIndexText: {
+    fontSize: 12,
+  },
+  lapExtremeTag: {
+    fontSize: 9,
+    letterSpacing: 0.4,
+  },
+  lapSplitText: {
+    fontSize: 12.5,
+  },
+  lapTotalText: {
+    fontSize: 12,
+  },
+});

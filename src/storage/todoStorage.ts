@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { PomodoroDailyStats, SystemSettings, TodoItem } from '@/types/todo';
+import type { PomodoroDailyStats, SystemSettings, ThemeMode, TodoItem } from '@/types/todo';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { createStarterTodos } from '@/utils/todoHelpers';
 
@@ -55,13 +55,20 @@ export async function saveTodos(todos: TodoItem[]): Promise<void> {
   }
 }
 
+const VALID_THEME_MODES: readonly ThemeMode[] = ['klasik', 'bios', 'amber', 'sage'];
+
 export async function loadSettings(): Promise<SystemSettings> {
   try {
     const raw = await AsyncStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<SystemSettings>;
+    const themeMode =
+      typeof parsed.themeMode === 'string' &&
+      VALID_THEME_MODES.includes(parsed.themeMode as ThemeMode)
+        ? (parsed.themeMode as ThemeMode)
+        : 'klasik';
     return {
-      themeMode: parsed.themeMode === 'bios' ? 'bios' : 'klasik',
+      themeMode,
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
