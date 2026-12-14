@@ -11,6 +11,7 @@ import {
   MAX_CUSTOM_MINUTES,
   MIN_CUSTOM_MINUTES,
   POMODORO_CYCLE_LENGTH,
+  restorePomodoroTimer,
 } from '../src/utils/pomodoroHelpers.ts';
 
 test('formatCountdown formats seconds cleanly into MM:SS', () => {
@@ -103,4 +104,39 @@ test('getPhaseDurationSeconds honors custom minutes and formatCountdown handles 
   assert.equal(getPhaseDurationSeconds('odak', preset, null), 1500);
   assert.equal(getPhaseDurationSeconds('odak', preset, 0), 1500);
   assert.equal(formatCountdown(180 * 60), '180:00');
+});
+
+const timerPreset = { id: 'klasik', label: '25 / 5', focusMinutes: 25, shortBreakMinutes: 5, longBreakMinutes: 15 };
+const timerNow = 1_700_000_000_000;
+const timerSnapshot = {
+  phase: 'odak', presetId: 'klasik', customDurations: { odak: 7 },
+  cycleCount: 2, focusedTodoId: 'task-id', endTimestamp: timerNow + 360_000,
+  pausedSeconds: null,
+};
+const restore = (snapshot, now = timerNow) =>
+  restorePomodoroTimer(JSON.stringify(snapshot), [timerPreset], now);
+
+test('a running Pomodoro survives reload using its original deadline and task', () => {
+  const first = restore(timerSnapshot);
+  assert.equal(first.remainingSeconds, 360);
+  const later = restore(timerSnapshot, timerNow + 30_100);
+  assert.equal(later.remainingSeconds, 330);
+  assert.equal(later.endTimestamp, timerSnapshot.endTimestamp);
+  assert.equal(later.focusedTodoId, 'task-id');
+  assert.equal(later.customDurations.odak, 7);
+  assert.equal(later.cycleCount, 2);
+});
+
+test('a paused Pomodoro keeps its remaining time and an elapsed timer reaches zero', () => {
+  const paused = restore({ ...timerSnapshot, endTimestamp: null, pausedSeconds: 121 }, timerNow + 900_000);
+  assert.equal(paused.remainingSeconds, 121);
+  assert.equal(paused.endTimestamp, null);
+  assert.equal(restore(timerSnapshot, timerNow + 360_001).remainingSeconds, 0);
+});
+
+test('invalid timer snapshots fall back to the normal initial state', () => {
+  assert.equal(restorePomodoroTimer('{bad', [timerPreset], timerNow), null);
+  assert.equal(restore({ ...timerSnapshot, presetId: 'unknown' }), null);
+  assert.equal(restore({ ...timerSnapshot, endTimestamp: timerNow + 421_000 }), null);
+  assert.equal(restore({ ...timerSnapshot, endTimestamp: null, pausedSeconds: 421 }), null);
 });
