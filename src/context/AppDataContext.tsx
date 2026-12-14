@@ -7,11 +7,12 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import type { CompletedSessionSummary } from '@/components/pomodoro/FocusCompleteModal';
 import type { ToastState } from '@/components/ui/SaveToast';
 import { useAuth } from '@/context/AuthContext';
 import { translateText } from '@/i18n/core';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import {
   deleteCloudTodo,
   deleteCompletedCloudTodos,
@@ -63,6 +64,8 @@ import {
   getLocalDateKey,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
+  restorePomodoroTimer,
+  type PomodoroTimerSnapshot,
 } from '@/utils/pomodoroHelpers';
 import { playSoundEffect } from '@/utils/soundEffects';
 import { mergeLocalAndRemoteTodos } from '@/utils/syncHelpers';
@@ -138,6 +141,8 @@ interface AppDataContextValue {
   setFocusedTodoId: (id: string | null) => void;
 }
 
+const WEB_TIMER_STORAGE_KEY = '@butino/pomodoro_timer_v1';
+
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
@@ -181,6 +186,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     useState<CompletedSessionSummary | null>(null);
 
   const endTimestampRef = useRef<number | null>(null);
+  const [webTimerRestored, setWebTimerRestored] = useState(false);
 
   const customDurationMinutes = customPhaseDurations[phase] ?? null;
 
@@ -225,6 +231,56 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     settings.hapticsEnabled,
     settings.soundEnabled,
   ]);
+
+  // Keep the offline web timer in this tab without touching account sync.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || isSupabaseConfigured || typeof window === 'undefined') return;
+    let active = true;
+    // Restore after mount so the first render matches the static web export.
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const timer = restorePomodoroTimer(
+          window.sessionStorage.getItem(WEB_TIMER_STORAGE_KEY),
+          POMODORO_PRESETS
+        );
+        if (timer) {
+          setPhase(timer.phase);
+          setPreset(timer.preset);
+          setCustomPhaseDurations(timer.customDurations);
+          setCycleCount(timer.cycleCount);
+          setFocusedTodoId(timer.focusedTodoId);
+          endTimestampRef.current = timer.endTimestamp;
+          setRemainingSeconds(timer.remainingSeconds);
+          setIsRunning(timer.endTimestamp !== null);
+        }
+      } catch {
+        // The timer still works in browsers that disallow session storage.
+      }
+      setWebTimerRestored(true);
+    });
+    return () => { active = false; };
+  }, []);
+
+  // While running, only the deadline is persistent; there is no write per tick.
+  const pausedSeconds = isRunning ? null : remainingSeconds;
+  useEffect(() => {
+    if (!webTimerRestored) return;
+    const snapshot: PomodoroTimerSnapshot = {
+      phase,
+      presetId: preset.id,
+      customDurations: customPhaseDurations,
+      cycleCount,
+      focusedTodoId,
+      endTimestamp: isRunning ? endTimestampRef.current : null,
+      pausedSeconds,
+    };
+    try {
+      window.sessionStorage.setItem(WEB_TIMER_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // Storage may be unavailable or full.
+    }
+  }, [webTimerRestored, phase, preset.id, customPhaseDurations, cycleCount, focusedTodoId, isRunning, pausedSeconds]);
 
   const syncWithCloud = useCallback(async (uid: string) => {
     setSyncStatus('syncing');
@@ -669,7 +725,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning || (webTimerRestored && todosLoading)) return;
 
     const syncTick = () => {
       const target = endTimestampRef.current;
@@ -682,6 +738,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
+    if (webTimerRestored) syncTick();
     const interval = setInterval(syncTick, 250);
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -693,7 +750,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       clearInterval(interval);
       subscription.remove();
     };
-  }, [isRunning, completeCurrentPhase]);
+  }, [isRunning, webTimerRestored, todosLoading, completeCurrentPhase]);
 
   const startOrPause = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);

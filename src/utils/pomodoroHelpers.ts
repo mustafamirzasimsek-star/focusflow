@@ -103,3 +103,50 @@ export function getLocalDateKey(date: Date = new Date()): string {
   const d = date.getDate().toString().padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+export interface PomodoroTimerSnapshot {
+  phase: PomodoroPhase;
+  presetId: string;
+  customDurations: Partial<Record<PomodoroPhase, number>>;
+  cycleCount: number;
+  focusedTodoId: string | null;
+  endTimestamp: number | null;
+  pausedSeconds: number | null;
+}
+
+export function restorePomodoroTimer(
+  raw: string | null,
+  presets: readonly PomodoroPreset[],
+  now: number = Date.now()
+) {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<PomodoroTimerSnapshot> | null;
+    if (!value) return null;
+    const { phase, presetId, cycleCount, focusedTodoId, endTimestamp, pausedSeconds } = value;
+    if (phase !== 'odak' && phase !== 'kisa_mola' && phase !== 'uzun_mola') return null;
+    const preset = presets.find((item) => item.id === presetId);
+    if (!preset || typeof cycleCount !== 'number' || !Number.isInteger(cycleCount) ||
+      cycleCount < 0 || cycleCount > POMODORO_CYCLE_LENGTH) return null;
+    if (focusedTodoId !== null && typeof focusedTodoId !== 'string') return null;
+    if (endTimestamp !== null && (typeof endTimestamp !== 'number' ||
+      !Number.isFinite(endTimestamp) || endTimestamp <= 0)) return null;
+    const customDurations: PomodoroTimerSnapshot['customDurations'] = {};
+    for (const key of ['odak', 'kisa_mola', 'uzun_mola'] as const) {
+      const minutes = value.customDurations?.[key];
+      if (typeof minutes === 'number' && clampCustomMinutes(minutes) === minutes) {
+        customDurations[key] = minutes;
+      }
+    }
+    const total = getPhaseDurationSeconds(phase, preset, customDurations[phase]);
+    if (endTimestamp !== null && endTimestamp > now + total * 1000) return null;
+    if (endTimestamp === null && (typeof pausedSeconds !== 'number' ||
+      !Number.isInteger(pausedSeconds) || pausedSeconds < 0 || pausedSeconds > total)) return null;
+    const remainingSeconds = endTimestamp === null
+      ? (pausedSeconds ?? total)
+      : computeRemainingSeconds(endTimestamp, now);
+    return { phase, preset, customDurations, cycleCount, focusedTodoId, endTimestamp, remainingSeconds };
+  } catch {
+    return null;
+  }
+}
