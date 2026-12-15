@@ -47,7 +47,7 @@ Try Butino directly in your browser without cloning or installing anything:
 > [!NOTE]
 > **Privacy & Demo Mode:** Tasks, timers and focus history stay in your browser; signing out does not clear these records. When optional web accounts are enabled, Supabase handles email sign-in and stores account profiles. Using an account does not upload your tasks or focus history. See [web account privacy](docs/web-account-privacy.md). For the best touch experience, open the demo on a phone or use **Expo Go** in Option 2.
 
-> **New in the 1.1 release candidate:** A swipe-first 2048 break game, a new Buti onboarding finale, and starter tasks that follow the selected language. When email accounts are enabled, use **Profile** to register, sign in, or reset your password.
+> **New in the 1.1 release candidate:** Device-local countdowns, a swipe-first 2048 break game, a new Buti onboarding finale, and starter tasks that follow the selected language. When email accounts are enabled, use **Profile** to register, sign in, or reset your password.
 
 #### Option 2: Run Locally from Source (Mobile & Web)
 
@@ -65,6 +65,8 @@ npx expo start
 ---
 
 ### Core Features
+
+- **Countdowns:** Open **Countdowns** from the Tasks tab to name an exam, deadline, or custom event and set a date and time to the second. Events stay on this device; the timer follows the device clock.
 
 - **Bilingual UI (`EN` / `TR`):** Opens in **English** by default with instant one-tap switching from Onboarding or Settings (zero external i18n dependencies).
 - **Smart Task List (`Tasks` / `Liste`):** Subtasks with progress tracking, category filters (`General`, `Work`, `Personal`, `Urgent`), 3-level priority indicators, `Today` filter, search/sort, and UI-thread swipe gestures (swipe right to complete, swipe left to delete with Undo).
@@ -161,7 +163,7 @@ Aynı zamanda UI-thread parmak takipli kaydırma jestleri, ek paketsiz `EN`/`TR`
 > [!NOTE]
 > **Gizlilik ve Demo Modu:** Görevler, sayaçlar ve odak geçmişi tarayıcında kalır; çıkış yapmak bu kayıtları silmez. İsteğe bağlı web hesapları açıldığında e-postayla girişi ve hesap profillerini Supabase yönetir. Giriş yapmak görevlerini veya odak geçmişini buluta yüklemez. [Web hesapları ve gizlilik](docs/web-account-privacy.md). En iyi dokunmatik deneyim için demoyu telefonda aç veya Seçenek 2 ile **Expo Go** kullan.
 
-> **1.1 sürüm adayındaki yenilikler:** Kaydırarak oynanan 2048 mola oyunu, Buti’nin yeni tanıtım finali ve dil seçimine uyan hazır görevler. E-posta hesapları açıldığında **Profil** üzerinden kayıt olabilir, giriş yapabilir veya şifreni yenileyebilirsin.
+> **1.1 sürüm adayındaki yenilikler:** Cihazda saklanan geri sayımlar, kaydırarak oynanan 2048 mola oyunu, Buti’nin yeni tanıtım finali ve dil seçimine uyan hazır görevler. E-posta hesapları açıldığında **Profil** üzerinden kayıt olabilir, giriş yapabilir veya şifreni yenileyebilirsin.
 
 #### Seçenek 2: Kaynak Koddan Yerelde Çalıştırma (Mobil & Web)
 
@@ -177,6 +179,8 @@ npx expo start
 - **Kendi Supabase projeni bağlamak için:** Supabase SQL Editor'da [`supabase/schema.sql`](./supabase/schema.sql) dosyasını çalıştır, `.env.example` dosyasını `.env.local` olarak kopyalayıp kendi proje URL ve Publishable Key bilgilerini gir.
 
 ### Öne Çıkan Özellikler
+
+- **Geri Sayım:** Liste sekmesinden sınav, teslim veya kendi etkinliğin için saniyesine kadar tarih ve saat belirle. Kayıtlar bu cihazda kalır; sayaç cihazın saatini kullanır.
 
 - **Çift Dil (`EN` / `TR`):** Varsayılan İngilizce açılır; Onboarding üstünden veya Ayarlar'dan tek dokunuşla **Türkçe ↔ English** geçişi yapılabilir.
 - **Akıllı Görev Listesi (`Liste`):** Alt adımlar, kategori/öncelik filtreleri, **`Bugün`** filtresi ve parmak takipli kaydırma jestleri (sağa tamamla, sola Geri Al destekli sil).
