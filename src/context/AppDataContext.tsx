@@ -71,6 +71,8 @@ import { playSoundEffect } from '@/utils/soundEffects';
 import { mergeLocalAndRemoteTodos } from '@/utils/syncHelpers';
 import {
   computeMemoryStats,
+  hasCustomizedStarterText,
+  localizeStarterTodo,
   toggleSubtaskInList,
   type MemoryStats,
 } from '@/utils/todoHelpers';
@@ -151,7 +153,11 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const userId = emailWebAccounts ? null : user?.id ?? null;
 
   // --- Todo state ---
-  const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [storedTodos, setTodos] = useState<TodoItem[]>([]);
+  const todos = useMemo(
+    () => storedTodos.map((todo) => localizeStarterTodo(todo, settings.language)),
+    [storedTodos, settings.language]
+  );
   const [todosLoading, setTodosLoading] = useState(true);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -433,6 +439,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           if (item.id !== id) return item;
           updatedItem = {
             ...item,
+            ...(hasCustomizedStarterText(item, payload, settings.language) ? { starterTextCustomized: true } : {}),
             title: payload.title,
             note: payload.note,
             category: payload.category,

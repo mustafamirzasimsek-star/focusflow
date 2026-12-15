@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { getOnboardingScenes } from '../src/components/onboarding/onboardingData.ts';
 import {
   DEFAULT_ONBOARDING_STATE,
   isOnboardingDevToolsEnabled,
@@ -31,4 +32,16 @@ test('shouldShowOnboardingOnBoot shows onboarding again after completion is rese
 
 test('isOnboardingDevToolsEnabled returns false in non-dev Node environment', () => {
   assert.equal(isOnboardingDevToolsEnabled(), false);
+});
+
+
+test('onboarding has a distinct, matching final scene in Turkish and English', () => {
+  const tr = getOnboardingScenes('tr');
+  const en = getOnboardingScenes('en');
+  assert.deepEqual(tr.map((scene) => scene.id), en.map((scene) => scene.id));
+  assert.equal(new Set(tr.map((scene) => scene.id)).size, tr.length);
+  assert.equal(tr.at(-2).id, 'finish');
+  assert.equal(tr.at(-1).id, 'launch');
+  assert.equal(tr.at(-1).primaryLabel, 'Başlayalım');
+  assert.equal(en.at(-1).primaryLabel, "Let's get started");
 });

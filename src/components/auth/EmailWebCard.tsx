@@ -101,7 +101,23 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
   const visibilityLabel = showPassword ? t('Şifreyi gizle', 'Hide password') : t('Şifreyi göster', 'Show password');
   return (
     <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-      <Text accessibilityRole="header" style={[styles.heading, { color: palette.ink }]}>{label}</Text>
+      <View style={styles.intro}>
+        <View style={styles.eyebrow}>
+          <View style={[styles.statusPixel, { backgroundColor: palette.brand.primary }]} />
+          <Text style={[styles.eyebrowText, { color: palette.inkMuted }]}>
+            {t('BUTINO / HESAP', 'BUTINO / ACCOUNT')}
+          </Text>
+        </View>
+        <Text accessibilityRole="header" style={[styles.heading, { color: palette.ink }]}>{label}</Text>
+        <Text style={[styles.detail, { color: palette.inkMuted }]}>
+          {recovery ? t('En az 12 karakter kullan.', 'Use at least 12 characters.')
+            : mode === 'register' ? t('E-postanı doğrulayarak hesabını aç. En az 12 karakterli bir şifre seç.',
+              'Verify your email to create your account. Choose a password with at least 12 characters.')
+            : mode === 'reset' ? t('Bağlantıyı kaydolduğun e-posta adresine gönderelim.',
+              'We’ll send a link to the email you registered with.')
+            : t('Hesap açmadan da Butino’yu kullanabilirsin.', 'You can use Butino without an account.')}
+        </Text>
+      </View>
       {!recovery ? <TextInput accessibilityLabel={emailLabel} placeholder={emailLabel}
         placeholderTextColor={palette.inkMuted} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" autoComplete="email" editable={!busy}
@@ -122,7 +138,9 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
           secureTextEntry={!showPassword} autoComplete="new-password" editable={!busy}
           value={passwordConfirmation} onChangeText={setPasswordConfirmation} style={fieldStyle} /> : null}
       </> : null}
-      {notice ? <Text accessibilityRole="alert" style={{ color: failed ? palette.danger : palette.ink }}>{notice}</Text> : null}
+      {notice ? <View style={[styles.notice, { borderColor: failed ? palette.danger : palette.borderSubtle, backgroundColor: palette.bgSecondary }]}>
+        <Text accessibilityRole="alert" style={[styles.detail, { color: failed ? palette.danger : palette.ink }]}>{notice}</Text>
+      </View> : null}
       <BevelButton accessibilityRole="button" accessibilityLabel={label}
         disabled={busy} accessibilityState={{ disabled: busy, busy }} onPress={() => void submit()}
         backgroundColor={palette.brand.primary} pressedBackgroundColor={palette.brand.primaryPressed}
@@ -138,29 +156,42 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
       }} disabled={busy}>
         <Text style={{ color: palette.brand.primary }}>{t('Vazgeç ve çıkış yap', 'Cancel and sign out')}</Text>
       </Pressable> : <>
-        <Pressable accessibilityRole="button" onPress={() => changeMode(mode === 'login' ? 'register' : 'login')} disabled={busy}>
-          <Text style={{ color: palette.brand.primary }}>{mode === 'login' ? t('Yeni hesap aç', 'Create an account') : t('Girişe dön', 'Back to sign in')}</Text>
-        </Pressable>
-        {mode === 'login' ? <Pressable accessibilityRole="button" onPress={() => changeMode('reset')} disabled={busy}>
-          <Text style={{ color: palette.brand.primary }}>{t('Şifremi unuttum', 'Forgot password')}</Text>
-        </Pressable> : null}
+        <View style={styles.secondaryActions}>
+          <Pressable accessibilityRole="button" onPress={() => changeMode(mode === 'login' ? 'register' : 'login')} disabled={busy} style={styles.secondaryButton}>
+            <Text style={{ color: palette.brand.primary }}>{mode === 'login' ? t('Yeni hesap aç', 'Create an account') : t('Girişe dön', 'Back to sign in')}</Text>
+          </Pressable>
+          {mode === 'login' ? <Pressable accessibilityRole="button" onPress={() => changeMode('reset')} disabled={busy} style={styles.secondaryButton}>
+            <Text style={{ color: palette.brand.primary }}>{t('Şifremi unuttum', 'Forgot password')}</Text>
+          </Pressable> : null}
+        </View>
         {mode === 'register' ? <Pressable accessibilityRole="link"
           onPress={() => void Linking.openURL('https://github.com/mustafamirzasimsek/focusflow/blob/main/docs/web-account-privacy.md').catch(() => undefined)}>
-          <Text style={{ color: palette.brand.primary }}>{t('Hesap ve gizlilik', 'Accounts and privacy')}</Text>
+          <Text style={[styles.detail, { color: palette.brand.primary }]}>{t('Hesap ve gizlilik', 'Accounts and privacy')}</Text>
         </Pressable> : null}
-        <Text style={{ color: palette.inkMuted }}>
-          {t('Hesap isteğe bağlıdır. Görevler ve odak geçmişi bu tarayıcıda kalır; giriş yapınca buluta yüklenmez.',
-            'Accounts are optional. Tasks and focus history stay in this browser and are not uploaded when you sign in.')}
-        </Text>
+        <View style={[styles.privacyFooter, { borderColor: palette.borderSubtle }]}>
+          <Text style={[styles.detail, { color: palette.inkMuted }]}>
+            {t('Görevlerin ve odak geçmişin bu tarayıcıda kalır.',
+              'Your tasks and focus history stay in this browser.')}
+          </Text>
+        </View>
       </>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: 12, padding: 18, gap: 13 },
-  heading: { fontSize: 19, fontWeight: '700' },
-  field: { minHeight: 45, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },
+  card: { alignSelf: 'center', width: '100%', maxWidth: 560, borderWidth: 1, borderRadius: 12, padding: 16, gap: 10 },
+  intro: { gap: 5, paddingBottom: 4 },
+  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  statusPixel: { width: 6, height: 6, borderRadius: 1 },
+  eyebrowText: { fontSize: 10, fontWeight: '700', letterSpacing: 1.3 },
+  heading: { fontSize: 23, lineHeight: 29, fontWeight: '700' },
+  detail: { fontSize: 13, lineHeight: 19 },
+  field: { minHeight: 46, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },
+  notice: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  secondaryActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
+  secondaryButton: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 3 },
+  privacyFooter: { paddingTop: 9, borderTopWidth: StyleSheet.hairlineWidth },
   passwordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   passwordField: { flex: 1, minWidth: 0 },
   visibilityButton: { paddingHorizontal: 8, minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },

@@ -28,6 +28,7 @@ export interface TodoItem {
   id: string;
   title: string;
   note?: string;
+  starterTextCustomized?: true;
   category: CategoryId;
   priority: PriorityLevel;
   completed: boolean;

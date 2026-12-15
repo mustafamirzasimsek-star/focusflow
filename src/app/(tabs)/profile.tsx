@@ -575,6 +575,7 @@ export default function ProfileScreen() {
           <EmailWebCard recovery />
         ) : !user ? (
           <View style={styles.signedOutStack}>
+            {emailWebAccounts ? <EmailWebCard /> : null}
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
             {renderTonalMetrics()}
             <FocusInsightsCard
@@ -582,7 +583,7 @@ export default function ProfileScreen() {
               entries={sessionLog}
               dailyGoalMinutes={dailyGoal * 25}
             />
-            {emailWebAccounts ? <EmailWebCard /> : (Platform.OS !== 'web' || isSupabaseConfigured) ? <AuthTerminalCard /> : null}
+            {!emailWebAccounts && (Platform.OS !== 'web' || isSupabaseConfigured) ? <AuthTerminalCard /> : null}
           </View>
         ) : (
           <View style={styles.dashboard}>
