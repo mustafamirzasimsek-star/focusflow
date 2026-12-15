@@ -2,12 +2,16 @@ import { usePathname, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   type LayoutChangeEvent,
+  type ViewProps,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Extrapolation,
+  interpolate,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
@@ -21,7 +25,6 @@ import { SaveToast } from '@/components/ui/SaveToast';
 import { useAppData } from '@/context/AppDataContext';
 import {
   GESTURE_THRESHOLDS,
-  MOTION_DURATIONS,
   MOTION_SPRINGS,
   useMotionPreference,
 } from '@/theme/motion';
@@ -39,6 +42,38 @@ function pathnameToTabIndex(pathname: string): number {
   if (pathname === '/pomodoro' || pathname.startsWith('/pomodoro')) return 1;
   if (pathname === '/profile' || pathname.startsWith('/profile')) return 2;
   return 0;
+}
+
+function MotionPane({ index, width, progress, active, children }: {
+  index: number;
+  width: number;
+  progress: SharedValue<number>;
+  active: boolean;
+  children: ViewProps['children'];
+}) {
+  const { reducedMotion } = useMotionPreference();
+  const motion = useAnimatedStyle(() => {
+    const offset = Math.min(1, Math.abs(index - progress.get()));
+    return {
+      opacity: reducedMotion ? 1 : interpolate(offset, [0, 1], [1, 0.8], Extrapolation.CLAMP),
+      transform: [
+        { translateY: reducedMotion ? 0 : offset * 9 },
+        { scale: reducedMotion ? 1 : 1 - offset * 0.022 },
+      ],
+    };
+  });
+  return (
+    <Animated.View
+      testID={`tab-pane-${index}`}
+      style={[styles.pagePane, { width }, motion]}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+      aria-hidden={!active}
+      pointerEvents={active ? 'auto' : 'none'}
+    >
+      {children}
+    </Animated.View>
+  );
 }
 
 export default function TabsLayout() {
@@ -70,7 +105,7 @@ export default function TabsLayout() {
     (targetIndex: number) => {
       if (reducedMotion) {
         pagerProgress.set(
-          withTiming(targetIndex, { duration: MOTION_DURATIONS.instant })
+          withTiming(targetIndex, { duration: 0 })
         );
         return;
       }
@@ -136,7 +171,7 @@ export default function TabsLayout() {
         })
         .onUpdate((event) => {
           const width = pageWidthSV.get();
-          if (width <= 0) return;
+          if (width <= 0 || reducedMotion) return;
           const raw = dragStartProgress.get() - event.translationX / width;
           if (raw < 0) {
             pagerProgress.set(raw * GESTURE_THRESHOLDS.rubberBandFactor);
@@ -151,7 +186,9 @@ export default function TabsLayout() {
         })
         .onEnd((event) => {
           const startIdx = Math.round(dragStartProgress.get());
-          const current = pagerProgress.get();
+          const current = reducedMotion && pageWidthSV.get() > 0
+            ? dragStartProgress.get() - event.translationX / pageWidthSV.get()
+            : pagerProgress.get();
           let target = Math.round(current);
 
           if (event.velocityX < -420) {
@@ -164,7 +201,7 @@ export default function TabsLayout() {
 
           if (reducedMotion) {
             pagerProgress.set(
-              withTiming(target, { duration: MOTION_DURATIONS.instant })
+              withTiming(target, { duration: 0 })
             );
           } else {
             pagerProgress.set(
@@ -187,7 +224,7 @@ export default function TabsLayout() {
           const fallback = activeIndexSV.get();
           if (reducedMotion) {
             pagerProgress.set(
-              withTiming(fallback, { duration: MOTION_DURATIONS.instant })
+              withTiming(fallback, { duration: 0 })
             );
           } else {
             pagerProgress.set(withSpring(fallback, MOTION_SPRINGS.snappy));
@@ -218,15 +255,15 @@ export default function TabsLayout() {
               trackAnimatedStyle,
             ]}
           >
-            <View style={[styles.pagePane, { width: pageWidth }]}>
+            <MotionPane index={0} width={pageWidth} progress={pagerProgress} active={routeIndex === 0}>
               <TodoListScreen />
-            </View>
-            <View style={[styles.pagePane, { width: pageWidth }]}>
+            </MotionPane>
+            <MotionPane index={1} width={pageWidth} progress={pagerProgress} active={routeIndex === 1}>
               <PomodoroScreen />
-            </View>
-            <View style={[styles.pagePane, { width: pageWidth }]}>
+            </MotionPane>
+            <MotionPane index={2} width={pageWidth} progress={pagerProgress} active={routeIndex === 2}>
               <ProfileScreen />
-            </View>
+            </MotionPane>
           </Animated.View>
         </GestureDetector>
 

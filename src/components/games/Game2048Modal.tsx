@@ -4,6 +4,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWind
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useDialogMotion } from '@/components/ui/MotionReveal';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -61,6 +62,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
   const { palette } = useAppTheme();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
+  const motion = useDialogMotion(visible);
   const { width, height } = useWindowDimensions();
   const [state, setState] = useState(() => ({ game: newGame2048(), best: 0 }));
   const { game, best } = state;
@@ -183,7 +185,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     return () => window.removeEventListener('keydown', handleKey);
   }, [close, move, visible]);
 
-  if (!visible) return null;
+  if (!motion.mounted) return null;
   const badgeStyle = [styles.score, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }];
   const scores = [
     { name: t('Puan', 'Score'), value: game.score, id: '2048-score' },
@@ -196,9 +198,10 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
 
   return (
     <Modal visible transparent animationType="none" onRequestClose={close}>
-      <GestureHandlerRootView accessibilityViewIsModal style={[styles.overlay, { backgroundColor: palette.scrim }]}>
+      <GestureHandlerRootView accessibilityViewIsModal style={styles.overlay} pointerEvents={visible ? 'auto' : 'none'}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <View style={[styles.panel, { backgroundColor: palette.bg, borderColor: palette.borderSubtle }]}>
+          <Animated.View testID="2048-motion-panel" style={[styles.panel, { backgroundColor: palette.bg, borderColor: palette.borderSubtle }, motion.panel]}>
             <View style={styles.header}>
               <View style={styles.heading}>
                 <Text style={[styles.kicker, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{t('MOLA OYUNU', 'BREAK GAME')}</Text>
@@ -244,7 +247,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
               style={({ pressed }) => [styles.restart, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle }]}>
               <Text style={[styles.restartText, { color: palette.ink }]}>{t('Yeni oyun', 'New game')}</Text>
             </Pressable>
-          </View>
+          </Animated.View>
         </ScrollView>
       </GestureHandlerRootView>
     </Modal>

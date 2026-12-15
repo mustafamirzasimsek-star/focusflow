@@ -10,6 +10,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useDialogMotion } from '@/components/ui/MotionReveal';
 import { ClosePixelIcon, SettingsPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelButton } from '@/components/ui/BevelBox';
@@ -167,16 +169,18 @@ export function SettingsModal({
   };
 
   const hasCompleted = stats.completedCount > 0;
+  const motion = useDialogMotion(visible);
 
   return (
     <Modal
-      visible={visible}
+      visible={motion.mounted}
       transparent
-      animationType="fade"
+      animationType="none"
       statusBarTranslucent
       onRequestClose={handleClose}
     >
-      <View style={[styles.backdrop, { backgroundColor: palette.scrim }]}>
+      <View style={styles.backdrop} pointerEvents={visible ? 'auto' : 'none'}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }, motion.scrim]} />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Ayarlar penceresini kapat', 'Close settings')}
@@ -184,7 +188,7 @@ export function SettingsModal({
           onPress={handleClose}
         />
 
-        <View style={[styles.dialogWrapper, shadows.floating]}>
+        <Animated.View testID="settings-motion-panel" style={[styles.dialogWrapper, shadows.floating, motion.panel]}>
           <View
             style={[
               styles.dialogSurface,
@@ -1164,7 +1168,7 @@ export function SettingsModal({
               ) : null}
             </ScrollView>
           </View>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

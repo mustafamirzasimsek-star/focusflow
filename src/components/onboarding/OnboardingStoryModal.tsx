@@ -27,6 +27,7 @@ import { ButiMascot } from '@/components/onboarding/ButiMascot';
 import { getOnboardingScenes, type OnboardingScene } from '@/components/onboarding/onboardingData';
 import { SceneVisuals } from '@/components/onboarding/SceneVisuals';
 import { StoryProgressBar } from '@/components/onboarding/StoryProgressBar';
+import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useOnboarding } from '@/context/OnboardingContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -503,7 +504,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
               ]}
             >
               <Animated.View style={[styles.stageCard, stageAnimatedStyle]}>
-                {scene.id === 'launch' ? <LaunchFinale scene={scene} compact={compact} finishing={isFinishing} /> : <>
+                {scene.id === 'launch' ? <MotionReveal key={scene.id}><LaunchFinale scene={scene} compact={compact} finishing={isFinishing} /></MotionReveal> : <>
                 <View
                   accessible
                   accessibilityRole="image"
@@ -549,9 +550,9 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                   </Text>
                 </View>
 
-                <View style={[styles.visualWrap, compact && styles.visualWrapCompact]}>
+                <MotionReveal key={scene.id} delay={65} style={[styles.visualWrap, compact && styles.visualWrapCompact]}>
                   <SceneVisuals scene={scene.id} compact={compact} />
-                </View>
+                </MotionReveal>
                 </>}
               </Animated.View>
             </ScrollView>

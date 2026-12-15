@@ -29,6 +29,8 @@ export const MOTION_DURATIONS = {
   theme: THEME_TRANSITION_MS,
   normal: 240,
   slow: 360,
+  reveal: 270,
+  dismiss: 185,
 } as const;
 
 export type MotionDurationKey = keyof typeof MOTION_DURATIONS;

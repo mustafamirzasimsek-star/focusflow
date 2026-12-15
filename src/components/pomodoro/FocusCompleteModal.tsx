@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { MotionReveal } from '@/components/ui/MotionReveal';
+import { useMotionPreference } from '@/theme/motion';
 import { CheckPixelIcon } from '@/components/icons/RetroIcons';
 import { ButiMascot } from '@/components/onboarding/ButiMascot';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
@@ -46,6 +48,7 @@ function FocusCompleteContent({
 }) {
   const { palette, settings } = useAppTheme();
   const { t } = useI18n();
+  const { reducedMotion } = useMotionPreference();
   const [linkedCompletedNow, setLinkedCompletedNow] = useState(false);
 
   const canCompleteTodo =
@@ -74,7 +77,7 @@ function FocusCompleteContent({
     <Modal
       visible
       transparent
-      animationType="fade"
+      animationType={reducedMotion ? "none" : "fade"}
       onRequestClose={onDismiss}
     >
       <View
@@ -90,7 +93,7 @@ function FocusCompleteContent({
           style={StyleSheet.absoluteFill}
         />
 
-        <View style={[styles.dialogWrap, THEME_SHADOWS[palette.mode].floating]}>
+        <MotionReveal style={[styles.dialogWrap, THEME_SHADOWS[palette.mode].floating]}>
           <BevelBox
             variant="elevated"
             backgroundColor={palette.surfaceElevated}
@@ -266,7 +269,7 @@ function FocusCompleteContent({
               </Pressable>
             </View>
           </BevelBox>
-        </View>
+        </MotionReveal>
       </View>
     </Modal>
   );

@@ -186,6 +186,15 @@ export default function PomodoroScreen() {
       : withSpring(target, MOTION_SPRINGS.snappy);
   }, [instrumentMode, reducedMotion, modeIndicator]);
 
+  const pomodoroPanelMotion = useAnimatedStyle(() => {
+    const distance = reducedMotion ? 0 : Math.max(0, Math.min(1, modeIndicator.get()));
+    return { opacity: 1 - distance * 0.4, transform: [{ translateX: distance * -20 }, { scale: 1 - distance * 0.015 }] };
+  });
+  const stopwatchPanelMotion = useAnimatedStyle(() => {
+    const distance = reducedMotion ? 0 : 1 - Math.max(0, Math.min(1, modeIndicator.get()));
+    return { opacity: 1 - distance * 0.4, transform: [{ translateX: distance * 20 }, { scale: 1 - distance * 0.015 }] };
+  });
+
   const modeIndicatorStyle = useAnimatedStyle(() => ({
     left: `${modeIndicator.value * 50}%`,
   }));
@@ -528,10 +537,12 @@ export default function PomodoroScreen() {
             </View>
           </View>
 
-          <View
+          <Animated.View
+            testID="stopwatch-motion-panel"
             style={[
               styles.modePanel,
               instrumentMode === 'stopwatch' ? styles.modePanelVisible : styles.modePanelHidden,
+              stopwatchPanelMotion,
             ]}
           >
             <StopwatchPanel
@@ -539,12 +550,14 @@ export default function PomodoroScreen() {
               onOpenTaskPicker={() => setPickerOpen(true)}
               onSaveFocusMinutes={logManualFocusMinutes}
             />
-          </View>
+          </Animated.View>
 
-          <View
+          <Animated.View
+            testID="pomodoro-motion-panel"
             style={[
               styles.modePanel,
               instrumentMode === 'pomodoro' ? styles.modePanelVisible : styles.modePanelHidden,
+              pomodoroPanelMotion,
             ]}
           >
               {/* Faz Seçici (Odak · Kısa · Uzun) */}
@@ -1007,7 +1020,7 @@ export default function PomodoroScreen() {
               <SkipPixelIcon size={18} color={palette.ink} />
             </BevelButton>
           </View>
-          </View>
+          </Animated.View>
 
           {/* Dikkat Dağıtmayan Hızlı Fikir Yakalama Çipi */}
           <Pressable
