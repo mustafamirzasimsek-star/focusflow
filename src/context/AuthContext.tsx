@@ -10,6 +10,7 @@ interface AuthActionResult {
   ok: boolean;
   error?: string;
   needsEmailConfirmation?: boolean;
+  passwordWasUpdated?: boolean;
 }
 
 interface AuthContextValue {
@@ -199,16 +200,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!emailWebAccounts || !supabase || !userId || recoveryUserId !== userId || password.length < 12) {
       return { ok: false };
     }
+    const client = supabase;
+    let passwordWasUpdated = false;
+    const loginNotVerified = translateText(lang,
+      'Şifre yenilendi ama giriş doğrulanamadı. Yeni şifrenle giriş ekranından tekrar dene.',
+      'Your password was updated, but sign-in could not be verified. Try signing in with the new password.');
     try {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.user.id !== recoveryUserId) return { ok: false };
-      const { error } = await supabase.auth.updateUser({ password });
+      const { data } = await client.auth.getSession();
+      const account = data.session?.user;
+      if (!account?.email || account.id !== recoveryUserId) return { ok: false };
+      const { error } = await client.auth.updateUser({ password });
       if (error) return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+
+      // Do not label recovery successful until the actual new password signs in.
+      // Retire the one-time recovery session before creating a regular session.
+      passwordWasUpdated = true;
       clearCapturedRecoveryUserId();
       setRecoveryUserId(null);
-      return { ok: true };
+      await client.auth.signOut({ scope: 'local' });
+      const verification = await client.auth.signInWithPassword({ email: account.email, password });
+      if (verification.error || verification.data.session?.user.id !== account.id) {
+        return { ok: false, passwordWasUpdated, error: loginNotVerified };
+      }
+      return { ok: true, passwordWasUpdated };
     } catch {
-      return { ok: false };
+      return { ok: false, passwordWasUpdated, ...(passwordWasUpdated ? { error: loginNotVerified } : {}) };
     }
   }, [lang, recoveryUserId, userId]);
 

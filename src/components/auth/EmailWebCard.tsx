@@ -63,12 +63,14 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
     try {
       if (recovery) {
         const res = await finishPasswordReset(password);
-        if (!res.ok) warn(res.error ?? t('Şifre değişmedi. Yeni bir bağlantı iste.', 'Password was not changed. Request a new link.'));
-        else {
+        if (res.passwordWasUpdated) {
           setPassword('');
           setPasswordConfirmation('');
           setShowPassword(false);
-          showToast(t('Şifren yenilendi.', 'Your password was updated.'));
+          showToast(res.ok ? t('Şifren yenilendi. Giriş yapıldı.', 'Your password was updated. You are signed in.')
+            : res.error ?? t('Şifre yenilendi ama giriş doğrulanamadı.', 'Your password was updated, but sign-in could not be verified.'));
+        } else if (!res.ok) {
+          warn(res.error ?? t('Şifre değişmedi. Yeni bir bağlantı iste.', 'Password was not changed. Request a new link.'));
         }
       } else if (mode === 'reset') {
         const res = await requestPasswordReset(addr);

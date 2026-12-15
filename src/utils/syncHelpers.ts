@@ -36,6 +36,10 @@ export function mergeLocalAndRemoteTodos(
  */
 export function translateAuthErrorTr(message: string, lang: AppLanguage = 'tr'): string {
   const lower = message.toLowerCase();
+  if (lower.includes('different from the old password') || lower.includes('different from the previous password')) {
+    return lang === 'en' ? 'Choose a password different from your old one.' : 'Eski şifrenden farklı bir şifre seç.';
+  }
+
 
   if (lang === 'en') {
     if (lower.includes('invalid login credentials')) {
