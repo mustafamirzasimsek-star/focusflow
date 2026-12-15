@@ -166,6 +166,18 @@ export default function PomodoroScreen() {
   const customInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const modeIndicator = useSharedValue(0);
+  const instrumentArrival = useSharedValue(1);
+  const modeRef = useRef<FocusInstrumentMode>('pomodoro');
+  function selectInstrument(next: FocusInstrumentMode) {
+    if (modeRef.current === next) return;
+    modeRef.current = next;
+    cancelAnimation(instrumentArrival);
+    instrumentArrival.set(reducedMotion ? 1 : 0);
+    if (!reducedMotion) instrumentArrival.set(withTiming(1, { duration: 205, easing: Easing.out(Easing.cubic) }));
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    void playSoundEffect('click', settings.soundEnabled);
+    setInstrumentMode(next);
+  }
   const phaseIndicator = useSharedValue(0);
   const dialBreath = useSharedValue(0);
 
@@ -188,12 +200,12 @@ export default function PomodoroScreen() {
   }, [instrumentMode, reducedMotion, modeIndicator]);
 
   const pomodoroPanelMotion = useAnimatedStyle(() => {
-    const distance = reducedMotion ? 0 : Math.max(0, Math.min(1, modeIndicator.get()));
-    return { opacity: 1 - distance * 0.4, transform: [{ translateX: distance * -20 }, { scale: 1 - distance * 0.015 }] };
+    const progress = reducedMotion ? 1 : instrumentArrival.get();
+    return { opacity: 0.42 + progress * 0.58, transform: [{ translateX: (1 - progress) * -12 }, { translateY: (1 - progress) * 4 }] };
   });
   const stopwatchPanelMotion = useAnimatedStyle(() => {
-    const distance = reducedMotion ? 0 : 1 - Math.max(0, Math.min(1, modeIndicator.get()));
-    return { opacity: 1 - distance * 0.4, transform: [{ translateX: distance * 20 }, { scale: 1 - distance * 0.015 }] };
+    const progress = reducedMotion ? 1 : instrumentArrival.get();
+    return { opacity: 0.42 + progress * 0.58, transform: [{ translateX: (1 - progress) * 12 }, { translateY: (1 - progress) * 4 }] };
   });
 
   const modeIndicatorStyle = useAnimatedStyle(() => ({
@@ -472,13 +484,8 @@ export default function PomodoroScreen() {
               <Pressable
                 accessibilityRole="tab"
                 accessibilityState={{ selected: instrumentMode === 'pomodoro' }}
-                onPress={() => {
-                  if (instrumentMode !== 'pomodoro') {
-                    void triggerSelectHaptic(settings.hapticsEnabled);
-                    void playSoundEffect('click', settings.soundEnabled);
-                    setInstrumentMode('pomodoro');
-                  }
-                }}
+                aria-selected={instrumentMode === 'pomodoro'}
+                onPress={() => selectInstrument('pomodoro')}
                 style={styles.modeTabItem}
               >
                 <Text
@@ -499,13 +506,8 @@ export default function PomodoroScreen() {
               <Pressable
                 accessibilityRole="tab"
                 accessibilityState={{ selected: instrumentMode === 'stopwatch' }}
-                onPress={() => {
-                  if (instrumentMode !== 'stopwatch') {
-                    void triggerSelectHaptic(settings.hapticsEnabled);
-                    void playSoundEffect('click', settings.soundEnabled);
-                    setInstrumentMode('stopwatch');
-                  }
-                }}
+                aria-selected={instrumentMode === 'stopwatch'}
+                onPress={() => selectInstrument('stopwatch')}
                 style={styles.modeTabItem}
               >
                 <View style={styles.stopwatchTabLabelRow}>

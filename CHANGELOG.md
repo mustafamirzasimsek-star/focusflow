@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Buti's onboarding finale:** A seventh scene with a clear first-focus prompt and a single primary action.
 
 ### Changed
+- Tab swipes keep their momentum, direct tab jumps skip intervening screens, Focus tools have a separate reveal, and the Countdown frame stays anchored when editing or saving.
 - Responsive button feedback across the app, explicit countdown save/delete status, finite timer cues, and keyboard isolation for inactive tabs.
 - Cohesive motion across screen switching, the focus instruments, settings and 2048 dialogs, the onboarding illustrations, and the session-complete card. The system's reduced-motion preference removes the new movement.
 - Starter task titles, notes, and subtasks follow the app language. User-created or edited text and task progress are preserved.

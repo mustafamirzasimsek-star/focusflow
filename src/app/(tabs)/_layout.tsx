@@ -10,6 +10,8 @@ import {
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  cancelAnimation,
+  Easing,
   Extrapolation,
   interpolate,
   type SharedValue,
@@ -30,6 +32,7 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { clampPage, finishPageDrag, isRemotePageJump } from '@/utils/pagerMotion';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
 import CountdownScreen from './countdown';
@@ -47,10 +50,11 @@ function pathnameToTabIndex(pathname: string): number {
   return 0;
 }
 
-function MotionPane({ index, width, progress, active, children }: {
+function MotionPane({ index, width, progress, bridge, active, children }: {
   index: number;
   width: number;
   progress: SharedValue<number>;
+  bridge: SharedValue<number>;
   active: boolean;
   children: ViewProps['children'];
 }) {
@@ -63,10 +67,11 @@ function MotionPane({ index, width, progress, active, children }: {
   }, [active]);
   const motion = useAnimatedStyle(() => {
     const offset = Math.min(1, Math.abs(index - progress.get()));
+    const arrival = bridge.get();
     return {
-      opacity: reducedMotion ? 1 : interpolate(offset, [0, 1], [1, 0.8], Extrapolation.CLAMP),
+      opacity: reducedMotion ? 1 : arrival * interpolate(offset, [0, 1], [1, 0.82], Extrapolation.CLAMP),
       transform: [
-        { translateY: reducedMotion ? 0 : offset * 9 },
+        { translateY: reducedMotion ? 0 : (1 - arrival) * 11 + offset * 7 },
         { scale: reducedMotion ? 1 : 1 - offset * 0.022 },
       ],
     };
@@ -109,56 +114,59 @@ export default function TabsLayout() {
   const pageWidthSV = useSharedValue(windowWidth);
   const pagerProgress = useSharedValue(routeIndex);
   const activeIndexSV = useSharedValue(routeIndex);
+  const bridge = useSharedValue(1);
   const dragStartProgress = useSharedValue(routeIndex);
+  const dragOrigin = useSharedValue(routeIndex);
+  const dragCaptured = useSharedValue(false);
+  const touchOffset = useSharedValue(0);
+  const pending = useSharedValue<{ target: number; superseded: number[] } | null>(null);
 
-  const animateToIndex = useCallback(
-    (targetIndex: number) => {
-      if (reducedMotion) {
-        pagerProgress.set(
-          withTiming(targetIndex, { duration: 0 })
-        );
-        return;
-      }
-      pagerProgress.set(withSpring(targetIndex, MOTION_SPRINGS.snappy));
-    },
-    [pagerProgress, reducedMotion]
-  );
+  const animateToIndex = useCallback((target: number) => {
+    const from = pagerProgress.get();
+    activeIndexSV.set(target);
+    cancelAnimation(bridge);
+    if (reducedMotion || isRemotePageJump(from, target)) {
+      cancelAnimation(pagerProgress);
+      bridge.set(reducedMotion ? 1 : 0.67);
+      pagerProgress.set(target);
+      if (!reducedMotion) bridge.set(withTiming(1, { duration: 205, easing: Easing.out(Easing.cubic) }));
+    } else {
+      bridge.set(1);
+      pagerProgress.set(withSpring(target, MOTION_SPRINGS.snappy));
+    }
+  }, [activeIndexSV, bridge, pagerProgress, reducedMotion]);
 
-  // Dış navigasyonlar (ör. görev kartından Odak ekranına geçiş) ile senkron kalır
   useEffect(() => {
-    activeIndexSV.set(routeIndex);
-    animateToIndex(routeIndex);
-  }, [activeIndexSV, animateToIndex, routeIndex]);
+    const latest = pending.get();
+    if (latest?.target === routeIndex) {
+      pending.set(null);
+      return; // This is an acknowledgement, not another animation.
+    }
+    if (latest?.superseded.includes(routeIndex)) return;
+    pending.set(null);
+    if (activeIndexSV.get() !== routeIndex) animateToIndex(routeIndex);
+  }, [activeIndexSV, animateToIndex, pending, routeIndex]);
 
-  const commitTabIndex = useCallback(
-    (targetIndex: number, playFeedback: boolean) => {
-      const clamped = Math.max(0, Math.min(TAB_COUNT - 1, targetIndex));
-      if (playFeedback && clamped !== routeIndex) {
-        void triggerSelectHaptic(settings.hapticsEnabled);
-        void playSoundEffect('click', settings.soundEnabled);
-      }
-      activeIndexSV.set(clamped);
-      animateToIndex(clamped);
-      if (routeIndex !== clamped) {
-        router.navigate(TAB_ROUTES[clamped]);
-      }
-    },
-    [
-      activeIndexSV,
-      animateToIndex,
-      routeIndex,
-      router,
-      settings.hapticsEnabled,
-      settings.soundEnabled,
-    ]
-  );
+  const commitTabIndex = useCallback((target: number, gesture: boolean) => {
+    // The gesture already started settling on the UI thread. A newer dock tap wins.
+    if (gesture && activeIndexSV.get() !== target) return;
+    if (!gesture && activeIndexSV.get() === target && !pending.get()) return;
+    if (!gesture) animateToIndex(target);
+    if (gesture && target !== routeIndex) {
+      void triggerSelectHaptic(settings.hapticsEnabled);
+      void playSoundEffect('click', settings.soundEnabled);
+    }
+    const previous = pending.get();
+    if (routeIndex === target && !previous) return;
+    const superseded = new Set(previous?.superseded);
+    if (previous && previous.target !== target) superseded.add(previous.target);
+    superseded.delete(target);
+    pending.set({ target, superseded: [...superseded] });
+    router.navigate(TAB_ROUTES[target]);
+    if (routeIndex === target) pending.set(null);
+  }, [activeIndexSV, animateToIndex, pending, routeIndex, router, settings.hapticsEnabled, settings.soundEnabled]);
 
-  const handleSelectIndex = useCallback(
-    (index: number) => {
-      commitTabIndex(index, false);
-    },
-    [commitTabIndex]
-  );
+  const handleSelectIndex = useCallback((index: number) => commitTabIndex(index, false), [commitTabIndex]);
 
   const handleHostLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -176,78 +184,43 @@ export default function TabsLayout() {
       Gesture.Pan()
         .activeOffsetX([-20, 20])
         .failOffsetY([-14, 14])
-        .onStart(() => {
+        .onStart((event) => {
+          cancelAnimation(pagerProgress);
+          cancelAnimation(bridge);
+          bridge.set(1);
+          dragCaptured.set(true);
           dragStartProgress.set(pagerProgress.get());
+          dragOrigin.set(activeIndexSV.get());
+          touchOffset.set(event.translationX);
         })
         .onUpdate((event) => {
           const width = pageWidthSV.get();
           if (width <= 0 || reducedMotion) return;
-          const raw = dragStartProgress.get() - event.translationX / width;
-          if (raw < 0) {
-            pagerProgress.set(raw * GESTURE_THRESHOLDS.rubberBandFactor);
-          } else if (raw > TAB_COUNT - 1) {
-            const overflow = raw - (TAB_COUNT - 1);
-            pagerProgress.set(
-              TAB_COUNT - 1 + overflow * GESTURE_THRESHOLDS.rubberBandFactor
-            );
-          } else {
-            pagerProgress.set(raw);
-          }
+          const raw = dragStartProgress.get() - (event.translationX - touchOffset.get()) / width;
+          const edge = clampPage(raw, TAB_COUNT - 1);
+          pagerProgress.set(edge + (raw - edge) * GESTURE_THRESHOLDS.rubberBandFactor);
         })
         .onEnd((event) => {
-          const startIdx = Math.round(dragStartProgress.get());
-          const current = reducedMotion && pageWidthSV.get() > 0
-            ? dragStartProgress.get() - event.translationX / pageWidthSV.get()
+          const width = pageWidthSV.get();
+          const origin = dragOrigin.get();
+          const position = reducedMotion && width > 0
+            ? dragStartProgress.get() - event.translationX / width
             : pagerProgress.get();
-          let target = Math.round(current);
-
-          if (event.velocityX < -420) {
-            target = Math.min(TAB_COUNT - 1, startIdx + 1);
-          } else if (event.velocityX > 420) {
-            target = Math.max(0, startIdx - 1);
-          }
-
-          target = Math.max(0, Math.min(TAB_COUNT - 1, target));
-
-          if (reducedMotion) {
-            pagerProgress.set(
-              withTiming(target, { duration: 0 })
-            );
-          } else {
-            pagerProgress.set(
-              withSpring(target, {
-                ...MOTION_SPRINGS.snappy,
-                velocity:
-                  pageWidthSV.get() > 0
-                    ? -event.velocityX / pageWidthSV.get()
-                    : 0,
-              })
-            );
-          }
-
-          if (target !== activeIndexSV.get()) {
-            scheduleOnRN(commitTabIndex, target, true);
-          }
+          const target = finishPageDrag(origin, position, event.velocityX, TAB_COUNT - 1);
+          const routeChanged = target !== activeIndexSV.get();
+          activeIndexSV.set(target);
+          const velocity = width > 0 ? Math.max(-4.5, Math.min(4.5, -event.velocityX / width)) : 0;
+          pagerProgress.set(reducedMotion ? target : withSpring(target, { ...MOTION_SPRINGS.snappy, velocity }));
+          if (routeChanged) scheduleOnRN(commitTabIndex, target, true);
         })
         .onFinalize((_event, success) => {
-          if (success) return;
-          const fallback = activeIndexSV.get();
-          if (reducedMotion) {
-            pagerProgress.set(
-              withTiming(fallback, { duration: 0 })
-            );
-          } else {
-            pagerProgress.set(withSpring(fallback, MOTION_SPRINGS.snappy));
-          }
+          const hadDrag = dragCaptured.get();
+          dragCaptured.set(false);
+          if (!hadDrag || success) return;
+          const target = activeIndexSV.get();
+          pagerProgress.set(reducedMotion ? target : withSpring(target, MOTION_SPRINGS.snappy));
         }),
-    [
-      activeIndexSV,
-      commitTabIndex,
-      dragStartProgress,
-      pageWidthSV,
-      pagerProgress,
-      reducedMotion,
-    ]
+    [activeIndexSV, bridge, commitTabIndex, dragCaptured, dragOrigin, dragStartProgress, pageWidthSV, pagerProgress, reducedMotion, touchOffset]
   );
 
   const trackAnimatedStyle = useAnimatedStyle(() => ({
@@ -265,16 +238,16 @@ export default function TabsLayout() {
               trackAnimatedStyle,
             ]}
           >
-            <MotionPane index={0} width={pageWidth} progress={pagerProgress} active={routeIndex === 0}>
+            <MotionPane index={0} width={pageWidth} progress={pagerProgress} bridge={bridge} active={routeIndex === 0}>
               <TodoListScreen />
             </MotionPane>
-            <MotionPane index={1} width={pageWidth} progress={pagerProgress} active={routeIndex === 1}>
+            <MotionPane index={1} width={pageWidth} progress={pagerProgress} bridge={bridge} active={routeIndex === 1}>
               <PomodoroScreen />
             </MotionPane>
-            <MotionPane index={2} width={pageWidth} progress={pagerProgress} active={routeIndex === 2}>
+            <MotionPane index={2} width={pageWidth} progress={pagerProgress} bridge={bridge} active={routeIndex === 2}>
               <CountdownScreen isActive={routeIndex === 2} />
             </MotionPane>
-            <MotionPane index={3} width={pageWidth} progress={pagerProgress} active={routeIndex === 3}>
+            <MotionPane index={3} width={pageWidth} progress={pagerProgress} bridge={bridge} active={routeIndex === 3}>
               <ProfileScreen />
             </MotionPane>
           </Animated.View>

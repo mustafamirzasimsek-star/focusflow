@@ -245,37 +245,31 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
     <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: p.bg }]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={[styles.top, { borderBottomColor: p.borderSubtle }]}>
+          <View style={[styles.moduleIcon, panel(p)]}>
+            <ChronoHourglassIcon size={20} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
+          </View>
+          <View style={styles.titleCopy}>
+            <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('ZAMAN MODÜLÜ', 'TIME MODULE')}</Text>
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { color: p.ink }, width <= 350 && { fontSize: 23 }]}>{t('Geri Sayım', 'Countdowns')}</Text>
+          </View>
+          <View style={styles.headerAction}>
           {draft ? <Pressable accessibilityRole="button" accessibilityLabel={t('Düzenleyiciyi kapat', 'Close editor')}
             onPress={cancel} disabled={saving}
-            style={({ pressed }) => [styles.back, panel(p), pressed && { backgroundColor: p.surfaceInteractive }]}>
-            <Text style={[styles.backText, { color: p.ink }]}>‹</Text>
-          </Pressable> : <View style={[styles.back, panel(p)]}>
-            <ChronoHourglassIcon size={21} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
-          </View>}
-          <Text style={[styles.kicker, { color: p.inkMuted, flex: 1 }]}>BUTINO / {width <= 350 ? t('ZAMAN', 'TIME') : t('ZAMAN MODÜLÜ', 'TIME MODULE')}</Text>
-          <View style={[styles.status, { backgroundColor: p.success }]} />
-          <Text style={[styles.small, { color: p.inkMuted }]}>{t('Çevrimdışı', 'Offline')}</Text>
-        </View>
-
-        <View style={styles.titleBlock}>
-          <View style={styles.titleCopy}>
-            <Text accessibilityRole="header" style={[styles.title, { color: p.ink }, width <= 350 && { fontSize: 30, lineHeight: 37 }]}>{draft ? t(draft.id ? 'Geri sayımı düzenle' : 'Yeni geri sayım', draft.id ? 'Edit countdown' : 'New countdown') : t('Geri Sayım', 'Countdowns')}</Text>
-            <Text style={[styles.note, { color: p.inkMuted }]}>{draft ? t('Tarih ve saat, cihazının yerel saatine göre kaydedilir.', 'Date and time use your device’s local time zone.') : t('Sınav, teslim ya da beklediğin herhangi bir an.', 'An exam, a deadline, or any moment you’re looking forward to.')}</Text>
+            style={({ pressed }) => [styles.close, panel(p), pressed && { backgroundColor: p.surfaceInteractive }]}>
+            <Text style={[styles.closeText, { color: p.ink }]}>×</Text>
+          </Pressable> : loaded && !loadError && active ? <Action label={t('Yeni ekle', 'Add new')} icon="add" primary onPress={openNew} /> : null}
           </View>
-          {!draft && loaded && !loadError && active && <Action label={t('Yeni ekle', 'Add new')} icon="add" primary onPress={openNew} />}
         </View>
 
-        {feedback && !draft && <MotionReveal duration={155} travel={4} style={[styles.feedback, { backgroundColor: p.successSoft, borderColor: p.borderSubtle }]}>
-          <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.actionText, { color: p.success }]}>
-            {feedback === 'saved' ? t('Geri sayım kaydedildi.', 'Countdown saved.') : t('Geri sayım silindi.', 'Countdown deleted.')}
-          </Text>
-        </MotionReveal>}
         {!loaded ? <Text style={[styles.note, { color: p.inkMuted }]}>{t('Geri sayımlar açılıyor…', 'Loading countdowns…')}</Text>
           : loadError ? <View style={styles.state}>
             <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
             <Action label={t('Tekrar dene', 'Try again')} onPress={() => setReload((n) => n + 1)} />
           </View> : draft ? (
-            <MotionReveal key={draft.id ?? 'new'} style={[styles.form, panel(p)]}>
+            <MotionReveal key={draft.id ?? 'new'} duration={180} travel={5} style={[styles.form, panel(p)]}>
+              <Text accessibilityRole="header" style={[styles.formTitle, { color: p.ink }]}>
+                {draft.id ? t('Geri sayımı düzenle', 'Edit countdown') : t('Yeni geri sayım', 'New countdown')}
+              </Text>
               <Text style={[styles.fieldLabel, { color: p.inkMuted }]}>{t('Etkinliğin adı', 'Event name')}</Text>
               <TextInput ref={titleField} aria-invalid={error === 'title'} testID="countdown-input-title" accessibilityLabel={t('Etkinliğin adı', 'Event name')}
                 value={draft.title} maxLength={64} editable={!saving}
@@ -316,7 +310,7 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
             </MotionReveal>
           ) : active ? (
             <>
-              <MotionReveal key={active.id} style={[styles.hero, panel(p), THEME_SHADOWS[p.mode].card]}>
+              <MotionReveal key={active.id} duration={180} travel={5} style={[styles.hero, panel(p), THEME_SHADOWS[p.mode].card]}>
                 <View style={[styles.heroRail, { backgroundColor: p.brand.primary }]} />
                 <View style={styles.wrap}>
                   <View style={[styles.kindBadge, { backgroundColor: p.brand.primarySoft }]}>
@@ -331,6 +325,11 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />
                   <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { setFeedback(null); setError(null); setDeleteId(active.id); }} disabled={saving} />
                 </View>
+                {feedback && <MotionReveal duration={145} travel={3}>
+                  <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.success }]}>
+                    {feedback === 'saved' ? t('Geri sayım kaydedildi.', 'Countdown saved.') : t('Geri sayım silindi.', 'Countdown deleted.')}
+                  </Text>
+                </MotionReveal>}
                 {deleteId === active.id && <MotionReveal duration={155} travel={5} style={[styles.confirm, { borderColor: p.borderSubtle }]}>
                   <Text style={[styles.note, { color: p.ink }]}>{t('Bu geri sayımı silmek istiyor musun?', 'Delete this countdown?')}</Text>
                   <View style={styles.wrap}>
@@ -358,12 +357,15 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
               </View>}
             </>
           ) : (
-            <MotionReveal style={[styles.empty, panel(p)]}>
+            <MotionReveal duration={180} travel={5} style={[styles.empty, panel(p)]}>
               <View style={[styles.emptyIcon, { backgroundColor: p.brand.primarySoft, borderColor: p.brand.primaryBorder }]}>
                 <ChronoHourglassIcon size={33} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
               </View>
               <Text style={[styles.eventTitle, { color: p.ink, textAlign: 'center' }]}>{t('Sırada ne var?', 'What’s coming up?')}</Text>
               <Text style={[styles.note, { color: p.inkMuted, textAlign: 'center', maxWidth: 300 }]}>{t('Bir ad ve hedef zaman seç. Kalan gün, saat ve dakikayı gör.', 'Give it a name and pick a time. See the days, hours, and minutes left.')}</Text>
+              {feedback === 'deleted' && <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.note, { color: p.success }]}>
+                {t('Geri sayım silindi.', 'Countdown deleted.')}
+              </Text>}
               <Action label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary onPress={openNew} />
             </MotionReveal>
           )}
@@ -375,14 +377,15 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { width: '100%', maxWidth: 720, alignSelf: 'center', gap: 18, paddingHorizontal: 14, paddingBottom: 28 },
-  top: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 9, borderBottomWidth: 1 },
-  back: { width: 44, height: 44, borderWidth: 1, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
-  backText: { fontSize: 29, fontFamily: FONTS.ui, lineHeight: 34 },
-  status: { width: 6, height: 6, borderRadius: 3 },
-  titleBlock: { gap: 10, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end' },
-  titleCopy: { flex: 1, minWidth: 0, gap: 4 },
-  title: { fontFamily: FONTS.displayBold, fontSize: 37, lineHeight: 44 },
+  scroll: { width: '100%', maxWidth: 640, alignSelf: 'center', gap: 16, paddingHorizontal: 16, paddingBottom: 28 },
+  top: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: 8, borderBottomWidth: 1 },
+  headerAction: { width: 108, alignItems: 'flex-end' },
+  moduleIcon: { width: 36, height: 36, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  close: { width: 44, height: 44, borderWidth: 1, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  closeText: { fontSize: 24, lineHeight: 29, fontFamily: FONTS.ui },
+  titleCopy: { flex: 1, minWidth: 0, gap: 3 },
+  title: { fontFamily: FONTS.displayBold, fontSize: 27, lineHeight: 32 },
+  formTitle: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 20, lineHeight: 25 },
   kicker: { fontFamily: FONTS.monoSemiBold, fontSize: 11, letterSpacing: 0.8 },
   small: { fontFamily: FONTS.ui, fontSize: 13, lineHeight: 18 },
   note: { fontFamily: FONTS.ui, fontSize: 14, lineHeight: 20 },
@@ -399,7 +402,6 @@ const styles = StyleSheet.create({
   actionFrame: { alignSelf: 'flex-start', borderRadius: 8 },
   actionDisabled: { opacity: 0.58 },
   action: { minHeight: 44, paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  feedback: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 8 },
   actionText: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14, flexShrink: 1 },
   form: { borderWidth: 1, borderRadius: 15, padding: 13, gap: 11 },
   fieldLabel: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14 },

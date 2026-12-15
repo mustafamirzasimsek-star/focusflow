@@ -434,8 +434,8 @@ export function ConsoleTabBar({
               if (!isFocused) {
                 void triggerSelectHaptic(settings.hapticsEnabled);
                 void playSoundEffect('click', settings.soundEnabled);
-                onSelectIndex(index);
               }
+              onSelectIndex(index);
             };
 
             return (
