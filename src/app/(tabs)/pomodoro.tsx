@@ -36,6 +36,7 @@ import {
   SettingsPixelIcon,
   SkipPixelIcon,
   ThemeConsoleIcon,
+  TileMergeIcon,
 } from '@/components/icons/RetroIcons';
 import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
@@ -399,6 +400,7 @@ export default function PomodoroScreen() {
                   BUTINO
                 </Text>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.subtitleTag,
                     { color: palette.inkSubtle, fontFamily: FONTS.monoMedium },
@@ -412,6 +414,17 @@ export default function PomodoroScreen() {
             </View>
 
             <View style={styles.headerActions}>
+              <BevelButton
+                accessibilityRole="button"
+                accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
+                backgroundColor={palette.surface}
+                pressedBackgroundColor={palette.surfaceInteractive}
+                onPress={() => setGameOpen(true)}
+                contentStyle={styles.iconBtn}
+              >
+                <TileMergeIcon size={18} color={palette.ink} accentColor={palette.brand.primary}
+                  accentInk={palette.brand.onPrimary} />
+              </BevelButton>
               <BevelButton
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 backgroundColor={palette.surface}
@@ -432,19 +445,6 @@ export default function PomodoroScreen() {
               </BevelButton>
             </View>
           </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
-            onPress={() => setGameOpen(true)}
-            style={({ pressed }) => [
-              styles.breakGameEntry,
-              { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle },
-            ]}
-          >
-            <Text style={[styles.breakGameNumber, { color: palette.ink, fontFamily: FONTS.numericBold }]}>2048</Text>
-            <Text style={[styles.breakGameLabel, { color: palette.inkMuted }]}>{t('Mola oyunu', 'Break game')}</Text>
-          </Pressable>
 
           {/* Apple Tarzı Üst Enstrüman Seçici: Pomodoro | Kronometre + PRO */}
           <View
@@ -1078,20 +1078,6 @@ export default function PomodoroScreen() {
 }
 
 const styles = StyleSheet.create({
-  breakGameEntry: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 40,
-    gap: 8,
-    paddingHorizontal: 14,
-    marginBottom: 5,
-    borderWidth: 1,
-    borderRadius: 10,
-  },
-  breakGameNumber: { fontSize: 13, letterSpacing: 0.3 },
-  breakGameLabel: { fontSize: 12 },
   safeArea: {
     flex: 1,
   },
@@ -1112,6 +1098,8 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   brandRow: {
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -1125,6 +1113,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   titleBlock: {
+    flexShrink: 1,
+    minWidth: 0,
     justifyContent: 'center',
     gap: 1,
   },
@@ -1139,6 +1129,7 @@ const styles = StyleSheet.create({
     lineHeight: 13,
   },
   headerActions: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
