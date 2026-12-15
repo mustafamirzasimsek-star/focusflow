@@ -1,6 +1,6 @@
 # First-party web email accounts
 
-Off by default in local builds. GitHub Pages enables the optional first-party account flow. To disable it, set the Actions variable `BUTINO_EMAIL_AUTH_ENABLED` to `false` and rerun the deployment.
+Off by default, including GitHub Pages. Merging the code does not enable accounts. After approval, set the repository Actions variable `BUTINO_EMAIL_AUTH_ENABLED` to `true` and run the Pages deployment. To disable accounts, remove the variable or set it to `false`, then rerun the deployment.
 
 - Enable the Email provider and require email confirmation in the Butino Supabase project. Use a minimum 12-character password in the provider settings as well as the UI.
 - In **Auth → Emails → SMTP Settings**, configure a verified sender and SMTP credentials. Leave the Supabase defaults only for project-team testing. Disable click tracking on confirmation and recovery emails. Never store SMTP credentials in the repository or in browser code.

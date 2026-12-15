@@ -42,7 +42,7 @@ jobs:
           # This is a public browser key, not a secret. Supabase RLS controls data access.
           EXPO_PUBLIC_SUPABASE_URL: 'https://cxfccpmgdxycfsgsolti.supabase.co'
           EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_SQyGaB_YxrwokCeKm2O_Vw_PgRBPN-i'
-          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: ${{ vars.BUTINO_EMAIL_AUTH_ENABLED != 'false' && 'true' || 'false' }}
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: ${{ vars.BUTINO_EMAIL_AUTH_ENABLED == 'true' && 'true' || 'false' }}
         run: |
           if [ "$EXPO_PUBLIC_BUTINO_EMAIL_AUTH" != "true" ]; then
             unset EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY

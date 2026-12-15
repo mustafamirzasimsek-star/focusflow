@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BevelButton } from '@/components/ui/BevelBox';
+import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -11,9 +12,13 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
   const { signIn, signUp, requestPasswordReset, finishPasswordReset, signOut } = useAuth();
   const { palette } = useAppTheme();
   const { t } = useI18n();
+  const { showToast } = useAppData();
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirmation, setPasswordConfirmation] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const needsPasswordConfirmation = recovery || mode === 'register';
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [failed, setFailed] = useState(false);
@@ -24,6 +29,8 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
   const changeMode = (next: Mode) => {
     setMode(next);
     setPassword('');
+    setPasswordConfirmation('');
+    setShowPassword(false);
     setNotice('');
     setFailed(false);
   };
@@ -40,8 +47,12 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
       warn(t('Geçerli bir e-posta adresi gir.', 'Enter a valid email address.'));
       return;
     }
-    if ((recovery || mode === 'register') && password.length < 12) {
+    if (needsPasswordConfirmation && password.length < 12) {
       warn(t('En az 12 karakterli bir şifre seç.', 'Choose a password with at least 12 characters.'));
+      return;
+    }
+    if (needsPasswordConfirmation && password !== passwordConfirmation) {
+      warn(t('Şifreler eşleşmiyor.', 'The passwords do not match.'));
       return;
     }
     if (mode === 'login' && !recovery && !password) {
@@ -53,7 +64,12 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
       if (recovery) {
         const res = await finishPasswordReset(password);
         if (!res.ok) warn(res.error ?? t('Şifre değişmedi. Yeni bir bağlantı iste.', 'Password was not changed. Request a new link.'));
-        else setPassword('');
+        else {
+          setPassword('');
+          setPasswordConfirmation('');
+          setShowPassword(false);
+          showToast(t('Şifren yenilendi.', 'Your password was updated.'));
+        }
       } else if (mode === 'reset') {
         const res = await requestPasswordReset(addr);
         if (!res.ok) warn(res.error ?? t('Şu anda gönderilemedi.', 'Could not send the email right now.'));
@@ -63,6 +79,8 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         if (!res.ok) warn(res.error ?? t('Kayıt tamamlanamadı.', 'Sign-up could not be completed.'));
         else {
           setPassword('');
+          setPasswordConfirmation('');
+          setShowPassword(false);
           setNotice(t('Doğrulama bağlantısı için e-postanı kontrol et. Bağlantıyı bu tarayıcıda aç.', 'Check your email for a verification link. Open it in this browser.'));
         }
       } else {
@@ -79,6 +97,8 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
   const fieldStyle = [styles.field, { color: palette.ink, backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }];
   const emailLabel = t('E-posta adresi', 'Email address');
   const pwLabel = recovery ? t('Yeni şifre', 'New password') : t('Şifre', 'Password');
+  const confirmLabel = t('Şifreyi tekrar gir', 'Confirm password');
+  const visibilityLabel = showPassword ? t('Şifreyi gizle', 'Hide password') : t('Şifreyi göster', 'Show password');
   return (
     <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
       <Text accessibilityRole="header" style={[styles.heading, { color: palette.ink }]}>{label}</Text>
@@ -86,10 +106,22 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         placeholderTextColor={palette.inkMuted} autoCapitalize="none" autoCorrect={false}
         keyboardType="email-address" autoComplete="email" editable={!busy}
         value={email} onChangeText={setEmail} style={fieldStyle} /> : null}
-      {recovery || mode !== 'reset' ? <TextInput accessibilityLabel={pwLabel} placeholder={pwLabel}
-        placeholderTextColor={palette.inkMuted} autoCapitalize="none" autoCorrect={false}
-        secureTextEntry autoComplete={mode === 'register' || recovery ? 'new-password' : 'current-password'}
-        editable={!busy} value={password} onChangeText={setPassword} style={fieldStyle} /> : null}
+      {recovery || mode !== 'reset' ? <>
+        <View style={styles.passwordRow}>
+          <TextInput accessibilityLabel={pwLabel} placeholder={pwLabel}
+            placeholderTextColor={palette.inkMuted} autoCapitalize="none" autoCorrect={false}
+            secureTextEntry={!showPassword} autoComplete={needsPasswordConfirmation ? 'new-password' : 'current-password'}
+            editable={!busy} value={password} onChangeText={setPassword} style={[fieldStyle, styles.passwordField]} />
+          <Pressable accessibilityRole="button" accessibilityLabel={visibilityLabel} disabled={busy}
+            onPress={() => setShowPassword((visible) => !visible)} style={styles.visibilityButton}>
+            <Text style={{ color: palette.brand.primary }}>{showPassword ? t('Gizle', 'Hide') : t('Göster', 'Show')}</Text>
+          </Pressable>
+        </View>
+        {needsPasswordConfirmation ? <TextInput accessibilityLabel={confirmLabel} placeholder={confirmLabel}
+          placeholderTextColor={palette.inkMuted} autoCapitalize="none" autoCorrect={false}
+          secureTextEntry={!showPassword} autoComplete="new-password" editable={!busy}
+          value={passwordConfirmation} onChangeText={setPasswordConfirmation} style={fieldStyle} /> : null}
+      </> : null}
       {notice ? <Text accessibilityRole="alert" style={{ color: failed ? palette.danger : palette.ink }}>{notice}</Text> : null}
       <BevelButton accessibilityRole="button" accessibilityLabel={label}
         disabled={busy} accessibilityState={{ disabled: busy, busy }} onPress={() => void submit()}
@@ -129,5 +161,8 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12, padding: 18, gap: 13 },
   heading: { fontSize: 19, fontWeight: '700' },
   field: { minHeight: 45, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, fontSize: 16 },
+  passwordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  passwordField: { flex: 1, minWidth: 0 },
+  visibilityButton: { paddingHorizontal: 8, minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   action: { paddingHorizontal: 14, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
 });
