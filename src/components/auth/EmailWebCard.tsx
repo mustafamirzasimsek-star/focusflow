@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
@@ -140,11 +141,11 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
           secureTextEntry={!showPassword} autoComplete="new-password" editable={!busy}
           value={passwordConfirmation} onChangeText={setPasswordConfirmation} style={fieldStyle} /> : null}
       </> : null}
-      {notice ? <View style={[styles.notice, { borderColor: failed ? palette.danger : palette.borderSubtle, backgroundColor: palette.bgSecondary }]}>
-        <Text accessibilityRole="alert" style={[styles.detail, { color: failed ? palette.danger : palette.ink }]}>{notice}</Text>
-      </View> : null}
+      {notice ? <MotionReveal key={notice} duration={155} travel={3} style={[styles.notice, { borderColor: failed ? palette.danger : palette.borderSubtle, backgroundColor: failed ? palette.dangerSoft : palette.bgSecondary }]}>
+        <Text accessibilityRole={failed ? 'alert' : 'status'} accessibilityLiveRegion="polite" style={[styles.detail, { color: failed ? palette.danger : palette.ink }]}>{notice}</Text>
+      </MotionReveal> : null}
       <BevelButton accessibilityRole="button" accessibilityLabel={label}
-        disabled={busy} accessibilityState={{ disabled: busy, busy }} onPress={() => void submit()}
+        disabled={busy} accessibilityState={{ disabled: busy, busy }} aria-busy={busy} onPress={() => void submit()}
         backgroundColor={palette.brand.primary} pressedBackgroundColor={palette.brand.primaryPressed}
         contentStyle={styles.action}>
         <Text style={{ color: palette.brand.onPrimary, fontWeight: '600' }}>

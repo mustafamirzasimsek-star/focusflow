@@ -7,14 +7,12 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
-  interpolate,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
+import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { PALETTES, type Palette, RADIUS } from '@/theme/tokens';
 
@@ -197,6 +195,7 @@ export function BevelButton({
   const { palette, themeProgress } = useAppTheme();
   const { reducedMotion } = useMotionPreference();
   const pressProgress = useSharedValue(0);
+  const down = useSharedValue(false);
   const darkPalette = palette.isDark ? palette : PALETTES.bios;
   const darkBorderSubtle = darkPalette.borderSubtle;
   const darkBevelLight = darkPalette.bevelLight;
@@ -205,8 +204,9 @@ export function BevelButton({
   useEffect(() => {
     if (disabled) {
       pressProgress.set(0);
+      down.set(false);
     }
-  }, [disabled, pressProgress]);
+  }, [disabled, down, pressProgress]);
 
   const isBrandPrimaryFill =
     backgroundColor === palette.brand.primary || backgroundColor === palette.primary;
@@ -228,27 +228,12 @@ export function BevelButton({
       (variant === 'elevated' ? palette.surfaceElevated : palette.surface));
   const activeBg = pressedBackgroundColor ?? defaultPressedBg;
 
-  const canInterpolateBg =
-    restBg !== activeBg && restBg !== 'transparent' && activeBg !== 'transparent';
-
   const brandBorderColor = palette.brand.primaryPressed;
   const brandTopEdge = palette.brand.primaryHover;
   const brandBottomEdge = palette.brand.primaryPressed;
 
   const outerAnimatedStyle = useAnimatedStyle(() => {
-    const progress = pressProgress.get();
     const t = themeProgress.get();
-    const scale = reducedMotion ? 1 : interpolate(progress, [0, 1], [1, 0.972]);
-    const translateY = reducedMotion
-      ? interpolate(progress, [0, 1], [0, 0.5])
-      : interpolate(progress, [0, 1], [0, 1.25]);
-
-    const resolvedBg = canInterpolateBg
-      ? interpolateColor(progress, [0, 1], [restBg, activeBg])
-      : progress > 0.35
-      ? activeBg
-      : restBg;
-
     const borderColor = isBrandPrimaryFill
       ? brandBorderColor
       : interpolateColor(
@@ -259,28 +244,27 @@ export function BevelButton({
 
     return {
       borderColor,
-      backgroundColor: resolvedBg,
-      opacity: reducedMotion ? interpolate(progress, [0, 1], [1, 0.86]) : 1,
-      transform: [{ translateY }, { scale }],
+      backgroundColor: down.get() ? activeBg : restBg,
     };
   }, [
     activeBg,
     brandBorderColor,
-    canInterpolateBg,
+    down,
     darkBorderSubtle,
     isBrandPrimaryFill,
-    pressProgress,
-    reducedMotion,
     restBg,
     themeProgress,
   ]);
 
+  const pressFace = useAnimatedStyle(() => ({
+    transform: [{ translateY: reducedMotion ? 0 : pressProgress.get() }],
+  }));
   const innerAnimatedStyle = useAnimatedStyle(() => {
     if (variant === 'flat' || (!isNeutralSurfaceFill && !isBrandPrimaryFill)) {
       return {};
     }
 
-    const isSunken = active || pressProgress.get() > 0.35;
+    const isSunken = active || down.get();
 
     if (isBrandPrimaryFill) {
       return isSunken
@@ -330,28 +314,22 @@ export function BevelButton({
     darkBevelLight,
     isBrandPrimaryFill,
     isNeutralSurfaceFill,
-    pressProgress,
+    down,
     themeProgress,
     variant,
   ]);
 
   const handlePressIn: PressableProps['onPressIn'] = (event) => {
     if (!disabled) {
-      pressProgress.set(
-        reducedMotion
-          ? withTiming(1, { duration: MOTION_DURATIONS.instant })
-          : withSpring(1, MOTION_SPRINGS.tactile)
-      );
+      down.set(true);
+      if (!reducedMotion) pressProgress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn }));
     }
     onPressIn?.(event);
   };
 
   const handlePressOut: PressableProps['onPressOut'] = (event) => {
-    pressProgress.set(
-      reducedMotion
-        ? withTiming(0, { duration: MOTION_DURATIONS.instant })
-        : withSpring(0, MOTION_SPRINGS.tactile)
-    );
+    down.set(false);
+    pressProgress.set(reducedMotion ? 0 : withTiming(0, { duration: MOTION_DURATIONS.pressOut }));
     onPressOut?.(event);
   };
 
@@ -370,7 +348,7 @@ export function BevelButton({
       onPressOut={handlePressOut}
       style={[styles.outer, outerAnimatedStyle, style]}
     >
-      <Animated.View style={[innerVariantStyle, innerAnimatedStyle, contentStyle]}>
+      <Animated.View style={[innerVariantStyle, innerAnimatedStyle, contentStyle, pressFace]}>
         {children}
       </Animated.View>
     </AnimatedPressable>

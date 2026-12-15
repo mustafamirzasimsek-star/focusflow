@@ -93,7 +93,7 @@ export function TodoItemCard({
   useEffect(() => {
     contentOpacity.set(
       withTiming(item.completed ? 0.62 : 1, {
-        duration: reducedMotion ? MOTION_DURATIONS.instant : MOTION_DURATIONS.fast + 20,
+        duration: reducedMotion ? 0 : MOTION_DURATIONS.fast + 20,
       })
     );
     if (item.completed) {
@@ -110,7 +110,7 @@ export function TodoItemCard({
     } else {
       checkScale.set(
         withTiming(0.85, {
-          duration: reducedMotion ? MOTION_DURATIONS.instant : 140,
+          duration: reducedMotion ? 0 : 140,
         })
       );
     }
@@ -446,11 +446,14 @@ export function TodoItemCard({
                   {/* Ergonomik onay kutusu */}
                   <Pressable
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: item.completed }}
+                    accessibilityState={{ checked: item.completed }} aria-checked={item.completed}
                     accessibilityLabel={item.title}
-                    onPress={() => onToggle(item.id)}
+                    onPress={() => {
+                      void triggerSelectHaptic(settings.hapticsEnabled);
+                      onToggle(item.id);
+                    }}
                     hitSlop={8}
-                    style={styles.checkboxHit}
+                    style={({ pressed }) => [styles.checkboxHit, pressed && { backgroundColor: palette.successSoft, borderRadius: RADIUS.sm }]}
                   >
                     <View
                       style={[
@@ -474,7 +477,7 @@ export function TodoItemCard({
                     accessibilityRole="button"
                     accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
                     onPress={() => onEdit(item)}
-                    style={styles.textPressable}
+                    style={({ pressed }) => [styles.textPressable, pressed && { backgroundColor: palette.surfaceInteractive, borderRadius: RADIUS.sm }]}
                   >
                     <Animated.View style={[styles.textBlock, bodyAnimStyle]}>
                       <Text
@@ -661,7 +664,7 @@ export function TodoItemCard({
                       <Pressable
                         key={sub.id}
                         accessibilityRole="checkbox"
-                        accessibilityState={{ checked: sub.done }}
+                        accessibilityState={{ checked: sub.done }} aria-checked={sub.done}
                         accessibilityLabel={t(`Alt adım: ${sub.title}`, `Subtask: ${sub.title}`)}
                         onPress={() => {
                           void triggerSelectHaptic(settings.hapticsEnabled);

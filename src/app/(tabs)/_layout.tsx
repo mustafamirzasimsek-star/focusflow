@@ -1,8 +1,9 @@
 import { usePathname, useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type LayoutChangeEvent,
   type ViewProps,
+  Platform,
   StyleSheet,
   useWindowDimensions,
   View,
@@ -54,6 +55,12 @@ function MotionPane({ index, width, progress, active, children }: {
   children: ViewProps['children'];
 }) {
   const { reducedMotion } = useMotionPreference();
+  const pane = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof HTMLElement === 'undefined') return;
+    const element: unknown = pane.current;
+    if (element instanceof HTMLElement) element.toggleAttribute('inert', !active);
+  }, [active]);
   const motion = useAnimatedStyle(() => {
     const offset = Math.min(1, Math.abs(index - progress.get()));
     return {
@@ -65,16 +72,17 @@ function MotionPane({ index, width, progress, active, children }: {
     };
   });
   return (
-    <Animated.View
+    <View
+      ref={pane}
       testID={`tab-pane-${index}`}
-      style={[styles.pagePane, { width }, motion]}
+      style={[styles.pagePane, { width }]}
       accessibilityElementsHidden={!active}
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
       aria-hidden={!active}
       pointerEvents={active ? 'auto' : 'none'}
     >
-      {children}
-    </Animated.View>
+      <Animated.View style={[styles.paneSurface, motion]}>{children}</Animated.View>
+    </View>
   );
 }
 
@@ -311,6 +319,7 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
   },
+  paneSurface: { flex: 1 },
   pagePane: {
     height: '100%',
     overflow: 'hidden',

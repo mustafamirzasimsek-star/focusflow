@@ -46,22 +46,24 @@ export function useDialogMotion(open: boolean) {
 }
 
 /** Reveal a new content layer without disturbing surrounding layout or navigation. */
-export function MotionReveal({ children, delay = 0, style }: {
+export function MotionReveal({ children, delay = 0, duration = MOTION_DURATIONS.reveal, travel = 10, style }: {
   children: ReactNode;
   delay?: number;
+  duration?: number;
+  travel?: number;
   style?: StyleProp<ViewStyle>;
 }) {
   const { reducedMotion } = useMotionPreference();
   const progress = useSharedValue(reducedMotion ? 1 : 0);
   useEffect(() => {
     progress.set(reducedMotion ? 1 : withTiming(1, {
-      duration: MOTION_DURATIONS.reveal + delay,
+      duration: duration + delay,
       easing: Easing.out(Easing.cubic),
     }));
-  }, [delay, progress, reducedMotion]);
+  }, [delay, duration, progress, reducedMotion]);
   const motion = useAnimatedStyle(() => ({
     opacity: reducedMotion ? 1 : interpolate(progress.get(), [0, 1], [0.55, 1]),
-    transform: [{ translateY: reducedMotion ? 0 : 10 * (1 - progress.get()) }],
+    transform: [{ translateY: reducedMotion ? 0 : travel * (1 - progress.get()) }],
   }));
   return <Animated.View style={[style, motion]}>{children}</Animated.View>;
 }

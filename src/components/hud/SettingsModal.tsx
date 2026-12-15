@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useDialogMotion } from '@/components/ui/MotionReveal';
+import { MotionReveal, useDialogMotion } from '@/components/ui/MotionReveal';
 import { ClosePixelIcon, SettingsPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelButton } from '@/components/ui/BevelBox';
@@ -494,7 +494,7 @@ export function SettingsModal({
                       ) : null}
                       <Pressable
                         accessibilityRole="switch"
-                        accessibilityState={{ checked: item.enabled }}
+                        accessibilityState={{ checked: item.enabled }} aria-checked={item.enabled}
                         accessibilityLabel={`${item.title}: ${
                           item.enabled ? t('Açık', 'On') : t('Kapalı', 'Off')
                         }`}
@@ -536,6 +536,7 @@ export function SettingsModal({
                             },
                           ]}
                         >
+                          <MotionReveal key={item.enabled ? 'on' : 'off'} duration={135} travel={2}>
                           <View
                             style={[
                               styles.statusLed,
@@ -546,6 +547,7 @@ export function SettingsModal({
                               },
                             ]}
                           />
+                          </MotionReveal>
                           <Text
                             style={[
                               styles.statusPillText,

@@ -4,6 +4,7 @@ import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChronoHourglassIcon, EditPixelIcon, PlusPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
 import { CountdownCalendar } from '@/components/countdown/CountdownCalendar';
+import { BevelButton } from '@/components/ui/BevelBox';
 import { MotionReveal } from '@/components/ui/MotionReveal';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -84,22 +85,22 @@ function TimerFace({ targetMs, compact, active }: { targetMs: number; compact: b
   );
 }
 
-type ActionProps = { label: string; onPress: () => void; primary?: boolean; disabled?: boolean; icon?: 'add' | 'edit' | 'delete' };
-function Action({ label, onPress, primary, disabled, icon }: ActionProps) {
+type ActionProps = { label: string; busy?: boolean; pendingWidth?: number; onPress: () => void; primary?: boolean; disabled?: boolean; icon?: 'add' | 'edit' | 'delete' };
+function Action({ label, onPress, primary, disabled, icon, busy, pendingWidth }: ActionProps) {
   const { palette: p } = useAppTheme();
   const color = primary ? p.brand.onPrimary : icon === 'delete' ? p.danger : p.ink;
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} disabled={disabled}
-      onPress={onPress} style={({ pressed }) => [styles.action, {
-        backgroundColor: primary ? p.brand.primary : pressed ? p.surfaceInteractive : p.surface,
-        borderColor: primary ? p.brand.primaryBorder : p.borderSubtle,
-        opacity: disabled ? 0.5 : pressed && primary ? 0.82 : 1,
-      }]}>
+    <BevelButton accessibilityRole="button" accessibilityState={{ disabled: !!disabled, busy: !!busy }} aria-busy={!!busy} disabled={disabled}
+      onPress={onPress} variant={primary ? 'raised' : 'flat'}
+      backgroundColor={primary ? p.brand.primary : p.surface}
+      pressedBackgroundColor={primary ? p.brand.primaryPressed : p.surfacePressed}
+      style={[styles.actionFrame, disabled && styles.actionDisabled, pendingWidth ? { minWidth: pendingWidth } : null]}
+      contentStyle={styles.action}>
       {icon === 'add' && <PlusPixelIcon size={15} color={color} />}
       {icon === 'edit' && <EditPixelIcon size={15} color={color} />}
       {icon === 'delete' && <TrashPixelIcon size={15} color={color} />}
       <Text style={[styles.actionText, { color }]}>{label}</Text>
-    </Pressable>
+    </BevelButton>
   );
 }
 
@@ -112,6 +113,8 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
   const [loadError, setLoadError] = useState(false);
   const [reload, setReload] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<'saved' | 'deleted' | null>(null);
+  const titleField = useRef<React.ComponentRef<typeof TextInput>>(null);
   const busy = useRef(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [is12h, setIs12h] = useState(false);
@@ -154,12 +157,14 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
   }).format(ms);
 
   const openNew = () => {
+    setFeedback(null);
     setError(null);
     setDeleteId(null);
     setPeriod('AM');
     setDraft({ title: '', kind: 'exam', clock: { ...dateShortcut(Date.now(), 1), hour: '09', minute: '00', second: '00' } });
   };
   const openEdit = (item: CountdownEvent) => {
+    setFeedback(null);
     setError(null);
     setDeleteId(null);
     const clock = clockFieldsFor(item.targetMs);
@@ -196,7 +201,7 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
   const save = () => {
     if (!draft) return;
     const title = draft.title.trim();
-    if (!title) { setError('title'); return; }
+    if (!title) { setError('title'); titleField.current?.focus(); return; }
     const before = events.find((it) => it.id === draft.id)?.targetMs;
     const hour = is12h ? to24Hour(draft.clock.hour, period) : draft.clock.hour;
     const targetMs = hour === null ? null : minuteTargetMs({ ...draft.clock, hour }, before);
@@ -204,7 +209,7 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
     if (targetMs <= Date.now() && before !== targetMs) { setError('past'); return; }
     const id = draft.id ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const item: CountdownEvent = { id, title, kind: draft.kind, targetMs };
-    void persist([...events.filter((it) => it.id !== id), item], () => { setSelectedId(id); setDraft(null); });
+    void persist([...events.filter((it) => it.id !== id), item], () => { setSelectedId(id); setDraft(null); setFeedback('saved'); });
   };
   const showError = error === 'title' ? t('Önce geri sayımına bir ad ver.', 'Give your countdown a name first.')
     : error === 'date' ? t('Geçerli bir tarih ve saat gir.', 'Enter a valid date and time.')
@@ -260,6 +265,11 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
           {!draft && loaded && !loadError && active && <Action label={t('Yeni ekle', 'Add new')} icon="add" primary onPress={openNew} />}
         </View>
 
+        {feedback && !draft && <MotionReveal duration={155} travel={4} style={[styles.feedback, { backgroundColor: p.successSoft, borderColor: p.borderSubtle }]}>
+          <Text accessibilityRole="status" accessibilityLiveRegion="polite" style={[styles.actionText, { color: p.success }]}>
+            {feedback === 'saved' ? t('Geri sayım kaydedildi.', 'Countdown saved.') : t('Geri sayım silindi.', 'Countdown deleted.')}
+          </Text>
+        </MotionReveal>}
         {!loaded ? <Text style={[styles.note, { color: p.inkMuted }]}>{t('Geri sayımlar açılıyor…', 'Loading countdowns…')}</Text>
           : loadError ? <View style={styles.state}>
             <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{t('Kayıtlar açılamadı. Var olan verilerine dokunulmadı.', 'Could not open countdowns. Your existing data was not changed.')}</Text>
@@ -267,11 +277,12 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
           </View> : draft ? (
             <MotionReveal key={draft.id ?? 'new'} style={[styles.form, panel(p)]}>
               <Text style={[styles.fieldLabel, { color: p.inkMuted }]}>{t('Etkinliğin adı', 'Event name')}</Text>
-              <TextInput testID="countdown-input-title" accessibilityLabel={t('Etkinliğin adı', 'Event name')}
+              <TextInput ref={titleField} aria-invalid={error === 'title'} testID="countdown-input-title" accessibilityLabel={t('Etkinliğin adı', 'Event name')}
                 value={draft.title} maxLength={64} editable={!saving}
                 placeholder={t('Örn. Matematik finali', 'E.g. Maths final')} placeholderTextColor={p.inkMuted}
                 onChangeText={(title) => { setError(null); setDraft((old) => old && ({ ...old, title })); }}
                 style={[styles.input, panel(p), { color: p.ink, fontFamily: FONTS.ui }]} />
+              {error === 'title' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
               <Text style={[styles.fieldLabel, { color: p.inkMuted }]}>{t('Etkinlik türü', 'Event type')}</Text>
               <View style={styles.wrap}>
                 {COUNTDOWN_KINDS.map((kind) => {
@@ -297,10 +308,10 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
               {renderFields(timeOrder)}
               {is12h && <View style={styles.wrap}>{(['AM', 'PM'] as const).map((value) =>
                 toggleChip(value, period === value, () => { setPeriod(value); setError(null); }))}</View>}
-              {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
+              {showError && error !== 'title' && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
               <View style={styles.wrap}>
                 <Action label={t('Vazgeç', 'Cancel')} onPress={cancel} disabled={saving} />
-                <Action label={saving ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')} primary onPress={save} disabled={saving} />
+                <Action label={saving ? t('Kaydediliyor…', 'Saving…') : t('Kaydet', 'Save')} primary busy={saving} pendingWidth={138} onPress={save} disabled={saving} />
               </View>
             </MotionReveal>
           ) : active ? (
@@ -318,23 +329,23 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
                 <TimerFace targetMs={active.targetMs} compact={width < 400} active={isActive} />
                 <View style={styles.wrap}>
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />
-                  <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { setError(null); setDeleteId(active.id); }} disabled={saving} />
+                  <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { setFeedback(null); setError(null); setDeleteId(active.id); }} disabled={saving} />
                 </View>
-                {deleteId === active.id && <View style={[styles.confirm, { borderColor: p.borderSubtle }]}>
+                {deleteId === active.id && <MotionReveal duration={155} travel={5} style={[styles.confirm, { borderColor: p.borderSubtle }]}>
                   <Text style={[styles.note, { color: p.ink }]}>{t('Bu geri sayımı silmek istiyor musun?', 'Delete this countdown?')}</Text>
                   <View style={styles.wrap}>
                     <Action label={t('Vazgeç', 'Cancel')} onPress={() => { setDeleteId(null); setError(null); }} disabled={saving} />
-                    <Action label={t('Geri sayımı sil', 'Delete countdown')} icon="delete" disabled={saving}
-                      onPress={() => void persist(events.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); })} />
+                    <Action label={saving ? t('Siliniyor…', 'Deleting…') : t('Geri sayımı sil', 'Delete countdown')} icon="delete" disabled={saving} busy={saving} pendingWidth={156}
+                      onPress={() => void persist(events.filter((it) => it.id !== deleteId), () => { setDeleteId(null); setSelectedId(null); setFeedback('deleted'); })} />
                   </View>
                   {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
-                </View>}
+                </MotionReveal>}
               </MotionReveal>
               {ordered.length > 1 && <View style={styles.state}>
                 <Text style={[styles.kicker, { color: p.inkMuted }]}>{t('DİĞER GERİ SAYIMLAR', 'OTHER COUNTDOWNS')}</Text>
                 {ordered.filter((item) => item.id !== active.id).map((item) => (
                   <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={item.title}
-                    disabled={saving} onPress={() => { setSelectedId(item.id); setDeleteId(null); setError(null); }}
+                    disabled={saving} onPress={() => { setFeedback(null); setSelectedId(item.id); setDeleteId(null); setError(null); }}
                     style={({ pressed }) => [styles.row, panel(p), pressed && { backgroundColor: p.surfaceInteractive }]}>
                     <View style={[styles.rowIcon, { backgroundColor: p.bgSecondary }]}><ChronoHourglassIcon size={19} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} /></View>
                     <View style={styles.titleCopy}>
@@ -385,7 +396,10 @@ const styles = StyleSheet.create({
   unit: { fontFamily: FONTS.ui, fontSize: 12, textAlign: 'center' },
   state: { gap: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  action: { minHeight: 44, paddingHorizontal: 11, paddingVertical: 8, borderWidth: 1, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  actionFrame: { alignSelf: 'flex-start', borderRadius: 8 },
+  actionDisabled: { opacity: 0.58 },
+  action: { minHeight: 44, paddingHorizontal: 11, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  feedback: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 8 },
   actionText: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14, flexShrink: 1 },
   form: { borderWidth: 1, borderRadius: 15, padding: 13, gap: 11 },
   fieldLabel: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14 },

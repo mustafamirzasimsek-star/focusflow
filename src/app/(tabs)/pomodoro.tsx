@@ -19,7 +19,7 @@ import Animated, {
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
+  withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
@@ -43,6 +43,7 @@ import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
 import { TaskPickerModal } from '@/components/pomodoro/TaskPickerModal';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { QuickCaptureSheet } from '@/components/todo/QuickCaptureSheet';
+import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -210,28 +211,18 @@ export default function PomodoroScreen() {
   }, [phase, reducedMotion, phaseIndicator]);
 
   useEffect(() => {
-    if (isRunning) {
-      if (reducedMotion) {
-        cancelAnimation(dialBreath);
-        dialBreath.value = withTiming(0.6, { duration: MOTION_DURATIONS.fast });
-      } else {
-        dialBreath.value = withRepeat(
-          withTiming(1, {
-            duration: 2100,
-            easing: Easing.inOut(Easing.sin),
-          }),
-          -1,
-          true
-        );
-      }
+    cancelAnimation(dialBreath);
+    if (reducedMotion) {
+      dialBreath.set(isRunning ? 0.55 : 0);
+    } else if (isRunning) {
+      dialBreath.set(withSequence(
+        withTiming(1, { duration: 170, easing: Easing.out(Easing.cubic) }),
+        withTiming(0.55, { duration: 280, easing: Easing.out(Easing.cubic) }),
+      ));
     } else {
-      cancelAnimation(dialBreath);
-      dialBreath.value = withTiming(0, { duration: MOTION_DURATIONS.normal });
+      dialBreath.set(withTiming(0, { duration: MOTION_DURATIONS.fast }));
     }
-
-    return () => {
-      cancelAnimation(dialBreath);
-    };
+    return () => cancelAnimation(dialBreath);
   }, [isRunning, reducedMotion, dialBreath]);
 
   useEffect(() => {
@@ -251,7 +242,7 @@ export default function PomodoroScreen() {
       {
         scale: reducedMotion
           ? 1
-          : interpolate(dialBreath.value, [0, 1], [1, 1.012], Extrapolation.CLAMP),
+          : interpolate(dialBreath.value, [0, 0.55, 1], [1, 1, 1.012], Extrapolation.CLAMP),
       },
     ],
   }));
@@ -655,7 +646,7 @@ export default function PomodoroScreen() {
                 <Pressable
                   disabled={isRunning}
                   onPress={handleClockPress}
-                  accessibilityRole="button"
+                  accessibilityRole={isRunning ? 'timer' : 'button'}
                   accessibilityLabel={
                     isRunning
                       ? t(`Kalan süre ${formattedTime}`, `Time remaining ${formattedTime}`)
@@ -995,11 +986,10 @@ export default function PomodoroScreen() {
               ]}
               contentStyle={styles.primaryBtn}
             >
-              {isRunning ? (
-                <PausePixelIcon size={17} color={palette.brand.onPrimary} />
-              ) : (
-                <PlayPixelIcon size={17} color={palette.brand.onPrimary} />
-              )}
+              <MotionReveal key={isRunning ? 'pause' : 'play'} duration={140} travel={3}>
+                {isRunning ? <PausePixelIcon size={17} color={palette.brand.onPrimary} />
+                  : <PlayPixelIcon size={17} color={palette.brand.onPrimary} />}
+              </MotionReveal>
               <Text
                 style={[
                   styles.primaryBtnText,

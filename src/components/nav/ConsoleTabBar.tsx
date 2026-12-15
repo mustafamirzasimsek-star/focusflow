@@ -183,7 +183,7 @@ function ConsoleTabItem({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={isFocused ? { selected: true } : {}}
+      accessibilityState={isFocused ? { selected: true } : {}} aria-current={isFocused ? 'page' : undefined}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={compact && isPomodoro && hasActiveTimerProgress ? formatCountdown(remainingSeconds) : undefined}
       onPress={onPress}

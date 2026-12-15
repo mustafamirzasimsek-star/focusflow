@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE } from '@/theme/tokens';
@@ -19,6 +19,14 @@ export function CountdownCalendar({ selected, onSelect, disabled }: {
   const { lang, t } = useI18n();
   const locale = lang === 'tr' ? 'tr-TR' : 'en-GB';
   const [open, setOpen] = useState(true);
+  const summary = useRef<React.ComponentRef<typeof Pressable>>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => {
+    if (!open && restoreFocus.current) {
+      restoreFocus.current = false;
+      summary.current?.focus?.();
+    }
+  }, [open]);
   const [mode, setMode] = useState<Mode>('days');
   const [year, setYear] = useState(Number(selected.year));
   const [month, setMonth] = useState(Number(selected.month));
@@ -40,6 +48,8 @@ export function CountdownCalendar({ selected, onSelect, disabled }: {
     setMonth(next.getMonth() + 1);
   };
   const chooseDate = (date: LocalDate) => {
+    restoreFocus.current = Platform.OS === 'web' && typeof document !== 'undefined'
+      && !!document.activeElement?.matches(':focus-visible');
     void triggerSelectHaptic(settings.hapticsEnabled);
     onSelect(date); setYear(Number(date.year)); setMonth(Number(date.month)); setMode('days'); setOpen(false);
   };
@@ -64,12 +74,12 @@ export function CountdownCalendar({ selected, onSelect, disabled }: {
 
   return (
     <View style={styles.stack}>
-      <Pressable testID="countdown-date-summary" accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
+      <Pressable ref={summary} testID="countdown-date-summary" accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}
         accessibilityLabel={t(`Takvim: ${full.format(selectedDate)}`, `Calendar: ${full.format(selectedDate)}`)}
         disabled={disabled} onPress={() => { setToday(dateShortcut(Date.now(), 0)); setMode('days'); setOpen(!open); }}
         style={({ pressed }) => [styles.summary, { borderColor: p.borderSubtle, backgroundColor: pressed ? p.surfacePressed : p.bgSecondary }]}>
         <Text style={[styles.summaryText, { color: p.ink }]}>{full.format(selectedDate)}</Text>
-        <Text style={[styles.toggle, { color: p.brand.primary }]}>{open ? '−' : '+'}</Text>
+        <Text style={[styles.toggle, { color: p.brand.primary }]}>{open ? '−' : t('Değiştir', 'Change')}</Text>
       </Pressable>
       {open && <View testID="countdown-calendar" style={[styles.board, { backgroundColor: p.surface, borderColor: p.borderSubtle }]}>
         <View style={styles.header}>
@@ -147,7 +157,7 @@ const styles = StyleSheet.create({
   stack: { gap: 7 },
   summary: { minHeight: 46, borderWidth: 1, borderRadius: 9, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 5 },
   summaryText: { flex: 1, fontSize: 14, fontFamily: FONTS.uiSemiBold, fontWeight: '600' },
-  toggle: { fontSize: 20, textAlign: 'right', width: 22 },
+  toggle: { fontSize: 13, textAlign: 'right', fontFamily: FONTS.uiSemiBold },
   board: { borderWidth: 1, borderRadius: 10, padding: 4 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
   headingButtons: { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'stretch', gap: 2 },
