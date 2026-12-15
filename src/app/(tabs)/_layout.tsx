@@ -286,7 +286,9 @@ const styles = StyleSheet.create({
   tabsHost: {
     flex: 1,
     position: 'relative',
-    overflow: 'hidden',
+    // Web clipping must not create a scroll container. Focusing a moving pane
+    // would otherwise scroll the host horizontally and leave it offset.
+    overflow: (Platform.OS === 'web' ? 'clip' : 'hidden') as 'hidden',
   },
   pagerTrack: {
     flex: 1,
