@@ -47,6 +47,8 @@ Try Butino directly in your browser without cloning or installing anything:
 > [!NOTE]
 > **Privacy & Demo Mode:** Tasks, timers and focus history stay in your browser; signing out does not clear these records. When optional web accounts are enabled, Supabase handles email sign-in and stores account profiles. Using an account does not upload your tasks or focus history. See [web account privacy](docs/web-account-privacy.md). For the best touch experience, open the demo on a phone or use **Expo Go** in Option 2.
 
+> **New in the 1.1 release candidate:** A swipe-first 2048 break game, a new Buti onboarding finale, and starter tasks that follow the selected language. When email accounts are enabled, use **Profile** to register, sign in, or reset your password.
+
 #### Option 2: Run Locally from Source (Mobile & Web)
 
 ```bash
@@ -158,6 +160,8 @@ Aynı zamanda UI-thread parmak takipli kaydırma jestleri, ek paketsiz `EN`/`TR`
 
 > [!NOTE]
 > **Gizlilik ve Demo Modu:** Görevler, sayaçlar ve odak geçmişi tarayıcında kalır; çıkış yapmak bu kayıtları silmez. İsteğe bağlı web hesapları açıldığında e-postayla girişi ve hesap profillerini Supabase yönetir. Giriş yapmak görevlerini veya odak geçmişini buluta yüklemez. [Web hesapları ve gizlilik](docs/web-account-privacy.md). En iyi dokunmatik deneyim için demoyu telefonda aç veya Seçenek 2 ile **Expo Go** kullan.
+
+> **1.1 sürüm adayındaki yenilikler:** Kaydırarak oynanan 2048 mola oyunu, Buti’nin yeni tanıtım finali ve dil seçimine uyan hazır görevler. E-posta hesapları açıldığında **Profil** üzerinden kayıt olabilir, giriş yapabilir veya şifreni yenileyebilirsin.
 
 #### Seçenek 2: Kaynak Koddan Yerelde Çalıştırma (Mobil & Web)
 

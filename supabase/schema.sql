@@ -142,3 +142,14 @@ drop policy if exists pomodoro_sessions_delete_own on public.pomodoro_sessions;
 create policy pomodoro_sessions_delete_own on public.pomodoro_sessions
   for delete to authenticated
   using ((select auth.uid()) = user_id);
+
+
+-- 6. Least-privilege API grants --------------------------------------------------
+revoke all privileges on table public.profiles, public.todos, public.pomodoro_sessions
+  from public, anon, authenticated;
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, update, delete on table public.todos to authenticated;
+grant select, insert, delete on table public.pomodoro_sessions to authenticated;
+
+-- The trigger runs internally; API callers cannot run its definer function.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
