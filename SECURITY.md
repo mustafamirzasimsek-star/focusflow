@@ -20,6 +20,6 @@ Please include:
 
 ## Security Model Notes
 
-- The live web demo runs strictly in local browser storage (`localStorage`) with zero backend credentials.
+- The web demo keeps tasks and focus records in browser storage. Optional email accounts use a separate Supabase project with a public browser key and per-user access policies. See [web account privacy](docs/web-account-privacy.md).
 - Self-hosted Supabase deployments rely on `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` only, backed by strict PostgreSQL Row Level Security (`auth.uid() = user_id` / `id`) defined in `supabase/schema.sql`.
 - Never place Supabase `service_role` keys in client code or `EXPO_PUBLIC_*` variables.

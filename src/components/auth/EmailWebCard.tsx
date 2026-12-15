@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
@@ -107,6 +107,10 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         </Pressable>
         {mode === 'login' ? <Pressable accessibilityRole="button" onPress={() => changeMode('reset')} disabled={busy}>
           <Text style={{ color: palette.brand.primary }}>{t('Şifremi unuttum', 'Forgot password')}</Text>
+        </Pressable> : null}
+        {mode === 'register' ? <Pressable accessibilityRole="link"
+          onPress={() => void Linking.openURL('https://github.com/mustafamirzasimsek/focusflow/blob/main/docs/web-account-privacy.md').catch(() => undefined)}>
+          <Text style={{ color: palette.brand.primary }}>{t('Hesap ve gizlilik', 'Accounts and privacy')}</Text>
         </Pressable> : null}
         <Text style={{ color: palette.inkMuted }}>
           {t('Hesap isteğe bağlıdır. Görevler ve odak geçmişi bu tarayıcıda kalır; giriş yapınca buluta yüklenmez.',
