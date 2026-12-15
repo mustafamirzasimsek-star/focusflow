@@ -1,7 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { translateText } from '@/i18n/core';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { emailWebAccounts, emailWebRedirect, isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/theme/ThemeContext';
 import type { AvatarPresetId, UserProfile } from '@/types/auth';
 import { translateAuthErrorTr } from '@/utils/syncHelpers';
@@ -18,6 +18,9 @@ interface AuthContextValue {
   profile: UserProfile | null;
   authLoading: boolean;
   profileLoading: boolean;
+  recoveringPassword: boolean;
+  requestPasswordReset: (email: string) => Promise<AuthActionResult>;
+  finishPasswordReset: (password: string) => Promise<AuthActionResult>;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signUp: (email: string, password: string, displayName: string) => Promise<AuthActionResult>;
   signOut: () => Promise<void>;
@@ -40,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [recoveryUserId, setRecoveryUserId] = useState<string | null>(null);
   const userId = session?.user?.id ?? null;
 
   const loadProfile = useCallback(async (userId: string) => {
@@ -93,8 +97,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (emailWebAccounts && event === 'PASSWORD_RECOVERY') {
+        setRecoveryUserId(nextSession?.user?.id ?? null);
+      } else if (event === 'SIGNED_OUT') {
+        setRecoveryUserId(null);
+      }
       setSession(nextSession ?? null);
       setAuthLoading(false);
       if (nextSession?.user?.id) {
@@ -150,6 +159,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: email.trim(),
         password,
         options: {
+          ...(emailWebAccounts ? { emailRedirectTo: emailWebRedirect } : {}),
           data: {
             display_name: displayName.trim(),
           },
@@ -165,6 +175,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     [lang]
   );
+
+  const requestPasswordReset = useCallback(async (email: string): Promise<AuthActionResult> => {
+    if (!emailWebAccounts || !supabase) return { ok: false };
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: emailWebRedirect });
+      // Do not disclose which addresses are registered.
+      if (error && (error.status === 429 || (error.status ?? 0) >= 500)) {
+        return { ok: false, error: translateText(lang, 'Şu anda e-posta gönderilemiyor. Daha sonra tekrar dene.', 'Cannot send email right now. Try again later.') };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: translateText(lang, 'Bağlantıyı kontrol et ve tekrar dene.', 'Check your connection and try again.') };
+    }
+  }, [lang]);
+
+  const finishPasswordReset = useCallback(async (password: string): Promise<AuthActionResult> => {
+    if (!emailWebAccounts || !supabase || !userId || recoveryUserId !== userId || password.length < 12) {
+      return { ok: false };
+    }
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.user.id !== recoveryUserId) return { ok: false };
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+      setRecoveryUserId(null);
+      return { ok: true };
+    } catch {
+      return { ok: false };
+    }
+  }, [lang, recoveryUserId, userId]);
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
@@ -229,9 +269,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       session,
       user: session?.user ?? null,
-      profile,
+      profile: profile?.id === userId ? profile : null,
       authLoading,
       profileLoading,
+      recoveringPassword: !!userId && recoveryUserId === userId,
+      requestPasswordReset,
+      finishPasswordReset,
       signIn,
       signUp,
       signOut,
@@ -243,6 +286,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profile,
       authLoading,
       profileLoading,
+      recoveryUserId,
+      userId,
+      requestPasswordReset,
+      finishPasswordReset,
       signIn,
       signUp,
       signOut,

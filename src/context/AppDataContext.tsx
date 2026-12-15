@@ -12,7 +12,7 @@ import type { CompletedSessionSummary } from '@/components/pomodoro/FocusComplet
 import type { ToastState } from '@/components/ui/SaveToast';
 import { useAuth } from '@/context/AuthContext';
 import { translateText } from '@/i18n/core';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { emailWebAccounts, isSupabaseConfigured } from '@/lib/supabase';
 import {
   deleteCloudTodo,
   deleteCompletedCloudTodos,
@@ -148,7 +148,7 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useAppTheme();
   const { user } = useAuth();
-  const userId = user?.id ?? null;
+  const userId = emailWebAccounts ? null : user?.id ?? null;
 
   // --- Todo state ---
   const [todos, setTodos] = useState<TodoItem[]>([]);
@@ -234,7 +234,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   // Keep the offline web timer in this tab without touching account sync.
   useEffect(() => {
-    if (Platform.OS !== 'web' || isSupabaseConfigured || typeof window === 'undefined') return;
+    if (Platform.OS !== 'web' || (isSupabaseConfigured && !emailWebAccounts) || typeof window === 'undefined') return;
     let active = true;
     // Restore after mount so the first render matches the static web export.
     queueMicrotask(() => {

@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { EmailWebCard } from '@/components/auth/EmailWebCard';
+import { emailWebAccounts, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthTerminalCard } from '@/components/auth/AuthTerminalCard';
 import {
   LogoutPixelIcon,
@@ -81,7 +83,7 @@ function renderAvatarIcon(
 export default function ProfileScreen() {
   const { palette, settings, themeProgress, toggleThemeMode } = useAppTheme();
   const { lang, t } = useI18n();
-  const { user, profile, authLoading, signOut, updateProfile } = useAuth();
+  const { user, profile, authLoading, signOut, updateProfile, recoveringPassword } = useAuth();
   const { isPro, tier, activatedAt, openPaywall } = useSubscription();
   const {
     stats,
@@ -551,6 +553,8 @@ export default function ProfileScreen() {
           >
             <ActivityIndicator size="small" color={palette.brand.primary} />
           </View>
+        ) : recoveringPassword ? (
+          <EmailWebCard recovery />
         ) : !user ? (
           <View style={styles.signedOutStack}>
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
@@ -560,7 +564,7 @@ export default function ProfileScreen() {
               entries={sessionLog}
               dailyGoalMinutes={dailyGoal * 25}
             />
-            <AuthTerminalCard />
+            {emailWebAccounts ? <EmailWebCard /> : (Platform.OS !== 'web' || isSupabaseConfigured) ? <AuthTerminalCard /> : null}
           </View>
         ) : (
           <View style={styles.dashboard}>
@@ -1040,7 +1044,7 @@ export default function ProfileScreen() {
 
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
-              <View style={[styles.flexBtn, shadows.card]}>
+              {!emailWebAccounts ? <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton
                   accessibilityRole="button"
                   accessibilityLabel={t('Verileri bulutla eşitle', 'Sync data with cloud')}
@@ -1062,7 +1066,7 @@ export default function ProfileScreen() {
                     {syncingManual ? t('Eşitleniyor...', 'Syncing...') : t('Bulutu Eşitle', 'Sync Cloud')}
                   </Text>
                 </BevelButton>
-              </View>
+              </View> : null}
 
               <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton
