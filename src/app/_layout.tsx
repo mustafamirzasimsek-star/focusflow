@@ -25,7 +25,6 @@ import { AuthProvider } from '@/context/AuthContext';
 import { OnboardingProvider } from '@/context/OnboardingContext';
 import { SubscriptionProvider, useSubscription } from '@/context/SubscriptionContext';
 import { ThemeProvider, useAppTheme } from '@/theme/ThemeContext';
-import { useMotionPreference } from '@/theme/motion';
 import { PALETTES } from '@/theme/tokens';
 import { isProThemeMode } from '@/types/todo';
 import { releaseSoundEffects } from '@/utils/soundEffects';
@@ -34,7 +33,6 @@ void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootShell() {
   const { palette, settings, settingsLoaded, setThemeMode, themeProgress } = useAppTheme();
-  const { reducedMotion } = useMotionPreference();
   const { isHydrated: subscriptionHydrated, isPro } = useSubscription();
 
   useEffect(() => {
@@ -69,7 +67,6 @@ function RootShell() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="countdown" options={{ animation: reducedMotion ? 'none' : 'slide_from_right' }} />
       </Stack>
       <OnboardingStoryModal />
       <PaywallModal />

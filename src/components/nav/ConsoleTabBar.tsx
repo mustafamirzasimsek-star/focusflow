@@ -4,6 +4,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, {
@@ -18,6 +19,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import {
+  ChronoHourglassIcon,
   MemoryCardIcon,
   ProfilePixelIcon,
   TimerPixelIcon,
@@ -71,6 +73,14 @@ const TAB_ITEMS = [
     a11yEn: 'Focus tab',
   },
   {
+    key: 'countdown',
+    routeName: 'countdown',
+    labelTr: 'Geri Sayım',
+    labelEn: 'Countdowns',
+    a11yTr: 'Geri Sayım sekmesi',
+    a11yEn: 'Countdowns tab',
+  },
+  {
     key: 'profile',
     routeName: 'profile',
     labelTr: 'Profil',
@@ -88,6 +98,7 @@ interface ConsoleTabItemProps {
   palette: Palette;
   reducedMotion: boolean;
   activeTaskCount: number;
+  compact: boolean;
   hasActiveTimerProgress: boolean;
   isRunning: boolean;
   remainingSeconds: number;
@@ -104,6 +115,7 @@ function ConsoleTabItem({
   palette,
   reducedMotion,
   activeTaskCount,
+  compact,
   hasActiveTimerProgress,
   isRunning,
   remainingSeconds,
@@ -113,6 +125,8 @@ function ConsoleTabItem({
 }: ConsoleTabItemProps) {
   const isPomodoro = routeName === 'pomodoro';
   const isProfile = routeName === 'profile';
+  const isCountdown = routeName === 'countdown';
+  const isTasks = routeName === 'index';
 
   const iconScale = useSharedValue(isFocused ? 1.03 : 1);
   const focusProgress = useSharedValue(isFocused ? 1 : 0);
@@ -171,6 +185,7 @@ function ConsoleTabItem({
       accessibilityRole="button"
       accessibilityState={isFocused ? { selected: true } : {}}
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={compact && isPomodoro && hasActiveTimerProgress ? formatCountdown(remainingSeconds) : undefined}
       onPress={onPress}
       onPressIn={() => {
         pressProgress.set(
@@ -186,12 +201,14 @@ function ConsoleTabItem({
             : withSpring(0, MOTION_SPRINGS.tactile)
         );
       }}
-      style={styles.tabButton}
+      style={[styles.tabButton, compact && styles.compactButton]}
     >
-      <Animated.View style={[styles.tabContent, contentAnimatedStyle]}>
+      <Animated.View style={[styles.tabContent, compact && styles.compactContent, contentAnimatedStyle]}>
         <Animated.View style={iconAnimatedStyle}>
           {isPomodoro ? (
             <TimerPixelIcon size={17} color={iconColor} />
+          ) : isCountdown ? (
+            <ChronoHourglassIcon size={17} primaryColor={iconColor} accentColor={iconColor} running={false} />
           ) : isProfile ? (
             <ProfilePixelIcon size={17} color={iconColor} />
           ) : (
@@ -203,6 +220,7 @@ function ConsoleTabItem({
           numberOfLines={1}
           style={[
             styles.tabLabel,
+            compact && styles.compactLabel,
             {
               color: isFocused ? palette.ink : palette.inkMuted,
               fontFamily: isFocused ? FONTS.uiBold : FONTS.uiMedium,
@@ -213,7 +231,7 @@ function ConsoleTabItem({
           {label}
         </Text>
 
-        {!isPomodoro && !isProfile && activeTaskCount > 0 ? (
+        {isTasks && !compact && activeTaskCount > 0 ? (
           <View
             style={[
               styles.badgePill,
@@ -242,7 +260,7 @@ function ConsoleTabItem({
           </View>
         ) : null}
 
-        {isPomodoro && hasActiveTimerProgress ? (
+        {isPomodoro && hasActiveTimerProgress && !compact ? (
           <View
             style={[
               styles.badgePill,
@@ -272,10 +290,14 @@ function ConsoleTabItem({
           </View>
         ) : null}
 
+        {compact && isPomodoro && hasActiveTimerProgress && (
+          <View pointerEvents="none" style={[styles.compactLed, { backgroundColor: isRunning ? palette.warning : palette.brand.primary }]} />
+        )}
         {isProfile && hasUser ? (
           <View
             style={[
               styles.statusLed,
+              compact && styles.compactLed,
               {
                 backgroundColor:
                   syncStatus === 'error'
@@ -293,7 +315,7 @@ function ConsoleTabItem({
 }
 
 /**
- * Butino başparmak bölgesi için Grafit Premium 3 sekmeli alt bar (Liste · Odak · Profil).
+ * Butino'nun dört ana ekranını başparmak bölgesinde tutan alt menü.
  */
 export function ConsoleTabBar({
   activeIndex,
@@ -309,6 +331,7 @@ export function ConsoleTabBar({
     useAppData();
 
   const tabCount = TAB_ITEMS.length;
+  const compact = useWindowDimensions().width < 515;
   const tabWidthSV = useSharedValue(0);
 
   const handleTrackLayout = (event: LayoutChangeEvent) => {
@@ -425,6 +448,7 @@ export function ConsoleTabBar({
                 palette={palette}
                 reducedMotion={reducedMotion}
                 activeTaskCount={stats.activeCount}
+                compact={compact}
                 hasActiveTimerProgress={hasActiveTimerProgress}
                 isRunning={isRunning}
                 remainingSeconds={remainingSeconds}
@@ -489,6 +513,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  compactButton: { paddingHorizontal: 2 },
+  compactContent: { flexDirection: 'column', gap: 3, width: '100%' },
+  compactLabel: { fontSize: 11.5, letterSpacing: 0, maxWidth: '100%' },
+  compactLed: { position: 'absolute', width: 6, height: 6, borderRadius: 3, top: 1, right: 7 },
   tabLabel: {
     fontSize: 12.5,
     letterSpacing: 0.1,

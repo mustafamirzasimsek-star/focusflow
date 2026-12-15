@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedScrollHandler,
@@ -11,7 +11,7 @@ import Animated, {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConsoleHeader } from '@/components/hud/ConsoleHeader';
 import { SlotFilterBar } from '@/components/hud/SlotFilterBar';
-import { ChronoHourglassIcon, PlusPixelIcon } from '@/components/icons/RetroIcons';
+import { PlusPixelIcon } from '@/components/icons/RetroIcons';
 import { TaskModal } from '@/components/todo/TaskModal';
 import { TodoItemCard } from '@/components/todo/TodoItemCard';
 import { BevelButton } from '@/components/ui/BevelBox';
@@ -21,7 +21,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_DURATIONS } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, PALETTES, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { PALETTES, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import type { CategoryId, SortOrder, StatusFilter, TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
@@ -160,20 +160,6 @@ export default function TodoTabScreen() {
             }}
             onOpenSettings={openSettings}
           />
-
-          {!searchOpen && <Pressable accessibilityRole="button"
-            accessibilityLabel={t('Geri Sayım ekranını aç', 'Open countdowns')}
-            onPress={() => router.push('/countdown')}
-            style={({ pressed }) => [styles.countdownShortcut, {
-              borderColor: palette.borderSubtle,
-              backgroundColor: pressed ? palette.surfaceInteractive : palette.surface,
-            }]}>
-            <View style={[styles.countdownIcon, { backgroundColor: palette.brand.primarySoft }]}>
-              <ChronoHourglassIcon size={17} primaryColor={palette.brand.primary} accentColor={palette.brand.primary} running={false} />
-            </View>
-            <Text style={[styles.countdownLabel, { color: palette.ink }]}>{t('Geri Sayım', 'Countdowns')}</Text>
-            <Text style={[styles.countdownMeta, { color: palette.inkMuted }]}>{t('Sınav · Teslim · Etkinlik', 'Exam · Deadline · Event')}</Text>
-          </Pressable>}
 
           <SlotFilterBar
             searchOpen={searchOpen}
@@ -318,11 +304,6 @@ export default function TodoTabScreen() {
 }
 
 const styles = StyleSheet.create({
-  countdownShortcut: { marginHorizontal: 12, marginBottom: 5, minHeight: 44, borderWidth: 1,
-    borderRadius: 8, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 7, gap: 7 },
-  countdownIcon: { width: 28, height: 28, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
-  countdownLabel: { fontFamily: FONTS.uiBold, fontWeight: '700', fontSize: 14, flex: 1 },
-  countdownMeta: { fontFamily: FONTS.ui, fontSize: 12, flexShrink: 1 },
   safeArea: {
     flex: 1,
   },

@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 
 ### Added
-- **Countdowns:** A dedicated, offline screen for exams, deadlines, and custom events with a local date and time down to the second. Add, edit, or delete multiple countdowns.
+- **Countdowns:** A dedicated, offline bottom tab for exams, deadlines, and custom events with a local date and time down to the second. Add, edit, or delete multiple countdowns.
 - **Web accounts:** Optional email/password registration, confirmation, sign-in, sign-out, and password reset. Guest mode stays available. Accounts are disabled until explicitly enabled for a deployment.
 - **2048 break game:** A swipe-first mini-game opened from the four-tile icon beside the Focus controls. Moves, merges, and new tiles animate, with a reduced-motion option. Best scores are local, and the game does not stop the focus timer.
 - **Buti's onboarding finale:** A seventh scene with a clear first-focus prompt and a single primary action.

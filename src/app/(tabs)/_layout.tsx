@@ -31,16 +31,18 @@ import {
 import { useAppTheme } from '@/theme/ThemeContext';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
+import CountdownScreen from './countdown';
 import TodoListScreen from './index';
 import PomodoroScreen from './pomodoro';
 import ProfileScreen from './profile';
 
-const TAB_COUNT = 3;
-const TAB_ROUTES = ['/(tabs)', '/(tabs)/pomodoro', '/(tabs)/profile'] as const;
+const TAB_ROUTES = ['/(tabs)', '/(tabs)/pomodoro', '/(tabs)/countdown', '/(tabs)/profile'] as const;
+const TAB_COUNT = TAB_ROUTES.length;
 
 function pathnameToTabIndex(pathname: string): number {
   if (pathname === '/pomodoro' || pathname.startsWith('/pomodoro')) return 1;
-  if (pathname === '/profile' || pathname.startsWith('/profile')) return 2;
+  if (pathname === '/countdown') return 2;
+  if (pathname === '/profile') return 3;
   return 0;
 }
 
@@ -262,6 +264,9 @@ export default function TabsLayout() {
               <PomodoroScreen />
             </MotionPane>
             <MotionPane index={2} width={pageWidth} progress={pagerProgress} active={routeIndex === 2}>
+              <CountdownScreen isActive={routeIndex === 2} />
+            </MotionPane>
+            <MotionPane index={3} width={pageWidth} progress={pagerProgress} active={routeIndex === 3}>
               <ProfileScreen />
             </MotionPane>
           </Animated.View>

@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -27,9 +26,10 @@ const names: Record<ClockField, [string, string]> = {
 const holders: Record<ClockField, string> = { day: '01', month: '01', year: '2027', hour: '09', minute: '00', second: '00' };
 const panel = (p: Palette) => ({ backgroundColor: p.surface, borderColor: p.borderSubtle });
 
-function useDeviceClock() {
+function useDeviceClock(active: boolean) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000) * 1000);
   useEffect(() => {
+    if (!active) return;
     const refresh = () => setNow(Math.floor(Date.now() / 1000) * 1000);
     const interval = setInterval(refresh, 250);
     // Use the OS clock again on return from a suspended page or app.
@@ -46,13 +46,13 @@ function useDeviceClock() {
         document.removeEventListener('visibilitychange', refresh);
       }
     };
-  }, []);
+  }, [active]);
   // Sample frequently to avoid interval drift, but render only when the second changes.
   return now;
 }
 
-function TimerFace({ targetMs, compact }: { targetMs: number; compact: boolean }) {
-  const now = useDeviceClock();
+function TimerFace({ targetMs, compact, active }: { targetMs: number; compact: boolean; active: boolean }) {
+  const now = useDeviceClock(active);
   const { palette: p } = useAppTheme();
   const { t } = useI18n();
   const values = countdownParts(targetMs, now);
@@ -103,8 +103,7 @@ function Action({ label, onPress, primary, disabled, icon }: ActionProps) {
   );
 }
 
-export default function CountdownScreen() {
-  const router = useRouter();
+export default function CountdownScreen({ isActive = true }: { isActive?: boolean }) {
   const { palette: p } = useAppTheme();
   const { lang, t } = useI18n();
   const { width } = useWindowDimensions();
@@ -163,12 +162,6 @@ export default function CountdownScreen() {
     setDraft({ id: item.id, title: item.title, kind: item.kind, clock: clockFieldsFor(item.targetMs) });
   };
   const cancel = () => { setDraft(null); setError(null); };
-  const goBack = () => {
-    if (busy.current) return;
-    if (draft) { cancel(); return; }
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)');
-  };
 
   const persist = async (next: CountdownEvent[], after: () => void) => {
     if (busy.current || loadError) return;
@@ -219,14 +212,16 @@ export default function CountdownScreen() {
   );
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: p.bg }]}>
+    <SafeAreaView edges={['top']} style={[styles.safe, { backgroundColor: p.bg }]}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
         <View style={[styles.top, { borderBottomColor: p.borderSubtle }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={t('Geri dön', 'Go back')}
-            onPress={goBack} disabled={saving}
+          {draft ? <Pressable accessibilityRole="button" accessibilityLabel={t('Düzenleyiciyi kapat', 'Close editor')}
+            onPress={cancel} disabled={saving}
             style={({ pressed }) => [styles.back, panel(p), pressed && { backgroundColor: p.surfaceInteractive }]}>
             <Text style={[styles.backText, { color: p.ink }]}>‹</Text>
-          </Pressable>
+          </Pressable> : <View style={[styles.back, panel(p)]}>
+            <ChronoHourglassIcon size={21} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
+          </View>}
           <Text style={[styles.kicker, { color: p.inkMuted, flex: 1 }]}>BUTINO / {width <= 350 ? t('ZAMAN', 'TIME') : t('ZAMAN MODÜLÜ', 'TIME MODULE')}</Text>
           <View style={[styles.status, { backgroundColor: p.success }]} />
           <Text style={[styles.small, { color: p.inkMuted }]}>{t('Çevrimdışı', 'Offline')}</Text>
@@ -291,7 +286,7 @@ export default function CountdownScreen() {
                   <Text style={[styles.small, { color: p.inkMuted }]}>{fmt(active.targetMs)}</Text>
                 </View>
                 <Text accessibilityRole="header" style={[styles.eventTitle, { color: p.ink }]}>{active.title}</Text>
-                <TimerFace targetMs={active.targetMs} compact={width < 400} />
+                <TimerFace targetMs={active.targetMs} compact={width < 400} active={isActive} />
                 <View style={styles.wrap}>
                   <Action label={t('Düzenle', 'Edit')} icon="edit" onPress={() => openEdit(active)} disabled={saving} />
                   <Action label={t('Sil', 'Delete')} icon="delete" onPress={() => { setError(null); setDeleteId(active.id); }} disabled={saving} />
