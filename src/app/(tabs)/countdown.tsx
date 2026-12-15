@@ -3,27 +3,27 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChronoHourglassIcon, EditPixelIcon, PlusPixelIcon, TrashPixelIcon } from '@/components/icons/RetroIcons';
+import { CountdownCalendar } from '@/components/countdown/CountdownCalendar';
 import { MotionReveal } from '@/components/ui/MotionReveal';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, THEME_SHADOWS, type Palette } from '@/theme/tokens';
 import {
-  clockFieldsFor, countdownParts, COUNTDOWN_KINDS, dateShortcut, localTargetMs, readCountdowns, sortCountdowns,
-  type ClockField, type ClockFields, type CountdownEvent, type CountdownKind,
+  clockFieldsFor, countdownMinuteParts, COUNTDOWN_KINDS, dateShortcut, minuteTargetMs, readCountdowns, sortCountdowns, to24Hour,
+  type ClockFields, type CountdownEvent, type CountdownKind,
 } from '@/utils/countdown';
 
 const STORAGE_KEY = '@butino/countdowns_v1';
 type Draft = { id?: string; title: string; kind: CountdownKind; clock: ClockFields };
-const dateOrder: readonly ClockField[] = ['day', 'month', 'year'];
-const timeOrder: readonly ClockField[] = ['hour', 'minute', 'second'];
+type TimeField = 'hour' | 'minute';
+const timeOrder: readonly TimeField[] = ['hour', 'minute'];
 const kindNames: Record<CountdownKind, [string, string]> = {
   exam: ['Sınav', 'Exam'], deadline: ['Teslim', 'Deadline'], event: ['Etkinlik', 'Event'], other: ['Diğer', 'Other'],
 };
-const names: Record<ClockField, [string, string]> = {
-  day: ['Gün', 'Day'], month: ['Ay', 'Month'], year: ['Yıl', 'Year'],
-  hour: ['Saat', 'Hour'], minute: ['Dakika', 'Minute'], second: ['Saniye', 'Second'],
-};
-const holders: Record<ClockField, string> = { day: '01', month: '01', year: '2027', hour: '09', minute: '00', second: '00' };
+const names: Record<TimeField, [string, string]> = { hour: ['Saat', 'Hour'], minute: ['Dakika', 'Minute'] };
+function to12(hour: string): string {
+  return /^(?:[01]?\d|2[0-3])$/.test(hour) ? String(Number(hour) % 12 || 12).padStart(2, '0') : '';
+}
 const panel = (p: Palette) => ({ backgroundColor: p.surface, borderColor: p.borderSubtle });
 
 function useDeviceClock(active: boolean) {
@@ -55,10 +55,10 @@ function TimerFace({ targetMs, compact, active }: { targetMs: number; compact: b
   const now = useDeviceClock(active);
   const { palette: p } = useAppTheme();
   const { t } = useI18n();
-  const values = countdownParts(targetMs, now);
+  const values = countdownMinuteParts(targetMs, now);
   const units = [
     ['days', t('Gün', 'Days')], ['hours', t('Saat', 'Hours')],
-    ['minutes', t('Dakika', 'Minutes')], ['seconds', t('Saniye', 'Seconds')],
+    ['minutes', t('Dakika', 'Minutes')],
   ] as const;
   return (
     <>
@@ -114,6 +114,8 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [is12h, setIs12h] = useState(false);
+  const [period, setPeriod] = useState<'AM' | 'PM'>('AM');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<'title' | 'date' | 'past' | 'storage' | null>(null);
@@ -148,20 +150,31 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
   const ordered = useMemo(() => sortCountdowns(events, sortTime), [events, sortTime]);
   const active = events.find((item) => item.id === selectedId) ?? ordered[0];
   const fmt = (ms: number) => new Intl.DateTimeFormat(lang === 'tr' ? 'tr-TR' : 'en-GB', {
-    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: is12h,
   }).format(ms);
 
   const openNew = () => {
     setError(null);
     setDeleteId(null);
+    setPeriod('AM');
     setDraft({ title: '', kind: 'exam', clock: { ...dateShortcut(Date.now(), 1), hour: '09', minute: '00', second: '00' } });
   };
   const openEdit = (item: CountdownEvent) => {
     setError(null);
     setDeleteId(null);
-    setDraft({ id: item.id, title: item.title, kind: item.kind, clock: clockFieldsFor(item.targetMs) });
+    const clock = clockFieldsFor(item.targetMs);
+    setPeriod(Number(clock.hour) >= 12 ? 'PM' : 'AM');
+    setDraft({ id: item.id, title: item.title, kind: item.kind, clock: is12h ? { ...clock, hour: to12(clock.hour) } : clock });
   };
   const cancel = () => { setDraft(null); setError(null); };
+  const changeFormat = (use12h: boolean) => {
+    if (use12h === is12h || !draft) return;
+    if (use12h) setPeriod(Number(draft.clock.hour) >= 12 ? 'PM' : 'AM');
+    const hour = use12h ? to12(draft.clock.hour) : to24Hour(draft.clock.hour, period) ?? '';
+    setError(null);
+    setDraft({ ...draft, clock: { ...draft.clock, hour } });
+    setIs12h(use12h);
+  };
 
   const persist = async (next: CountdownEvent[], after: () => void) => {
     if (busy.current || loadError) return;
@@ -184,9 +197,11 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
     if (!draft) return;
     const title = draft.title.trim();
     if (!title) { setError('title'); return; }
-    const targetMs = localTargetMs(draft.clock);
+    const before = events.find((it) => it.id === draft.id)?.targetMs;
+    const hour = is12h ? to24Hour(draft.clock.hour, period) : draft.clock.hour;
+    const targetMs = hour === null ? null : minuteTargetMs({ ...draft.clock, hour }, before);
     if (targetMs === null) { setError('date'); return; }
-    if (targetMs <= Date.now() && events.find((it) => it.id === draft.id)?.targetMs !== targetMs) { setError('past'); return; }
+    if (targetMs <= Date.now() && before !== targetMs) { setError('past'); return; }
     const id = draft.id ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const item: CountdownEvent = { id, title, kind: draft.kind, targetMs };
     void persist([...events.filter((it) => it.id !== id), item], () => { setSelectedId(id); setDraft(null); });
@@ -195,17 +210,27 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
     : error === 'date' ? t('Geçerli bir tarih ve saat gir.', 'Enter a valid date and time.')
     : error === 'past' ? t('Gelecekte bir tarih ve saat seç.', 'Choose a date and time in the future.')
     : error === 'storage' ? t('Değişiklik kaydedilemedi. Tekrar dene.', 'The change could not be saved. Please try again.') : null;
-  const renderFields = (order: readonly ClockField[]) => (
+  const toggleChip = (label: string, chosen: boolean, onPress: () => void) => (
+    <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: chosen }} aria-pressed={chosen}
+      disabled={saving} onPress={onPress}
+      style={({ pressed }) => [styles.formatChip, {
+        borderColor: chosen ? p.brand.primaryBorder : p.borderSubtle,
+        backgroundColor: chosen ? p.brand.primarySoft : pressed ? p.surfacePressed : p.surface,
+      }]}>
+      <Text style={[styles.actionText, { color: chosen ? p.brand.primary : p.ink }]}>{label}</Text>
+    </Pressable>
+  );
+  const renderFields = (order: readonly TimeField[]) => (
     <View style={styles.fields}>
       {order.map((key) => (
         <View key={key} style={styles.field}>
           <Text style={[styles.fieldLabel, { color: p.inkMuted }]}>{t(...names[key])}</Text>
           <TextInput testID={`countdown-input-${key}`} accessibilityLabel={t(...names[key])}
-            value={draft?.clock[key] ?? ''} maxLength={key === 'year' ? 4 : 2}
+            value={draft?.clock[key] ?? ''} maxLength={2}
             editable={!saving} inputMode="numeric" keyboardType="number-pad" selectTextOnFocus
             onChangeText={(value) => { setError(null); setDraft((old) => old && ({ ...old, clock: { ...old.clock, [key]: value.replace(/\D/g, '') } })); }}
-            placeholder={holders[key]} placeholderTextColor={p.inkMuted}
-            style={[styles.input, NUMERIC_TEXT_STYLE, { color: p.ink, fontFamily: FONTS.numeric, ...panel(p) }]} />
+            placeholder={key === 'hour' ? '09' : '00'} placeholderTextColor={p.inkMuted}
+            style={[styles.input, styles.timeInput, NUMERIC_TEXT_STYLE, { color: p.ink, fontFamily: FONTS.numericBold, ...panel(p) }]} />
         </View>
       ))}
     </View>
@@ -251,7 +276,7 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
               <View style={styles.wrap}>
                 {COUNTDOWN_KINDS.map((kind) => {
                   const chosen = kind === draft.kind;
-                  return <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: chosen }} disabled={saving}
+                  return <Pressable key={kind} accessibilityRole="button" accessibilityState={{ selected: chosen }} aria-pressed={chosen} disabled={saving}
                     style={[styles.chip, { backgroundColor: chosen ? p.brand.primarySoft : p.surface, borderColor: chosen ? p.brand.primaryBorder : p.borderSubtle }]}
                     onPress={() => setDraft((old) => old && ({ ...old, kind }))}>
                     <Text style={[styles.actionText, { color: chosen ? p.brand.primary : p.ink }]}>{t(...kindNames[kind])}</Text>
@@ -260,14 +285,18 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
               </View>
               <View style={[styles.rule, { backgroundColor: p.divider }]} />
               <Text style={[styles.fieldLabel, { color: p.ink }]}>{t('Hedef tarih', 'Target date')}</Text>
-              <View style={styles.wrap}>
-                {([0, 1] as const).map((days) => <Action key={days}
-                  label={days === 0 ? t('Bugün', 'Today') : t('Yarın', 'Tomorrow')} disabled={saving}
-                  onPress={() => { setError(null); setDraft((old) => old && ({ ...old, clock: { ...old.clock, ...dateShortcut(Date.now(), days) } })); }} />)}
+              <CountdownCalendar selected={draft.clock} disabled={saving}
+                onSelect={(date) => { setError(null); setDraft((old) => old && ({ ...old, clock: { ...old.clock, ...date } })); }} />
+              <View style={styles.timeHeader}>
+                <Text style={[styles.fieldLabel, { color: p.ink }]}>{t('Hedef saat', 'Target time')}</Text>
+                <View style={styles.wrap}>
+                  {toggleChip(t('24 saat', '24 hour'), !is12h, () => changeFormat(false))}
+                  {toggleChip('AM/PM', is12h, () => changeFormat(true))}
+                </View>
               </View>
-              {renderFields(dateOrder)}
-              <Text style={[styles.fieldLabel, { color: p.ink }]}>{t('Hedef saat · 24 saat', 'Target time · 24 hour')}</Text>
               {renderFields(timeOrder)}
+              {is12h && <View style={styles.wrap}>{(['AM', 'PM'] as const).map((value) =>
+                toggleChip(value, period === value, () => { setPeriod(value); setError(null); }))}</View>}
               {showError && <Text accessibilityRole="alert" style={[styles.note, { color: p.danger }]}>{showError}</Text>}
               <View style={styles.wrap}>
                 <Action label={t('Vazgeç', 'Cancel')} onPress={cancel} disabled={saving} />
@@ -323,7 +352,7 @@ export default function CountdownScreen({ isActive = true }: { isActive?: boolea
                 <ChronoHourglassIcon size={33} primaryColor={p.brand.primary} accentColor={p.brand.primary} running={false} />
               </View>
               <Text style={[styles.eventTitle, { color: p.ink, textAlign: 'center' }]}>{t('Sırada ne var?', 'What’s coming up?')}</Text>
-              <Text style={[styles.note, { color: p.inkMuted, textAlign: 'center', maxWidth: 300 }]}>{t('Bir ad ve hedef zaman seç. Kalan süreyi saniyesine kadar gör.', 'Give it a name and pick a time. See exactly how long is left.')}</Text>
+              <Text style={[styles.note, { color: p.inkMuted, textAlign: 'center', maxWidth: 300 }]}>{t('Bir ad ve hedef zaman seç. Kalan gün, saat ve dakikayı gör.', 'Give it a name and pick a time. See the days, hours, and minutes left.')}</Text>
               <Action label={t('İlk geri sayımı ekle', 'Add your first countdown')} icon="add" primary onPress={openNew} />
             </MotionReveal>
           )}
@@ -362,8 +391,11 @@ const styles = StyleSheet.create({
   fieldLabel: { fontFamily: FONTS.uiSemiBold, fontWeight: '600', fontSize: 14 },
   field: { flex: 1, minWidth: 0, gap: 5 },
   fields: { flexDirection: 'row', gap: 7 },
+  timeHeader: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
+  timeInput: { fontSize: 22, minHeight: 48 },
+  formatChip: { minHeight: 44, minWidth: 46, justifyContent: 'center', alignItems: 'center', borderRadius: 8, borderWidth: 1, paddingHorizontal: 9 },
   input: { minHeight: 46, borderRadius: 8, borderWidth: 1, paddingHorizontal: 9, fontSize: 16 },
-  chip: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 11, justifyContent: 'center' },
+  chip: { minHeight: 44, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, justifyContent: 'center' },
   rule: { height: 1 },
   confirm: { borderTopWidth: 1, paddingTop: 10, gap: 8 },
   row: { minHeight: 58, padding: 8, gap: 9, borderWidth: 1, borderRadius: 10, flexDirection: 'row', alignItems: 'center' },

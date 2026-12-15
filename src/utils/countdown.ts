@@ -63,3 +63,31 @@ export function readCountdowns(raw: string | null): CountdownEvent[] {
   }
   return events;
 }
+
+export function calendarMonth(year: number, month: number) {
+  const weekday = (new Date(year, month - 1, 1, 12).getDay() + 6) % 7;
+  const length = new Date(year, month, 0, 12).getDate();
+  return Array.from({ length: 42 }, (_, i) => i >= weekday && i < weekday + length ? i - weekday + 1 : null);
+}
+
+export function to24Hour(value: string, period: 'AM' | 'PM'): string | null {
+  if (!/^(?:0?[1-9]|1[0-2])$/.test(value)) return null;
+  return String(Number(value) % 12 + (period === 'PM' ? 12 : 0)).padStart(2, '0');
+}
+
+export function countdownMinuteParts(targetMs: number, now: number) {
+  const remaining = Math.max(0, Math.ceil((targetMs - now) / 60000));
+  return { days: Math.floor(remaining / 1440), hours: Math.floor(remaining / 60) % 24,
+    minutes: remaining % 60, ended: now >= targetMs };
+}
+
+/** New / changed wall times use minute precision. Renaming old events preserves their exact instant. */
+export function minuteTargetMs(clock: ClockFields, previous?: number) {
+  const target = localTargetMs({ ...clock, second: '00' });
+  if (target !== null && previous !== undefined) {
+    const before = clockFieldsFor(previous);
+    const after = clockFieldsFor(target);
+    if ((['year', 'month', 'day', 'hour', 'minute'] as const).every((part) => before[part] === after[part])) return previous;
+  }
+  return target;
+}

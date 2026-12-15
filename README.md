@@ -66,7 +66,7 @@ npx expo start
 
 ### Core Features
 
-- **Countdowns:** Open **Countdowns** from the bottom navigation to name an exam, deadline, or custom event and set a date and time to the second. Events stay on this device; the timer follows the device clock.
+- **Countdowns:** Open **Countdowns** from the bottom navigation to name an exam, deadline, or custom event and select a date from the calendar and enter a time in 24-hour or AM/PM format. Events stay on this device; the timer follows the device clock.
 
 - **Bilingual UI (`EN` / `TR`):** Opens in **English** by default with instant one-tap switching from Onboarding or Settings (zero external i18n dependencies).
 - **Smart Task List (`Tasks` / `Liste`):** Subtasks with progress tracking, category filters (`General`, `Work`, `Personal`, `Urgent`), 3-level priority indicators, `Today` filter, search/sort, and UI-thread swipe gestures (swipe right to complete, swipe left to delete with Undo).
@@ -180,7 +180,7 @@ npx expo start
 
 ### Öne Çıkan Özellikler
 
-- **Geri Sayım:** Alt menüden sınav, teslim veya kendi etkinliğin için saniyesine kadar tarih ve saat belirle. Kayıtlar bu cihazda kalır; sayaç cihazın saatini kullanır.
+- **Geri Sayım:** Alt menüden sınav, teslim veya kendi etkinliğin için takvimden gün seçip 24 saat veya AM/PM biçiminde saat ve dakika belirle. Kayıtlar bu cihazda kalır; sayaç cihazın saatini kullanır.
 
 - **Çift Dil (`EN` / `TR`):** Varsayılan İngilizce açılır; Onboarding üstünden veya Ayarlar'dan tek dokunuşla **Türkçe ↔ English** geçişi yapılabilir.
 - **Akıllı Görev Listesi (`Liste`):** Alt adımlar, kategori/öncelik filtreleri, **`Bugün`** filtresi ve parmak takipli kaydırma jestleri (sağa tamamla, sola Geri Al destekli sil).
