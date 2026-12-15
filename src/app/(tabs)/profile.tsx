@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Platform,
@@ -96,6 +97,21 @@ export default function ProfileScreen() {
     openSettings,
     showToast,
   } = useAppData();
+  const router = useRouter();
+  const callbackParams = useLocalSearchParams();
+  const hasCallbackCode = !!callbackParams.code;
+  const hasCallbackError = !!(callbackParams.error || callbackParams.error_code);
+  useEffect(() => {
+    if (!emailWebAccounts || authLoading || !(hasCallbackCode || hasCallbackError)) return;
+    // Expo Router also retains its initial query params after the Auth SDK
+    // removes the one-time code from window.history.
+    router.replace('/profile');
+    if (hasCallbackError || (hasCallbackCode && !user)) {
+      showToast(t('Bağlantı kullanılamadı. Aynı tarayıcıda yeni bir bağlantı iste.',
+        'The link could not be used. Request a new link in the same browser.'));
+    }
+  }, [authLoading, hasCallbackCode, hasCallbackError, router, showToast, t, user]);
+
   const shadows = THEME_SHADOWS[palette.mode];
 
   const activeDarkBg = palette.isDark ? palette.bg : PALETTES.bios.bg;
@@ -184,8 +200,10 @@ export default function ProfileScreen() {
     setDraftUsername(null);
     setDraftAvatar(null);
     setDraftGoal(null);
-    await signOut();
-    showToast(t('Çıkış yapıldı', 'Signed out'));
+    const didSignOut = await signOut();
+    showToast(didSignOut
+      ? t('Çıkış yapıldı', 'Signed out')
+      : t('Çıkış yapılamadı. Tekrar dene.', 'Could not sign out. Please try again.'));
   };
 
   const goalProgressBlocks = Math.min(

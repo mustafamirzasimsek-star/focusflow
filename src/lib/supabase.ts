@@ -40,3 +40,19 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       },
     })
   : null;
+
+// The SDK can exchange the email link before fonts and the React provider
+// have loaded. Capture its verified event at client creation, not from the URL.
+let capturedRecoveryUserId: string | null = null;
+if (emailWebAccounts && supabase) {
+  supabase.auth.onAuthStateChange((event, session) => {
+    const id = session?.user.id ?? null;
+    if (event === 'PASSWORD_RECOVERY') {
+      capturedRecoveryUserId = id;
+    } else if (event === 'SIGNED_OUT' || (id && id !== capturedRecoveryUserId)) {
+      capturedRecoveryUserId = null;
+    }
+  });
+}
+export const readCapturedRecoveryUserId = () => capturedRecoveryUserId;
+export const clearCapturedRecoveryUserId = () => { capturedRecoveryUserId = null; };

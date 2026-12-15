@@ -99,7 +99,11 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
           {busy ? t('Bekle…', 'Please wait…') : label}
         </Text>
       </BevelButton>
-      {recovery ? <Pressable accessibilityRole="button" onPress={() => void signOut()} disabled={busy}>
+      {recovery ? <Pressable accessibilityRole="button" onPress={() => {
+        void signOut().then((ok) => {
+          if (!ok) warn(t('Çıkış yapılamadı. Tekrar dene.', 'Could not sign out. Please try again.'));
+        });
+      }} disabled={busy}>
         <Text style={{ color: palette.brand.primary }}>{t('Vazgeç ve çıkış yap', 'Cancel and sign out')}</Text>
       </Pressable> : <>
         <Pressable accessibilityRole="button" onPress={() => changeMode(mode === 'login' ? 'register' : 'login')} disabled={busy}>
