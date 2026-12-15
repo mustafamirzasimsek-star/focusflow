@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Game2048Modal } from '@/components/games/Game2048Modal';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Pressable,
@@ -35,6 +36,7 @@ import {
   SettingsPixelIcon,
   SkipPixelIcon,
   ThemeConsoleIcon,
+  TileMergeIcon,
 } from '@/components/icons/RetroIcons';
 import { FocusCompleteModal } from '@/components/pomodoro/FocusCompleteModal';
 import { StopwatchPanel } from '@/components/pomodoro/StopwatchPanel';
@@ -154,6 +156,8 @@ export default function PomodoroScreen() {
 
   const [instrumentMode, setInstrumentMode] = useState<FocusInstrumentMode>('pomodoro');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
+  const closeGame = useCallback(() => setGameOpen(false), []);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [customEditorOpen, setCustomEditorOpen] = useState(false);
   const [customInputText, setCustomInputText] = useState('');
@@ -396,6 +400,7 @@ export default function PomodoroScreen() {
                   BUTINO
                 </Text>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.subtitleTag,
                     { color: palette.inkSubtle, fontFamily: FONTS.monoMedium },
@@ -409,6 +414,17 @@ export default function PomodoroScreen() {
             </View>
 
             <View style={styles.headerActions}>
+              <BevelButton
+                accessibilityRole="button"
+                accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
+                backgroundColor={palette.surface}
+                pressedBackgroundColor={palette.surfaceInteractive}
+                onPress={() => setGameOpen(true)}
+                contentStyle={styles.iconBtn}
+              >
+                <TileMergeIcon size={18} color={palette.ink} accentColor={palette.brand.primary}
+                  accentInk={palette.brand.onPrimary} />
+              </BevelButton>
               <BevelButton
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 backgroundColor={palette.surface}
@@ -1024,6 +1040,8 @@ export default function PomodoroScreen() {
           </Pressable>
         </ScrollView>
 
+        <Game2048Modal visible={gameOpen} onClose={closeGame} />
+
         <TaskPickerModal
           visible={pickerOpen}
           todos={todos}
@@ -1080,6 +1098,8 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   brandRow: {
+    flexShrink: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -1093,6 +1113,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   titleBlock: {
+    flexShrink: 1,
+    minWidth: 0,
     justifyContent: 'center',
     gap: 1,
   },
@@ -1107,6 +1129,7 @@ const styles = StyleSheet.create({
     lineHeight: 13,
   },
   headerActions: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

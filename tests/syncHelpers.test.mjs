@@ -76,4 +76,5 @@ test('translateAuthErrorTr translates common Supabase Auth errors to Turkish', (
   assert.match(translateAuthErrorTr('Email not confirmed'), /doğrulanmamış/i);
   assert.match(translateAuthErrorTr('User already registered'), /zaten/i);
   assert.match(translateAuthErrorTr('Password should be at least 6 characters'), /6 karakter/i);
+  assert.match(translateAuthErrorTr('New password should be different from the old password.'), /eski şifrenden farklı/i);
 });

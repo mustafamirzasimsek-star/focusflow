@@ -1,7 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { translateText } from '@/i18n/core';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { clearCapturedRecoveryUserId, emailWebAccounts, emailWebRedirect, isSupabaseConfigured, readCapturedRecoveryUserId, supabase } from '@/lib/supabase';
 import { useAppTheme } from '@/theme/ThemeContext';
 import type { AvatarPresetId, UserProfile } from '@/types/auth';
 import { translateAuthErrorTr } from '@/utils/syncHelpers';
@@ -10,6 +10,7 @@ interface AuthActionResult {
   ok: boolean;
   error?: string;
   needsEmailConfirmation?: boolean;
+  passwordWasUpdated?: boolean;
 }
 
 interface AuthContextValue {
@@ -18,9 +19,12 @@ interface AuthContextValue {
   profile: UserProfile | null;
   authLoading: boolean;
   profileLoading: boolean;
+  recoveringPassword: boolean;
+  requestPasswordReset: (email: string) => Promise<AuthActionResult>;
+  finishPasswordReset: (password: string) => Promise<AuthActionResult>;
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signUp: (email: string, password: string, displayName: string) => Promise<AuthActionResult>;
-  signOut: () => Promise<void>;
+  signOut: () => Promise<boolean>;
   updateProfile: (patch: {
     display_name?: string | null;
     username?: string | null;
@@ -40,6 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(isSupabaseConfigured);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [recoveryUserId, setRecoveryUserId] = useState<string | null>(readCapturedRecoveryUserId);
   const userId = session?.user?.id ?? null;
 
   const loadProfile = useCallback(async (userId: string) => {
@@ -86,6 +91,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     client.auth.getSession().then(({ data }) => {
       if (!active) return;
+      const recoveredId = readCapturedRecoveryUserId();
+      setRecoveryUserId(recoveredId && recoveredId === data.session?.user.id ? recoveredId : null);
       setSession(data.session ?? null);
       setAuthLoading(false);
       if (data.session?.user?.id) {
@@ -93,8 +100,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
-    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (emailWebAccounts && event === 'PASSWORD_RECOVERY') {
+        setRecoveryUserId(nextSession?.user?.id ?? null);
+      } else if (event === 'SIGNED_OUT') {
+        setRecoveryUserId(null);
+      } else if (nextSession) {
+        const recoveredId = readCapturedRecoveryUserId();
+        setRecoveryUserId(recoveredId && recoveredId === nextSession.user.id ? recoveredId : null);
+      }
       setSession(nextSession ?? null);
       setAuthLoading(false);
       if (nextSession?.user?.id) {
@@ -150,6 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: email.trim(),
         password,
         options: {
+          ...(emailWebAccounts ? { emailRedirectTo: emailWebRedirect } : {}),
           data: {
             display_name: displayName.trim(),
           },
@@ -166,10 +182,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
+  const requestPasswordReset = useCallback(async (email: string): Promise<AuthActionResult> => {
+    if (!emailWebAccounts || !supabase) return { ok: false };
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: emailWebRedirect });
+      // Do not disclose which addresses are registered.
+      if (error && (error.status === 429 || (error.status ?? 0) >= 500)) {
+        return { ok: false, error: translateText(lang, 'Şu anda e-posta gönderilemiyor. Daha sonra tekrar dene.', 'Cannot send email right now. Try again later.') };
+      }
+      return { ok: true };
+    } catch {
+      return { ok: false, error: translateText(lang, 'Bağlantıyı kontrol et ve tekrar dene.', 'Check your connection and try again.') };
+    }
+  }, [lang]);
+
+  const finishPasswordReset = useCallback(async (password: string): Promise<AuthActionResult> => {
+    if (!emailWebAccounts || !supabase || !userId || recoveryUserId !== userId || password.length < 12) {
+      return { ok: false };
+    }
+    const client = supabase;
+    let passwordWasUpdated = false;
+    const loginNotVerified = translateText(lang,
+      'Şifre yenilendi ama giriş doğrulanamadı. Yeni şifrenle giriş ekranından tekrar dene.',
+      'Your password was updated, but sign-in could not be verified. Try signing in with the new password.');
+    try {
+      const { data } = await client.auth.getSession();
+      const account = data.session?.user;
+      if (!account?.email || account.id !== recoveryUserId) return { ok: false };
+      const { error } = await client.auth.updateUser({ password });
+      if (error) return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+
+      // Do not label recovery successful until the actual new password signs in.
+      // Retire the one-time recovery session before creating a regular session.
+      passwordWasUpdated = true;
+      clearCapturedRecoveryUserId();
+      setRecoveryUserId(null);
+      await client.auth.signOut({ scope: 'local' });
+      const verification = await client.auth.signInWithPassword({ email: account.email, password });
+      if (verification.error || verification.data.session?.user.id !== account.id) {
+        return { ok: false, passwordWasUpdated, error: loginNotVerified };
+      }
+      return { ok: true, passwordWasUpdated };
+    } catch {
+      return { ok: false, passwordWasUpdated, ...(passwordWasUpdated ? { error: loginNotVerified } : {}) };
+    }
+  }, [lang, recoveryUserId, userId]);
+
   const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    setProfile(null);
+    if (!supabase) return false;
+    try {
+      const { error } = await supabase.auth.signOut(emailWebAccounts ? { scope: 'local' } : undefined);
+      if (error) {
+        // Some revocation failures still clear the browser's session.
+        const current = await supabase.auth.getSession();
+        if (current.error || current.data.session) return false;
+      }
+      clearCapturedRecoveryUserId();
+      setRecoveryUserId(null);
+      setProfile(null);
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const updateProfile = useCallback(
@@ -229,9 +303,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       session,
       user: session?.user ?? null,
-      profile,
+      profile: profile?.id === userId ? profile : null,
       authLoading,
       profileLoading,
+      recoveringPassword: !!userId && recoveryUserId === userId,
+      requestPasswordReset,
+      finishPasswordReset,
       signIn,
       signUp,
       signOut,
@@ -243,6 +320,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       profile,
       authLoading,
       profileLoading,
+      recoveryUserId,
+      userId,
+      requestPasswordReset,
+      finishPasswordReset,
       signIn,
       signUp,
       signOut,

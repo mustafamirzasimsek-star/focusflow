@@ -5,6 +5,8 @@ import {
   createStarterTodos,
   filterTodos,
   formatRelativeTimeTr,
+  hasCustomizedStarterText,
+  localizeStarterTodo,
   MEMORY_CARD_CAPACITY,
   sortTodos,
 } from '../src/utils/todoHelpers.ts';
@@ -118,4 +120,41 @@ test('formatRelativeTimeTr formats Turkish relative durations cleanly', () => {
   assert.equal(formatRelativeTimeTr(now - 15 * 60_000, now), '15 dk');
   assert.equal(formatRelativeTimeTr(now - 3 * 3_600_000, now), '3 sa');
   assert.equal(formatRelativeTimeTr(now - 2 * 86_400_000, now), '2 gün');
+});
+
+
+test('starter titles, notes and substeps follow both languages without replacing data', () => {
+  const [first, second, third] = createStarterTodos(10000000, 'en');
+  const [firstTr, secondTr, thirdTr] = createStarterTodos(10000000, 'tr');
+  const progressing = {
+    ...second, completed: true, completedAt: 123, pomodoroCount: 4, schedule: 'tomorrow',
+    subtasks: [{ ...second.subtasks[0], done: true }, second.subtasks[1]],
+  };
+  assert.equal(localizeStarterTodo(first, 'tr').title, firstTr.title);
+  assert.equal(localizeStarterTodo(first, 'tr').note, firstTr.note);
+  assert.equal(localizeStarterTodo(third, 'tr').title, thirdTr.title);
+  const translated = localizeStarterTodo(progressing, 'tr');
+  assert.equal(translated.note, secondTr.note);
+  assert.equal(translated.subtasks[0].title, secondTr.subtasks[0].title);
+  assert.deepEqual(translated.subtasks.map((s) => s.done), [true, false]);
+  for (const field of ['id', 'createdAt', 'completedAt', 'completed', 'pomodoroCount', 'schedule']) {
+    assert.equal(translated[field], progressing[field]);
+  }
+  assert.deepEqual(localizeStarterTodo(translated, 'en'), progressing);
+  assert.equal(first.title, 'Explore memory card task slots');
+});
+test('keeps custom starter content and all tasks created by the user', () => {
+  const [first, second] = createStarterTodos(10000000, 'en');
+  const customTitle = { ...first, title: 'Yarın sunum' };
+  const customNote = { ...first, note: 'Ders notlarım' };
+  const customSubtask = { ...second, subtasks: [second.subtasks[0], { ...second.subtasks[1], title: 'My step' }] };
+  const added = { ...first, id: 'own-task' };
+  const optedOut = { ...first, starterTextCustomized: true };
+  for (const todo of [customTitle, customNote, customSubtask, added, optedOut]) {
+    assert.equal(localizeStarterTodo(todo, 'tr'), todo);
+  }
+  assert.equal(hasCustomizedStarterText(first, localizeStarterTodo(first, 'tr'), 'tr'), false);
+  assert.equal(hasCustomizedStarterText(first, customTitle, 'tr'), true);
+  assert.equal(hasCustomizedStarterText(first, first, 'tr'), true);
+  assert.equal(hasCustomizedStarterText(added, customTitle, 'tr'), false);
 });

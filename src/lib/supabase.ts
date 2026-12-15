@@ -1,11 +1,18 @@
+import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+export const emailWebRedirect = 'https://mustafamirzasimsek.github.io/focusflow/profile';
+const wantsFirstPartyEmail = Platform.OS === 'web' && process.env.EXPO_PUBLIC_BUTINO_EMAIL_AUTH === 'true';
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
 
-export const isSupabaseConfigured =
-  supabaseUrl.length > 0 && supabasePublishableKey.length > 0;
+export const emailWebAccounts = wantsFirstPartyEmail &&
+  supabaseUrl === 'https://cxfccpmgdxycfsgsolti.supabase.co' &&
+  supabasePublishableKey.startsWith('sb_publishable_');
+export const isSupabaseConfigured = wantsFirstPartyEmail
+  ? emailWebAccounts
+  : supabaseUrl.length > 0 && supabasePublishableKey.length > 0;
 
 const ExpoStorageAdapter = {
   getItem: (key: string) => {
@@ -28,7 +35,24 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
         storage: ExpoStorageAdapter,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: emailWebAccounts,
+        flowType: emailWebAccounts ? 'pkce' : 'implicit',
       },
     })
   : null;
+
+// The SDK can exchange the email link before fonts and the React provider
+// have loaded. Capture its verified event at client creation, not from the URL.
+let capturedRecoveryUserId: string | null = null;
+if (emailWebAccounts && supabase) {
+  supabase.auth.onAuthStateChange((event, session) => {
+    const id = session?.user.id ?? null;
+    if (event === 'PASSWORD_RECOVERY') {
+      capturedRecoveryUserId = id;
+    } else if (event === 'SIGNED_OUT' || (id && id !== capturedRecoveryUserId)) {
+      capturedRecoveryUserId = null;
+    }
+  });
+}
+export const readCapturedRecoveryUserId = () => capturedRecoveryUserId;
+export const clearCapturedRecoveryUserId = () => { capturedRecoveryUserId = null; };

@@ -6,10 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-### Fixed
-- **Web demo:** The Pomodoro timer now continues after a page reload. Paused timers keep their remaining time in the same tab. ([#1](https://github.com/mustafamirzasimsek/focusflow/pull/1))
+### Added
+- **Web accounts:** Optional email/password registration, confirmation, sign-in, sign-out, and password reset. Guest mode stays available. Accounts are disabled until explicitly enabled for a deployment.
+- **2048 break game:** A swipe-first mini-game opened from the four-tile icon beside the Focus controls. Moves, merges, and new tiles animate, with a reduced-motion option. Best scores are local, and the game does not stop the focus timer.
+- **Buti's onboarding finale:** A seventh scene with a clear first-focus prompt and a single primary action.
 
-- **Tests:** Added three regression tests for restoring web Pomodoro timers after reload, bringing the total on `main` to **38** (up from 35 in v1.0.0).
+### Changed
+- Starter task titles, notes, and subtasks follow the app language. User-created or edited text and task progress are preserved.
+- Completion gestures show green; deletion gestures show red. The optional account card is easier to find on mobile.
+- Clarified the distinction between optional cloud accounts and local tasks and focus history.
+
+### Fixed
+- **Web demo:** The Pomodoro timer continues after a page reload. Paused timers keep their remaining time in the same tab. ([#1](https://github.com/mustafamirzasimsek/focusflow/pull/1))
+
+### Tests
+- Added coverage for timer restoration, 2048 movement and merge rules, starter-task localization, and the onboarding finale. The regression suite contains 48 unit tests.
 
 ## [1.0.0] - 2026-12-14
 

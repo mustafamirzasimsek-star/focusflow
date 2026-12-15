@@ -109,6 +109,39 @@ export function createStarterTodos(
   ];
 }
 
+const STARTER_TODOS = {
+  en: new Map(createStarterTodos(0, 'en').map((todo) => [todo.id, todo])),
+  tr: new Map(createStarterTodos(0, 'tr').map((todo) => [todo.id, todo])),
+};
+
+type TodoText = Pick<TodoItem, 'title' | 'note' | 'subtasks'>;
+
+function hasSameTodoText(a: TodoText, b: TodoText): boolean {
+  if (a.title !== b.title || (a.note ?? '') !== (b.note ?? '')) return false;
+  const steps = a.subtasks ?? [];
+  const otherSteps = b.subtasks ?? [];
+  return steps.length === otherSteps.length &&
+    steps.every((step, i) => step.id === otherSteps[i].id && step.title === otherSteps[i].title);
+}
+
+// Localize only unmodified starter copy. Do not change stored text or task progress.
+export function localizeStarterTodo(todo: TodoItem, lang: AppLanguage): TodoItem {
+  const localized = STARTER_TODOS[lang].get(todo.id);
+  const other = STARTER_TODOS[lang === 'tr' ? 'en' : 'tr'].get(todo.id);
+  if (todo.starterTextCustomized || !localized || !other || !hasSameTodoText(todo, other)) return todo;
+  return {
+    ...todo,
+    title: localized.title,
+    note: localized.note,
+    subtasks: todo.subtasks?.map((step, i) => ({ ...step, title: localized.subtasks?.[i]?.title ?? step.title })),
+  };
+}
+
+export function hasCustomizedStarterText(todo: TodoItem, edited: TodoText, lang: AppLanguage): boolean {
+  if (!STARTER_TODOS.en.has(todo.id)) return false;
+  return todo.starterTextCustomized === true || !hasSameTodoText(localizeStarterTodo(todo, lang), edited);
+}
+
 /**
  * Görevleri durum, kategori ve Türkçe arama sorgusuna göre filtreler.
  */

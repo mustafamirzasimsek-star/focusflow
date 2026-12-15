@@ -6,7 +6,8 @@ export type OnboardingSceneId =
   | 'focus'
   | 'breaks'
   | 'progress'
-  | 'finish';
+  | 'finish'
+  | 'launch';
 
 export interface OnboardingScene {
   id: OnboardingSceneId;
@@ -24,7 +25,7 @@ export const ONBOARDING_SCENES_TR: OnboardingScene[] = [
     title: 'Merhaba! Birlikte başlayalım.',
     description:
       'Planlarını düzenlemek ve hedeflerine odaklanmak için ihtiyacın olan her şey burada.',
-    primaryLabel: 'Başlayalım',
+    primaryLabel: 'Tanıtıma geç',
     mascotAccessibilityLabel: 'Buti maskotu el sallayarak karşılıyor',
   },
   {
@@ -68,8 +69,16 @@ export const ONBOARDING_SCENES_TR: OnboardingScene[] = [
     eyebrow: 'BAŞLANGIÇ',
     title: 'Hazırsın!',
     description: 'Şimdi kendi düzenini oluşturmaya başlayabilirsin.',
-    primaryLabel: 'Uygulamaya geç',
+    primaryLabel: 'Devam et',
     mascotAccessibilityLabel: 'Buti maskotu başlamaya hazır olduğunu gösteriyor',
+  },
+  {
+    id: 'launch',
+    eyebrow: 'İLK ODAK TURU',
+    title: 'İlk odağın seni bekliyor.',
+    description: 'Bugün bitirmek istediğin bir şeyi seç. Süreyi Buti tutsun.',
+    primaryLabel: 'Başlayalım',
+    mascotAccessibilityLabel: 'Buti maskotu ilk odak turuna davet ediyor',
   },
 ];
 
@@ -80,7 +89,7 @@ export const ONBOARDING_SCENES_EN: OnboardingScene[] = [
     title: "Hi! Let's get started.",
     description:
       'Everything you need to organize your plans and stay deeply focused is right here.',
-    primaryLabel: "Let's Start",
+    primaryLabel: 'Take the tour',
     mascotAccessibilityLabel: 'Buti mascot waving hello',
   },
   {
@@ -124,8 +133,16 @@ export const ONBOARDING_SCENES_EN: OnboardingScene[] = [
     eyebrow: 'READY',
     title: "You're all set!",
     description: 'Start building your own calm, focused rhythm now.',
-    primaryLabel: 'Open Butino',
+    primaryLabel: 'Continue',
     mascotAccessibilityLabel: 'Buti mascot ready to begin',
+  },
+  {
+    id: 'launch',
+    eyebrow: 'YOUR FIRST FOCUS SESSION',
+    title: 'Make time to focus.',
+    description: 'Pick one thing you want to finish today. Let Buti keep time.',
+    primaryLabel: "Let's get started",
+    mascotAccessibilityLabel: 'Buti mascot inviting you to start your first focus session',
   },
 ];
 

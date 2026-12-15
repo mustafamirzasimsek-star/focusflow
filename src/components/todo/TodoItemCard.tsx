@@ -343,9 +343,15 @@ export function TodoItemCard({
     opacity: contentOpacity.get(),
   }));
 
-  const completeRailBg = item.completed ? palette.brand.primarySoft : palette.successSoft;
-  const completeRailBorder = item.completed ? palette.brand.primaryBorder : palette.success;
-  const completeRailInk = item.completed ? palette.brand.primary : palette.success;
+  // The thin task edge follows the gesture instead of carrying the resting
+  // task-priority color into the completion preview.
+  const restingPriorityColor = item.completed ? palette.success : priorityColor;
+  const priorityEdgeStyle = useAnimatedStyle(() => {
+    const distance = translateX.get();
+    return {
+      backgroundColor: distance > 8 ? palette.success : distance < -8 ? palette.danger : restingPriorityColor,
+    };
+  }, [palette.danger, palette.success, restingPriorityColor, translateX]);
   const cardShadow = item.completed ? undefined : THEME_SHADOWS[palette.mode].card;
 
   return (
@@ -368,22 +374,22 @@ export function TodoItemCard({
               styles.railBase,
               styles.completeRail,
               {
-                backgroundColor: completeRailBg,
-                borderColor: completeRailBorder,
+                backgroundColor: palette.successSoft,
+                borderColor: palette.success,
               },
               rightActionRailStyle,
             ]}
           >
             <Animated.View style={[styles.railBadge, rightActionBadgeStyle]}>
               {item.completed ? (
-                <UndoPixelIcon size={15} color={completeRailInk} />
+                <UndoPixelIcon size={15} color={palette.success} />
               ) : (
-                <CheckPixelIcon size={16} color={completeRailInk} />
+                <CheckPixelIcon size={16} color={palette.success} />
               )}
               <Text
                 style={[
                   styles.railLabel,
-                  { color: completeRailInk, fontFamily: FONTS.uiBold },
+                  { color: palette.success, fontFamily: FONTS.uiBold },
                 ]}
               >
                 {item.completed ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
@@ -430,14 +436,9 @@ export function TodoItemCard({
               ]}
             >
               {/* Ölçülü 3px anlamsal öncelik kenar çizgisi */}
-              <View
-                style={[
-                  styles.priorityEdge,
-                  {
-                    backgroundColor: item.completed ? palette.success : priorityColor,
-                    opacity: item.completed ? 0.55 : 0.9,
-                  },
-                ]}
+              <Animated.View
+                testID="task-priority-edge"
+                style={[styles.priorityEdge, { opacity: item.completed ? 0.55 : 0.9 }, priorityEdgeStyle]}
               />
 
               <View style={styles.cardMainColumn}>

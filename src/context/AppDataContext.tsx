@@ -12,7 +12,7 @@ import type { CompletedSessionSummary } from '@/components/pomodoro/FocusComplet
 import type { ToastState } from '@/components/ui/SaveToast';
 import { useAuth } from '@/context/AuthContext';
 import { translateText } from '@/i18n/core';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { emailWebAccounts, isSupabaseConfigured } from '@/lib/supabase';
 import {
   deleteCloudTodo,
   deleteCompletedCloudTodos,
@@ -71,6 +71,8 @@ import { playSoundEffect } from '@/utils/soundEffects';
 import { mergeLocalAndRemoteTodos } from '@/utils/syncHelpers';
 import {
   computeMemoryStats,
+  hasCustomizedStarterText,
+  localizeStarterTodo,
   toggleSubtaskInList,
   type MemoryStats,
 } from '@/utils/todoHelpers';
@@ -148,10 +150,14 @@ const AppDataContext = createContext<AppDataContextValue | null>(null);
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const { settings } = useAppTheme();
   const { user } = useAuth();
-  const userId = user?.id ?? null;
+  const userId = emailWebAccounts ? null : user?.id ?? null;
 
   // --- Todo state ---
-  const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [storedTodos, setTodos] = useState<TodoItem[]>([]);
+  const todos = useMemo(
+    () => storedTodos.map((todo) => localizeStarterTodo(todo, settings.language)),
+    [storedTodos, settings.language]
+  );
   const [todosLoading, setTodosLoading] = useState(true);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -234,7 +240,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   // Keep the offline web timer in this tab without touching account sync.
   useEffect(() => {
-    if (Platform.OS !== 'web' || isSupabaseConfigured || typeof window === 'undefined') return;
+    if (Platform.OS !== 'web' || (isSupabaseConfigured && !emailWebAccounts) || typeof window === 'undefined') return;
     let active = true;
     // Restore after mount so the first render matches the static web export.
     queueMicrotask(() => {
@@ -433,6 +439,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
           if (item.id !== id) return item;
           updatedItem = {
             ...item,
+            ...(hasCustomizedStarterText(item, payload, settings.language) ? { starterTextCustomized: true } : {}),
             title: payload.title,
             note: payload.note,
             category: payload.category,

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Platform,
@@ -11,6 +12,8 @@ import {
 } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { EmailWebCard } from '@/components/auth/EmailWebCard';
+import { emailWebAccounts, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthTerminalCard } from '@/components/auth/AuthTerminalCard';
 import {
   LogoutPixelIcon,
@@ -81,7 +84,7 @@ function renderAvatarIcon(
 export default function ProfileScreen() {
   const { palette, settings, themeProgress, toggleThemeMode } = useAppTheme();
   const { lang, t } = useI18n();
-  const { user, profile, authLoading, signOut, updateProfile } = useAuth();
+  const { user, profile, authLoading, signOut, updateProfile, recoveringPassword } = useAuth();
   const { isPro, tier, activatedAt, openPaywall } = useSubscription();
   const {
     stats,
@@ -94,6 +97,21 @@ export default function ProfileScreen() {
     openSettings,
     showToast,
   } = useAppData();
+  const router = useRouter();
+  const callbackParams = useLocalSearchParams();
+  const hasCallbackCode = !!callbackParams.code;
+  const hasCallbackError = !!(callbackParams.error || callbackParams.error_code);
+  useEffect(() => {
+    if (!emailWebAccounts || authLoading || !(hasCallbackCode || hasCallbackError)) return;
+    // Expo Router also retains its initial query params after the Auth SDK
+    // removes the one-time code from window.history.
+    router.replace('/profile');
+    if (hasCallbackError || (hasCallbackCode && !user)) {
+      showToast(t('Bağlantı kullanılamadı. Aynı tarayıcıda yeni bir bağlantı iste.',
+        'The link could not be used. Request a new link in the same browser.'));
+    }
+  }, [authLoading, hasCallbackCode, hasCallbackError, router, showToast, t, user]);
+
   const shadows = THEME_SHADOWS[palette.mode];
 
   const activeDarkBg = palette.isDark ? palette.bg : PALETTES.bios.bg;
@@ -182,8 +200,10 @@ export default function ProfileScreen() {
     setDraftUsername(null);
     setDraftAvatar(null);
     setDraftGoal(null);
-    await signOut();
-    showToast(t('Çıkış yapıldı', 'Signed out'));
+    const didSignOut = await signOut();
+    showToast(didSignOut
+      ? t('Çıkış yapıldı', 'Signed out')
+      : t('Çıkış yapılamadı. Tekrar dene.', 'Could not sign out. Please try again.'));
   };
 
   const goalProgressBlocks = Math.min(
@@ -551,8 +571,11 @@ export default function ProfileScreen() {
           >
             <ActivityIndicator size="small" color={palette.brand.primary} />
           </View>
+        ) : recoveringPassword ? (
+          <EmailWebCard recovery />
         ) : !user ? (
           <View style={styles.signedOutStack}>
+            {emailWebAccounts ? <EmailWebCard /> : null}
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
             {renderTonalMetrics()}
             <FocusInsightsCard
@@ -560,7 +583,7 @@ export default function ProfileScreen() {
               entries={sessionLog}
               dailyGoalMinutes={dailyGoal * 25}
             />
-            <AuthTerminalCard />
+            {!emailWebAccounts && (Platform.OS !== 'web' || isSupabaseConfigured) ? <AuthTerminalCard /> : null}
           </View>
         ) : (
           <View style={styles.dashboard}>
@@ -1040,7 +1063,7 @@ export default function ProfileScreen() {
 
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
-              <View style={[styles.flexBtn, shadows.card]}>
+              {!emailWebAccounts ? <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton
                   accessibilityRole="button"
                   accessibilityLabel={t('Verileri bulutla eşitle', 'Sync data with cloud')}
@@ -1062,7 +1085,7 @@ export default function ProfileScreen() {
                     {syncingManual ? t('Eşitleniyor...', 'Syncing...') : t('Bulutu Eşitle', 'Sync Cloud')}
                   </Text>
                 </BevelButton>
-              </View>
+              </View> : null}
 
               <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton

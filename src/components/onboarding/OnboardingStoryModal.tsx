@@ -22,9 +22,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { ThemeConsoleIcon } from '@/components/icons/RetroIcons';
+import { MemoryCardIcon, ThemeConsoleIcon, TimerPixelIcon } from '@/components/icons/RetroIcons';
 import { ButiMascot } from '@/components/onboarding/ButiMascot';
-import { getOnboardingScenes } from '@/components/onboarding/onboardingData';
+import { getOnboardingScenes, type OnboardingScene } from '@/components/onboarding/onboardingData';
 import { SceneVisuals } from '@/components/onboarding/SceneVisuals';
 import { StoryProgressBar } from '@/components/onboarding/StoryProgressBar';
 import { BevelButton } from '@/components/ui/BevelBox';
@@ -52,6 +52,41 @@ const FINISH_DELAY_MS = 260;
 
 interface OnboardingStoryContentProps {
   initialSceneIndex: number;
+}
+
+function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; compact: boolean; finishing: boolean }) {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  const size = compact ? 152 : 190;
+  return (
+    <View style={styles.finaleLayout}>
+      <View accessible accessibilityRole="image" accessibilityLabel={scene.mascotAccessibilityLabel}
+        style={[styles.finaleOrbit, { width: size, height: size, borderRadius: size / 2, borderColor: palette.borderSubtle }]}>
+        <View style={[styles.finaleHalo, { backgroundColor: palette.brand.primarySoft, borderColor: palette.borderSubtle, borderRadius: size / 2 }]} />
+        <View style={[styles.finalePixel, styles.finalePixelTop, { backgroundColor: palette.brand.primary }]} />
+        <View style={[styles.finalePixel, styles.finalePixelBottom, { backgroundColor: palette.brand.primary }]} />
+        <ButiMascot scene="launch" size={compact ? 98 : 124} celebrating={finishing} />
+      </View>
+
+      <View style={styles.finaleCopy}>
+        <Text style={[styles.eyebrow, { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold }]}>{scene.eyebrow}</Text>
+        <Text accessibilityRole="header" style={[styles.finaleTitle, compact && styles.finaleTitleCompact, { color: palette.ink, fontFamily: FONTS.uiBold }]}>{scene.title}</Text>
+        <Text style={[styles.description, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{scene.description}</Text>
+      </View>
+
+      <View style={[styles.finalePath, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+        <View style={styles.finaleStep}>
+          <MemoryCardIcon size={17} color={palette.brand.primary} />
+          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{t('Görevini seç', 'Choose a task')}</Text>
+        </View>
+        <Text accessible={false} style={[styles.finaleArrow, { color: palette.inkMuted }]}>›</Text>
+        <View style={styles.finaleStep}>
+          <TimerPixelIcon size={17} color={palette.brand.primary} />
+          <Text style={[styles.finaleStepText, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{t('Sayacı başlat', 'Start the timer')}</Text>
+        </View>
+      </View>
+    </View>
+  );
 }
 
 function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentProps) {
@@ -468,6 +503,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
               ]}
             >
               <Animated.View style={[styles.stageCard, stageAnimatedStyle]}>
+                {scene.id === 'launch' ? <LaunchFinale scene={scene} compact={compact} finishing={isFinishing} /> : <>
                 <View
                   accessible
                   accessibilityRole="image"
@@ -516,6 +552,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
                 <View style={[styles.visualWrap, compact && styles.visualWrapCompact]}>
                   <SceneVisuals scene={scene.id} compact={compact} />
                 </View>
+                </>}
               </Animated.View>
             </ScrollView>
           </View>
@@ -801,6 +838,50 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
+  finaleLayout: {
+    width: '100%',
+    alignItems: 'center',
+    gap: 20,
+  },
+  finaleOrbit: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  finaleHalo: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    bottom: 12,
+    left: 12,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  finalePixel: {
+    position: 'absolute',
+    width: 7,
+    height: 7,
+    borderRadius: 1,
+    transform: [{ rotate: '45deg' }],
+  },
+  finalePixelTop: { right: 23, top: 23 },
+  finalePixelBottom: { left: 23, bottom: 23, opacity: 0.55 },
+  finaleCopy: { alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  finaleTitle: { fontSize: 34, lineHeight: 39, letterSpacing: -0.85, textAlign: 'center', maxWidth: 360 },
+  finaleTitleCompact: { fontSize: 28, lineHeight: 33, letterSpacing: -0.65 },
+  finalePath: {
+    alignSelf: 'stretch',
+    maxWidth: 420,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    borderWidth: 1,
+    borderRadius: RADIUS.lg,
+  },
+  finaleStep: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  finaleStepText: { flex: 1, fontSize: 12, lineHeight: 17 },
+  finaleArrow: { fontSize: 21, lineHeight: 25 },
   mascotWrap: {
     alignItems: 'center',
     justifyContent: 'center',

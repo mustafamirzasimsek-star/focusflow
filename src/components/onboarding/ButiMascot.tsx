@@ -170,7 +170,7 @@ export function ButiMascot({
   const ledColor =
     scene === 'progress' || scene === 'breaks'
       ? palette.success
-      : scene === 'finish' && celebrating
+      : (scene === 'finish' || scene === 'launch') && celebrating
       ? palette.success
       : palette.brand.primary;
 
@@ -391,7 +391,7 @@ export function ButiMascot({
       );
     }
 
-    if (scene === 'finish') {
+    if (scene === 'finish' || scene === 'launch') {
       return (
         <G>
           <Rect

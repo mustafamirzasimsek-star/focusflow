@@ -20,6 +20,24 @@ interface IconProps {
   color?: string;
 }
 
+export function TileMergeIcon({
+  size = 18,
+  color = DEFAULT_ICON_COLOR,
+  accentColor = color,
+  accentInk = '#FFFFFF',
+}: IconProps & { accentColor?: string; accentInk?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20">
+      <Rect x={2.25} y={2.25} width={6} height={6} rx={1.2} fill="none" stroke={color} strokeWidth={1.45} />
+      <Rect x={11.75} y={2.25} width={6} height={6} rx={1.2} fill="none" stroke={color} strokeWidth={1.45} />
+      <Rect x={2.25} y={11.75} width={6} height={6} rx={1.2} fill="none" stroke={color} strokeWidth={1.45} />
+      <Rect x={11} y={11} width={7.5} height={7.5} rx={1.55} fill={accentColor} />
+      <Path d="M13.15 14.75H16.35 M14.75 13.15V16.35" fill="none" stroke={accentInk}
+        strokeWidth={1.2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 /**
  * Düşük poligonlu dönen kristal amblemi.
  * Merkez sırtı UI thread üzerinde sinüs eğrisiyle kaydırarak 3D dönüş illüzyonu verir.
