@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isGameOver2048, newGame2048, playMove2048, slide2048Row } from '../src/utils/game2048.ts';
+import { isGameOver2048, newGame2048, planMove2048, playMove2048, slide2048Row } from '../src/utils/game2048.ts';
 
 test('2048 starts with two distinct tiles and zero score', () => {
   const state = newGame2048(() => 0);
@@ -50,4 +50,16 @@ test('2048 can reach 2048 and continue above it', () => {
   assert.equal(win.board[0], 2048);
   assert.equal(win.score, 2048);
   assert.notEqual(playMove2048(win, 'down', () => 0), win);
+});
+
+test('2048 animation traces each original tile to its real destination', () => {
+  const board = [0, 2, 0, 2, 4, 0, 0, 0, ...Array(8).fill(0)];
+  const plan = planMove2048({ board, score: 2 }, 'left', () => 0);
+  assert.deepEqual(plan.travel, [
+    { from: 1, to: 0, value: 2 }, { from: 3, to: 0, value: 2 }, { from: 4, to: 4, value: 4 },
+  ]);
+  assert.deepEqual(plan.arrivals, [0, 1]);
+  assert.deepEqual(plan.game.board.slice(0, 5), [4, 2, 0, 0, 4]);
+  assert.equal(plan.game.score, 6);
+  assert.equal(planMove2048({ board: plan.game.board, score: 6 }, 'left'), null);
 });

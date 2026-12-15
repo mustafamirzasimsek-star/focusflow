@@ -46,18 +46,51 @@ export function newGame2048(random: () => number = Math.random): Game2048 {
   return { board: spawnTile(spawnTile(board, random), random), score: 0 };
 }
 
-export function playMove2048(game: Game2048, direction: Direction2048, random: () => number = Math.random): Game2048 {
+export interface TileTravel2048 { from: number; to: number; value: number }
+
+export interface MovePlan2048 {
+  game: Game2048;
+  travel: TileTravel2048[];
+  arrivals: number[];
+}
+
+export function planMove2048(game: Game2048, direction: Direction2048, random: () => number = Math.random): MovePlan2048 | null {
   const board = game.board.slice();
+  const travel: TileTravel2048[] = [];
+  const arrivals: number[] = [];
   let gained = 0;
   for (let lane = 0; lane < BOARD_DIMENSION; lane += 1) {
     const indices = Array.from({ length: BOARD_DIMENSION }, (_, i) => laneCell(lane, i, direction));
-    const result = slide2048Row(indices.map((i) => game.board[i]));
-    gained += result.gained;
-    indices.forEach((index, i) => { board[index] = result.tiles[i]; });
+    const active = indices.filter((index) => game.board[index] !== 0);
+    indices.forEach((index) => { board[index] = 0; });
+    let destination = 0;
+    for (let index = 0; index < active.length; index += 1) {
+      const from = active[index];
+      const value = game.board[from];
+      const to = indices[destination++];
+      const nextFrom = active[index + 1];
+      travel.push({ from, to, value });
+      if (nextFrom !== undefined && game.board[nextFrom] === value) {
+        travel.push({ from: nextFrom, to, value });
+        board[to] = value * 2;
+        gained += value * 2;
+        arrivals.push(to);
+        index += 1;
+      } else {
+        board[to] = value;
+      }
+    }
   }
   // A blocked input cannot change the board, score, or random state.
-  if (board.every((value, index) => value === game.board[index])) return game;
-  return { board: spawnTile(board, random), score: game.score + gained };
+  if (board.every((value, index) => value === game.board[index])) return null;
+  const spawned = spawnTile(board, random);
+  const newIndex = spawned.findIndex((value, index) => value !== board[index]);
+  if (newIndex !== -1) arrivals.push(newIndex);
+  return { game: { board: spawned, score: game.score + gained }, travel, arrivals };
+}
+
+export function playMove2048(game: Game2048, direction: Direction2048, random: () => number = Math.random): Game2048 {
+  return planMove2048(game, direction, random)?.game ?? game;
 }
 
 export function isGameOver2048(board: readonly number[]): boolean {

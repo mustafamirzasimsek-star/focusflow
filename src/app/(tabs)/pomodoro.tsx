@@ -433,6 +433,19 @@ export default function PomodoroScreen() {
             </View>
           </View>
 
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
+            onPress={() => setGameOpen(true)}
+            style={({ pressed }) => [
+              styles.breakGameEntry,
+              { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
+            <Text style={[styles.breakGameNumber, { color: palette.ink, fontFamily: FONTS.numericBold }]}>2048</Text>
+            <Text style={[styles.breakGameLabel, { color: palette.inkMuted }]}>{t('Mola oyunu', 'Break game')}</Text>
+          </Pressable>
+
           {/* Apple Tarzı Üst Enstrüman Seçici: Pomodoro | Kronometre + PRO */}
           <View
             accessibilityRole="tablist"
@@ -1025,18 +1038,6 @@ export default function PomodoroScreen() {
               {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
             </Text>
           </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
-            onPress={() => setGameOpen(true)}
-            style={({ pressed }) => [
-              styles.breakGameEntry,
-              { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle },
-            ]}
-          >
-            <Text style={[styles.breakGameNumber, { color: palette.ink, fontFamily: FONTS.numericBold }]}>2048</Text>
-            <Text style={[styles.breakGameLabel, { color: palette.inkMuted }]}>{t('Mola oyunu', 'Break game')}</Text>
-          </Pressable>
         </ScrollView>
 
         <Game2048Modal visible={gameOpen} onClose={closeGame} />
@@ -1078,14 +1079,14 @@ export default function PomodoroScreen() {
 
 const styles = StyleSheet.create({
   breakGameEntry: {
-    alignSelf: 'center',
+    alignSelf: 'flex-end',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 44,
+    minHeight: 40,
     gap: 8,
     paddingHorizontal: 14,
-    marginTop: 8,
+    marginBottom: 5,
     borderWidth: 1,
     borderRadius: 10,
   },

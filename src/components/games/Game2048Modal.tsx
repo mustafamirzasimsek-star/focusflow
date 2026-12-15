@@ -1,31 +1,81 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useI18n } from '@/i18n/useI18n';
+import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS } from '@/theme/tokens';
-import { isGameOver2048, newGame2048, playMove2048, type Direction2048 } from '@/utils/game2048';
+import { isGameOver2048, newGame2048, planMove2048, type Direction2048, type Game2048, type MovePlan2048 } from '@/utils/game2048';
 
 const BEST_SCORE_KEY = '@butino/2048/best_v1';
-const arrows: { direction: Direction2048; symbol: string; tr: string; en: string }[] = [
-  { direction: 'left', symbol: '←', tr: 'Sola', en: 'Move left' },
-  { direction: 'up', symbol: '↑', tr: 'Yukarı', en: 'Move up' },
-  { direction: 'down', symbol: '↓', tr: 'Aşağı', en: 'Move down' },
-  { direction: 'right', symbol: '→', tr: 'Sağa', en: 'Move right' },
+const GAP = 5;
+const BOARD_INSET = 6;
+const MOVE_MS = 155;
+
+type Ticket = { serial: number; plan: MovePlan2048 };
+
+const directions: { direction: Direction2048; tr: string; en: string }[] = [
+  { direction: 'left', tr: 'Sola kaydır', en: 'Swipe left' },
+  { direction: 'up', tr: 'Yukarı kaydır', en: 'Swipe up' },
+  { direction: 'down', tr: 'Aşağı kaydır', en: 'Swipe down' },
+  { direction: 'right', tr: 'Sağa kaydır', en: 'Swipe right' },
 ];
+
+function BoardTile({ value, from, to, cell, slide, arrival, accent, moving }: {
+  value: number; from: number; to: number; cell: number;
+  slide: SharedValue<number>; arrival: SharedValue<number>; accent: boolean; moving: boolean;
+}) {
+  const { palette } = useAppTheme();
+  const pitch = cell + GAP;
+  const sx = (from % 4) * pitch;
+  const sy = Math.floor(from / 4) * pitch;
+  const dx = (to % 4) * pitch - sx;
+  const dy = Math.floor(to / 4) * pitch - sy;
+  const motion = useAnimatedStyle(() => {
+    if (moving) return { transform: [{ translateX: dx * slide.get() }, { translateY: dy * slide.get() }] };
+    const progress = accent ? arrival.get() : 1;
+    return {
+      opacity: accent ? 0.52 + 0.48 * progress : 1,
+      transform: [{ scale: accent ? 0.78 + 0.22 * progress + 0.09 * Math.sin(Math.PI * progress) : 1 }],
+    };
+  }, [accent, arrival, dx, dy, moving, slide]);
+  const saturated = value >= 32;
+  const backgroundColor = saturated ? palette.brand.primary
+    : value >= 4 ? palette.brand.primarySoft : value ? palette.surfaceElevated : palette.bgSecondary;
+  return (
+    <Animated.View
+      testID={moving ? '2048-moving-' + from : '2048-cell-' + from}
+      style={[styles.tile, { width: cell, height: cell, left: sx, top: sy, backgroundColor,
+        borderColor: saturated ? palette.brand.primaryBorder : palette.borderSubtle }, motion]}
+    >
+      {value ? <Text style={[styles.number, NUMERIC_TEXT_STYLE, { fontSize: value > 999 ? 17 : 23,
+        color: saturated ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.numericBold }]}>{value}</Text> : null}
+    </Animated.View>
+  );
+}
 
 export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { palette } = useAppTheme();
   const { t } = useI18n();
+  const { reducedMotion } = useMotionPreference();
   const { width, height } = useWindowDimensions();
   const [state, setState] = useState(() => ({ game: newGame2048(), best: 0 }));
   const { game, best } = state;
   const [bestLoaded, setBestLoaded] = useState(false);
+  const [moving, setMoving] = useState<Ticket | null>(null);
+  const [accents, setAccents] = useState<number[]>([]);
+  const queue = useRef<Ticket | null>(null);
+  const currentGame = useRef(game);
+  const serial = useRef(0);
+  const slide = useSharedValue(0);
+  const arrival = useSharedValue(1);
   const over = isGameOver2048(game.board);
   const won = game.board.some((tile) => tile >= 2048);
-  const boardSize = Math.min(312, Math.max(192, width - 72), Math.max(192, height - 320));
-  const bestScore = Math.max(best, game.score);
+  const boardSize = Math.min(320, Math.max(192, width - 62), Math.max(192, height - 270));
+  const cell = (boardSize - 2 * (BOARD_INSET + 1) - 3 * GAP) / 4;
 
   useEffect(() => {
     if (!visible || bestLoaded) return;
@@ -44,26 +94,76 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     void AsyncStorage.setItem(BEST_SCORE_KEY, String(best)).catch(() => undefined);
   }, [best, bestLoaded]);
 
-  const move = useCallback((direction: Direction2048) => {
-    // Replaying a React updater must not pick a different random tile.
-    const position = Math.random();
-    const value = Math.random();
-    setState((current) => {
-      let pick = 0;
-      const next = playMove2048(current.game, direction, () => pick++ === 0 ? position : value);
-      if (next === current.game) return current;
-      return { game: next, best: Math.max(next.score, current.best) };
-    });
+  const commit = useCallback((next: Game2048) => {
+    currentGame.current = next;
+    setState((previous) => ({ game: next, best: Math.max(previous.best, next.score) }));
   }, []);
 
+  const settle = useCallback((token: number, animateArrival: boolean) => {
+    const ticket = queue.current;
+    if (!ticket || ticket.serial !== token) return;
+    queue.current = null;
+    cancelAnimation(arrival);
+    arrival.set(animateArrival ? 0 : 1);
+    setAccents(animateArrival ? ticket.plan.arrivals : []);
+    setMoving(null);
+    commit(ticket.plan.game);
+    if (animateArrival) {
+      arrival.set(withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) }));
+    }
+  }, [arrival, commit]);
+
+  useEffect(() => {
+    if (!moving) return;
+    const token = moving.serial;
+    slide.set(withTiming(1, { duration: MOVE_MS, easing: Easing.out(Easing.quad) }, (finished) => {
+      if (finished) scheduleOnRN(settle, token, true);
+    }));
+    return () => cancelAnimation(slide);
+  }, [moving, settle, slide]);
+
+  const move = useCallback((direction: Direction2048) => {
+    if (queue.current) return;
+    const plan = planMove2048(currentGame.current, direction);
+    if (!plan) return;
+    if (reducedMotion) {
+      setAccents([]);
+      commit(plan.game);
+      return;
+    }
+    const ticket = { serial: ++serial.current, plan };
+    queue.current = ticket;
+    slide.set(0);
+    setMoving(ticket);
+  }, [commit, reducedMotion, slide]);
+
+  const close = useCallback(() => {
+    if (queue.current) settle(queue.current.serial, false);
+    onClose();
+  }, [onClose, settle]);
+
+  const restart = useCallback(() => {
+    queue.current = null;
+    cancelAnimation(slide);
+    cancelAnimation(arrival);
+    arrival.set(1);
+    setMoving(null);
+    setAccents([]);
+    commit(newGame2048());
+  }, [arrival, commit, slide]);
+
   const swipe = useMemo(() => Gesture.Pan()
-    .minDistance(16)
-    .runOnJS(true)
-    .onEnd(({ translationX, translationY }) => {
-      if (Math.max(Math.abs(translationX), Math.abs(translationY)) < 22) return;
-      move(Math.abs(translationX) > Math.abs(translationY)
-        ? translationX < 0 ? 'left' : 'right'
-        : translationY < 0 ? 'up' : 'down');
+    .minDistance(8)
+    // Gesture Handler invokes this after a swipe, never during rendering.
+    // eslint-disable-next-line react-hooks/refs
+    .onEnd(({ translationX, translationY, velocityX, velocityY }) => {
+      'worklet';
+      const horizontal = Math.abs(translationX) > Math.abs(translationY);
+      const delta = horizontal ? translationX : translationY;
+      const velocity = horizontal ? velocityX : velocityY;
+      const distance = Math.abs(delta);
+      if (distance < 18 && !(distance >= 10 && Math.abs(velocity) > 375)) return;
+      scheduleOnRN(move, horizontal ? delta < 0 ? 'left' : 'right' : delta < 0 ? 'up' : 'down');
     }), [move]);
 
   useEffect(() => {
@@ -73,7 +173,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     };
     const handleKey = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === 'Escape') { onClose(); return; }
+      if (event.key === 'Escape') { close(); return; }
       const direction = keyDirections[event.key];
       if (!direction) return;
       event.preventDefault();
@@ -81,20 +181,21 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [move, onClose, visible]);
+  }, [close, move, visible]);
 
   if (!visible) return null;
   const badgeStyle = [styles.score, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }];
   const scores = [
     { name: t('Puan', 'Score'), value: game.score, id: '2048-score' },
-    { name: t('Rekor', 'Best'), value: bestScore, id: '2048-best' },
+    { name: t('Rekor', 'Best'), value: best, id: '2048-best' },
   ];
   const notice = over ? t('Hamle kalmadı. İstersen yeniden başla.', 'No moves left. Start a new game anytime.')
     : won ? t('2048’e ulaştın! İstersen devam et.', 'You reached 2048! Keep going if you like.')
-    : t('Kaydır ya da yön tuşlarını kullan.', 'Swipe or use the arrow keys.');
+    : t('Taşları kaydır, aynı sayıları birleştir.', 'Swipe to combine matching tiles.');
+  const accessibleBoard = game.board.map((value) => value || t('boş', 'empty')).join(', ');
 
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose}>
+    <Modal visible transparent animationType="none" onRequestClose={close}>
       <GestureHandlerRootView accessibilityViewIsModal style={[styles.overlay, { backgroundColor: palette.scrim }]}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <View style={[styles.panel, { backgroundColor: palette.bg, borderColor: palette.borderSubtle }]}>
@@ -104,7 +205,7 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
                 <Text accessibilityRole="header" style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>2048</Text>
               </View>
               <Pressable accessibilityRole="button" accessibilityLabel={t('2048’i kapat', 'Close 2048')}
-                onPress={onClose} style={({ pressed }) => [styles.close, { borderColor: palette.borderSubtle, backgroundColor: pressed ? palette.surfaceInteractive : palette.surface }]}>
+                onPress={close} style={({ pressed }) => [styles.close, { borderColor: palette.borderSubtle, backgroundColor: pressed ? palette.surfaceInteractive : palette.surface }]}>
                 <Text style={[styles.closeText, { color: palette.ink }]}>×</Text>
               </Pressable>
             </View>
@@ -119,39 +220,28 @@ export function Game2048Modal({ visible, onClose }: { visible: boolean; onClose:
             </View>
 
             <GestureDetector gesture={swipe} touchAction="none">
-              <View testID="2048-board" style={[styles.board, { width: boardSize, height: boardSize, backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
-                {[0, 1, 2, 3].map((row) => (
-                  <View key={row} style={styles.boardRow}>
-                    {game.board.slice(row * 4, row * 4 + 4).map((value, column) => {
-                      const strong = value >= 32;
-                      const color = strong ? palette.brand.primary : value >= 8 ? palette.brand.primarySoft
-                        : value ? palette.surfaceElevated : palette.bgSecondary;
-                      return (
-                        <View key={column} testID={'2048-cell-' + (row * 4 + column)}
-                          style={[styles.tile, { backgroundColor: color, borderColor: strong ? palette.brand.primaryBorder : palette.borderSubtle }]}>
-                          {value ? <Text style={[styles.number, NUMERIC_TEXT_STYLE, { fontSize: value > 999 ? 17 : 23, color: strong ? palette.brand.onPrimary : palette.ink, fontFamily: FONTS.numericBold }]}>{value}</Text> : null}
-                        </View>
-                      );
-                    })}
-                  </View>
-                ))}
+              <View testID="2048-board" accessible accessibilityLabel={t('2048 tahtası', '2048 board') + ': ' + accessibleBoard}
+                accessibilityActions={directions.map(({ direction, tr, en }) => ({ name: direction, label: t(tr, en) }))}
+                onAccessibilityAction={({ nativeEvent }) => {
+                  if (directions.some(({ direction }) => direction === nativeEvent.actionName)) move(nativeEvent.actionName as Direction2048);
+                }}
+                style={[styles.board, { width: boardSize, height: boardSize, backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+                <View pointerEvents="none" style={styles.boardInner}>
+                  {game.board.map((value, index) => (
+                    <BoardTile key={index} value={moving ? 0 : value} from={index} to={index}
+                      cell={cell} slide={slide} arrival={arrival} accent={!moving && accents.includes(index)} moving={false} />
+                  ))}
+                  {moving?.plan.travel.map(({ from, to, value }) => (
+                    <BoardTile key={'travel-' + from} from={from} to={to} value={value}
+                      cell={cell} slide={slide} arrival={arrival} accent={false} moving />
+                  ))}
+                </View>
               </View>
             </GestureDetector>
 
             <Text accessibilityLiveRegion="polite" style={[styles.tip, { color: won || over ? palette.ink : palette.inkMuted }]}>{notice}</Text>
-            <View style={styles.controls}>
-              {arrows.map(({ direction, symbol, tr, en }) => (
-                <Pressable key={direction} accessibilityRole="button" accessibilityLabel={t(tr, en)} disabled={over}
-                  onPress={() => move(direction)}
-                  style={({ pressed }) => [styles.control, { opacity: over ? 0.45 : 1, backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle }]}>
-                  <Text style={[styles.controlText, { color: palette.ink }]}>{symbol}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Pressable accessibilityRole="button" onPress={() => {
-              const fresh = newGame2048();
-              setState((current) => ({ ...current, game: fresh }));
-            }} style={({ pressed }) => [styles.restart, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle }]}>
+            <Pressable accessibilityRole="button" onPress={restart}
+              style={({ pressed }) => [styles.restart, { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle }]}>
               <Text style={[styles.restartText, { color: palette.ink }]}>{t('Yeni oyun', 'New game')}</Text>
             </Pressable>
           </View>
@@ -175,14 +265,11 @@ const styles = StyleSheet.create({
   score: { flex: 1, borderWidth: 1, borderRadius: RADIUS.md, paddingHorizontal: 10, paddingVertical: 5 },
   scoreLabel: { fontSize: 11, lineHeight: 15 },
   scoreValue: { fontSize: 17, lineHeight: 21 },
-  board: { alignSelf: 'center', borderWidth: 1, borderRadius: RADIUS.md, padding: 6, gap: 5 },
-  boardRow: { flexDirection: 'row', flex: 1, gap: 5 },
-  tile: { flex: 1, borderWidth: 1, borderRadius: RADIUS.sm, justifyContent: 'center', alignItems: 'center' },
+  board: { alignSelf: 'center', borderWidth: 1, borderRadius: RADIUS.md, padding: BOARD_INSET, overflow: 'hidden' },
+  boardInner: { flex: 1, position: 'relative' },
+  tile: { position: 'absolute', borderWidth: 1, borderRadius: RADIUS.sm, justifyContent: 'center', alignItems: 'center' },
   number: { fontWeight: '700' },
   tip: { fontSize: 13, lineHeight: 17, textAlign: 'center' },
-  controls: { flexDirection: 'row', justifyContent: 'center', gap: 6 },
-  control: { minWidth: 44, minHeight: 44, borderWidth: 1, borderRadius: RADIUS.md, justifyContent: 'center', alignItems: 'center' },
-  controlText: { fontSize: 19, lineHeight: 23 },
   restart: { minHeight: 44, borderWidth: 1, borderRadius: RADIUS.md, alignItems: 'center', justifyContent: 'center' },
   restartText: { fontSize: 13, fontWeight: '600' },
 });
