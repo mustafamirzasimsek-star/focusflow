@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Game2048Modal } from '@/components/games/Game2048Modal';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Pressable,
@@ -154,6 +155,8 @@ export default function PomodoroScreen() {
 
   const [instrumentMode, setInstrumentMode] = useState<FocusInstrumentMode>('pomodoro');
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [gameOpen, setGameOpen] = useState(false);
+  const closeGame = useCallback(() => setGameOpen(false), []);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
   const [customEditorOpen, setCustomEditorOpen] = useState(false);
   const [customInputText, setCustomInputText] = useState('');
@@ -1022,7 +1025,21 @@ export default function PomodoroScreen() {
               {t('+ Aklına gelen fikri yakala', '+ Quick capture an idea')}
             </Text>
           </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('2048 mola oyununu aç', 'Open 2048 break game')}
+            onPress={() => setGameOpen(true)}
+            style={({ pressed }) => [
+              styles.breakGameEntry,
+              { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle },
+            ]}
+          >
+            <Text style={[styles.breakGameNumber, { color: palette.ink, fontFamily: FONTS.numericBold }]}>2048</Text>
+            <Text style={[styles.breakGameLabel, { color: palette.inkMuted }]}>{t('Mola oyunu', 'Break game')}</Text>
+          </Pressable>
         </ScrollView>
+
+        <Game2048Modal visible={gameOpen} onClose={closeGame} />
 
         <TaskPickerModal
           visible={pickerOpen}
@@ -1060,6 +1077,20 @@ export default function PomodoroScreen() {
 }
 
 const styles = StyleSheet.create({
+  breakGameEntry: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    gap: 8,
+    paddingHorizontal: 14,
+    marginTop: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+  },
+  breakGameNumber: { fontSize: 13, letterSpacing: 0.3 },
+  breakGameLabel: { fontSize: 12 },
   safeArea: {
     flex: 1,
   },
