@@ -71,3 +71,22 @@ test('native sign-in copy does not promise cloud sync while data stays on the de
   assert.doesNotMatch(card, /Cloud synced|sync securely|across all your devices|sync your local tasks/i);
   assert.doesNotMatch(card, /bulutla eşitlen|güvenle eşitlen|senkronize et|Bulut bağlı/);
 });
+
+test('a KVKK privacy notice exists and is reachable where data is collected and from Settings', () => {
+  const notice = read('docs/aydinlatma-metni.md');
+  for (const part of ['Veri sorumlusu', 'amaçlarla', 'Toplama yöntemi ve hukuki sebep', 'Kimlere ve hangi amaçla aktarılır', '11. maddesi', 'Butino Privacy Notice']) {
+    assert.ok(notice.includes(part), part);
+  }
+  assert.match(read('src/utils/legalLinks.ts'), /docs\/aydinlatma-metni\.md/);
+  for (const path of ['src/components/auth/AuthTerminalCard.tsx', 'src/components/auth/EmailWebCard.tsx', 'src/components/hud/SettingsModal.tsx']) {
+    assert.match(read(path), /onPress=\{openPrivacyNotice\}/, path);
+  }
+});
+
+test('deleting an account on a server without the function explains it instead of failing silently', () => {
+  const helper = read('src/utils/accountDeletion.ts');
+  assert.match(helper, /'PGRST202'/);
+  const auth = read('src/context/AuthContext.tsx');
+  assert.match(auth, /isMissingDeleteAccountFunction\(error\)/);
+  assert.match(auth, /henüz etkin değil\. Hesabın ve kayıtların değişmedi/);
+});

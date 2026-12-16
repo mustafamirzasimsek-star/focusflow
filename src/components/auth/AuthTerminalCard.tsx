@@ -20,6 +20,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
+import { openPrivacyNotice } from '@/utils/legalLinks';
 
 type AuthMode = 'login' | 'register';
 type AuthField = 'name' | 'email' | 'password';
@@ -432,6 +433,24 @@ export function AuthTerminalCard() {
             </View>
           ) : null}
 
+          {mode === 'register' ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={t('Aydınlatma metnini aç', 'Open the privacy notice')}
+              onPress={openPrivacyNotice}
+              hitSlop={8}
+              style={styles.noticeLink}
+            >
+              <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                {t('Hesap verilerinin nasıl işlendiğini ', 'How your account data is handled is explained in the ')}
+                <Text style={{ color: palette.brand.primary, textDecorationLine: 'underline' }}>
+                  {t('Aydınlatma Metni', 'Privacy Notice')}
+                </Text>
+                {t('’nde okuyabilirsin.', '.')}
+              </Text>
+            </Pressable>
+          ) : null}
+
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={mode === 'login' ? t('Giriş yap', 'Sign in') : t('Hesap oluştur', 'Create account')}
@@ -609,6 +628,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.2,
+  },
+  noticeLink: {
+    minHeight: 32,
+    justifyContent: 'center',
+  },
+  noticeLinkText: {
+    fontSize: 12,
+    lineHeight: 17,
   },
   hintRow: {
     flexDirection: 'row',

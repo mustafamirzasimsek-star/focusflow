@@ -7,6 +7,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import type { AvatarPresetId, UserProfile } from '@/types/auth';
 import { translateAuthErrorTr } from '@/utils/syncHelpers';
 import { createProfileRequestScope } from '@/utils/profileRequestScope';
+import { isMissingDeleteAccountFunction } from '@/utils/accountDeletion';
 
 interface AuthActionResult {
   ok: boolean;
@@ -281,7 +282,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       'Could not delete the account. Check your connection and try again.');
     try {
       const { error } = await supabase.rpc('delete_own_account');
-      if (error) return { ok: false, error: failed };
+      if (error) {
+        if (isMissingDeleteAccountFunction(error)) {
+          return {
+            ok: false,
+            error: translateText(
+              lang,
+              'Hesap silme bu sunucuda henüz etkin değil. Hesabın ve kayıtların değişmedi. Silme talebini Ayarlar’daki Aydınlatma Metni’nde yazan iletişim yolundan gönderebilirsin.',
+              'Account deletion is not enabled on this server yet. Your account and records are unchanged. You can request deletion through the contact route in the Privacy Notice in Settings.'
+            ),
+          };
+        }
+        return { ok: false, error: failed };
+      }
     } catch {
       return { ok: false, error: failed };
     }
