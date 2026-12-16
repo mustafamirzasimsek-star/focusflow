@@ -1,12 +1,12 @@
 # Butino Kişisel Verilerin İşlenmesine İlişkin Aydınlatma Metni
 
-Son güncelleme: 16 Aralık 2026
+Son güncelleme: 17 Aralık 2026
 
 Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. maddesi ve Aydınlatma Yükümlülüğünün Yerine Getirilmesinde Uyulacak Usul ve Esaslar Hakkında Tebliğ uyarınca, Butino'yu kullandığında hangi kişisel verilerinin neden ve nasıl işlendiğini anlatır.
 
 ## 1. Veri sorumlusu
 
-Veri sorumlusu, Butino uygulamasının geliştiricisidir (GitHub: mustafamirzasimsek). İletişim yolu 7. bölümdedir.
+Veri sorumlusu, Butino uygulamasının geliştiricisi Mustafa Mirza Şimşek'tir (GitHub: mustafamirzasimsek). İletişim: [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com).
 
 ## 2. Hesap açmazsan
 
@@ -47,19 +47,19 @@ Bu sağlayıcılar Türkiye dışında bulunduğundan aktarım, KVKK'nın 9. mad
 
 KVKK'nın 11. maddesi uyarınca; kişisel verilerinin işlenip işlenmediğini öğrenme, işlenmişse bilgi talep etme, işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme, yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme, eksik veya yanlış işlenmişse düzeltilmesini, KVKK'daki şartlar çerçevesinde silinmesini veya yok edilmesini ve bu işlemlerin aktarıldığı üçüncü kişilere bildirilmesini isteme, münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhine bir sonuç çıkmasına itiraz etme ve kanuna aykırı işleme nedeniyle zarara uğrarsan zararının giderilmesini talep etme haklarına sahipsin.
 
-Hesabını istediğin zaman uygulamanın içinden silebilirsin: **Profil > Hesabı sil**. Diğer talepler için [Butino deposu](https://github.com/mustafamirzasimsek/focusflow/issues/new) üzerinden proje sahibinden özel bir iletişim kanalı iste. Herkese açık bildirime e-posta adresini, şifreni veya doğrulama bağlantını yazma.
+Hesabını istediğin zaman uygulamanın içinden silebilirsin: **Profil > Hesabı sil**. Diğer talepler için [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com) adresine e-posta gönder. Şifreni veya doğrulama bağlantını hiçbir zaman e-postayla gönderme.
 
 ---
 
 # Butino Privacy Notice
 
-Last updated: 16 December 2026
+Last updated: 17 December 2026
 
 This notice explains which personal data Butino processes, why, and how, in line with Article 10 of Turkey's Personal Data Protection Law No. 6698 (KVKK).
 
 ## 1. Data controller
 
-The data controller is the developer of Butino (GitHub: mustafamirzasimsek). See section 7 for contact.
+The data controller is Mustafa Mirza Şimşek, the developer of Butino (GitHub: mustafamirzasimsek). Contact: [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com).
 
 ## 2. Without an account
 
@@ -100,4 +100,4 @@ Because these providers are outside Turkey, transfers follow the cross-border tr
 
 Under KVKK Art. 11 you can ask whether your data is processed, request information about it, learn its purpose and whether it is used accordingly, know the third parties it is transferred to in Turkey or abroad, ask for correction, deletion or destruction and for those changes to be passed on to recipients, object to a result against you produced solely by automated analysis, and claim compensation for damage caused by unlawful processing.
 
-You can delete your account in the app at any time: **Profile > Delete account**. For any other request, ask the maintainer for a private contact channel via the [Butino repository](https://github.com/mustafamirzasimsek/focusflow/issues/new). Do not put your email address, password or verification link in a public issue.
+You can delete your account in the app at any time: **Profile > Delete account**. For any other request, email [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com). Never send your password or a verification link by email.
