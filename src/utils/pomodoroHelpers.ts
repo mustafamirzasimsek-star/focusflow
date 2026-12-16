@@ -1,4 +1,4 @@
-import type { PomodoroPhase, PomodoroPreset } from '../types/todo';
+import type { PomodoroDailyStats, PomodoroPhase, PomodoroPreset } from '../types/todo';
 
 export const POMODORO_CYCLE_LENGTH = 4;
 export const MIN_CUSTOM_MINUTES = 1;
@@ -102,6 +102,24 @@ export function getLocalDateKey(date: Date = new Date()): string {
   const m = (date.getMonth() + 1).toString().padStart(2, '0');
   const d = date.getDate().toString().padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/**
+ * Uygulama gece yarısını açık geçirirse günlük sayaçları yeni güne taşır.
+ * Gün değişmediyse aynı nesneyi döndürür, böylece gereksiz render olmaz.
+ */
+export function rollDailyStatsToToday(
+  stats: PomodoroDailyStats,
+  todayKey: string
+): PomodoroDailyStats {
+  if (stats.dateKey === todayKey) return stats;
+  return { dateKey: todayKey, completedSessions: 0, totalFocusMinutes: 0 };
+}
+
+/** Bir sonraki yerel gece yarısına kalan milisaniye (en az 1 sn). */
+export function msUntilNextLocalMidnight(now: Date = new Date()): number {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+  return Math.max(1000, next.getTime() - now.getTime());
 }
 
 export interface PomodoroTimerSnapshot {

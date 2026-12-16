@@ -20,7 +20,8 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
-import { openPrivacyNotice } from '@/utils/legalLinks';
+import { openPrivacyNotice, openWebPasswordReset } from '@/utils/legalLinks';
+import { sharesWebAccountProject } from '@/lib/supabase';
 
 type AuthMode = 'login' | 'register';
 type AuthField = 'name' | 'email' | 'password';
@@ -431,6 +432,23 @@ export function AuthTerminalCard() {
                 {infoMsg}
               </Text>
             </View>
+          ) : null}
+
+          {mode === 'login' && Platform.OS !== 'web' && sharesWebAccountProject ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={t('Şifremi unuttum, web sayfasında yenile', 'Forgot password, reset it on the web page')}
+              onPress={openWebPasswordReset}
+              hitSlop={8}
+              style={styles.noticeLink}
+            >
+              <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                <Text style={{ color: palette.brand.primary, textDecorationLine: 'underline' }}>
+                  {t('Şifremi unuttum', 'Forgot password')}
+                </Text>
+                {t(': web sayfasında aynı hesapla yenileyebilirsin.', ': you can reset it on the web page for the same account.')}
+              </Text>
+            </Pressable>
           ) : null}
 
           {mode === 'register' ? (

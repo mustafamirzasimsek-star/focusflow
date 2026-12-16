@@ -208,6 +208,25 @@ export default function PomodoroScreen({
     if (pickerSource === 'countdown' && (!isFocusTabActive || hasActiveTimerProgress)) return;
     setFocusedTodoId(id);
   }, [hasActiveTimerProgress, isFocusTabActive, pickerSource, setFocusedTodoId]);
+  // Sıfırlama ilerlemeyi siler: ilerleme varsa ikinci dokunuşla onayla.
+  const [resetArmed, setResetArmed] = useState(false);
+  const resetArmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (resetArmTimer.current) clearTimeout(resetArmTimer.current);
+  }, []);
+  const resetConfirming = resetArmed && hasActiveTimerProgress;
+  const handleResetPress = useCallback(() => {
+    if (resetArmTimer.current) clearTimeout(resetArmTimer.current);
+    resetArmTimer.current = null;
+    if (!hasActiveTimerProgress || resetConfirming) {
+      setResetArmed(false);
+      resetTimer();
+      return;
+    }
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    setResetArmed(true);
+    resetArmTimer.current = setTimeout(() => setResetArmed(false), 3500);
+  }, [hasActiveTimerProgress, resetConfirming, resetTimer, settings.hapticsEnabled]);
   const [gameOpen, setGameOpen] = useState(false);
   const closeGame = useCallback(() => setGameOpen(false), []);
   const [quickCaptureOpen, setQuickCaptureOpen] = useState(false);
@@ -1031,18 +1050,23 @@ export default function PomodoroScreen({
               {t('Sayaç cihazda kaydedilemiyor. Uygulamayı kapatırsan süre kaybolabilir.', 'The timer can’t be saved on this device. Closing the app may lose your progress.')}
             </Text>
           ) : null}
+          {resetConfirming ? (
+            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={{ color: palette.danger, fontFamily: FONTS.ui, paddingVertical: 4, textAlign: 'center' }}>
+              {t('Bu süre silinecek. Sıfırlamak için tekrar dokun.', 'This progress will be lost. Tap again to reset.')}
+            </Text>
+          ) : null}
           {/* Başparmak Bölgesi Donanım Kontrol Güvertesi */}
           <View style={styles.controlsRow}>
             <BevelButton
-              accessibilityLabel={t('Sayacı sıfırla', 'Reset timer')}
+              accessibilityLabel={resetConfirming ? t('Sıfırlamayı onayla', 'Confirm reset') : t('Sayacı sıfırla', 'Reset timer')}
               variant={matte ? 'flat' : 'raised'}
               disabled={!timerReady}
-              backgroundColor={palette.surface}
+              backgroundColor={resetConfirming ? palette.dangerSoft : palette.surface}
               pressedBackgroundColor={palette.surfaceInteractive}
-              onPress={resetTimer}
+              onPress={handleResetPress}
               contentStyle={styles.sideControlBtn}
             >
-              <ResetPixelIcon size={18} color={palette.ink} />
+              <ResetPixelIcon size={18} color={resetConfirming ? palette.danger : palette.ink} />
             </BevelButton>
 
             <BevelButton

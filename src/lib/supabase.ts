@@ -10,6 +10,8 @@ const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY 
 export const emailWebAccounts = wantsFirstPartyEmail &&
   supabaseUrl === 'https://cxfccpmgdxycfsgsolti.supabase.co' &&
   supabasePublishableKey.startsWith('sb_publishable_');
+/** Native builds that talk to the same Supabase project can reset passwords on the web page. */
+export const sharesWebAccountProject = supabaseUrl === 'https://cxfccpmgdxycfsgsolti.supabase.co';
 export const isSupabaseConfigured = wantsFirstPartyEmail
   ? emailWebAccounts
   : supabaseUrl.length > 0 && supabasePublishableKey.length > 0;

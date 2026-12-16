@@ -12,6 +12,8 @@ import {
   MIN_CUSTOM_MINUTES,
   POMODORO_CYCLE_LENGTH,
   restorePomodoroTimer,
+  msUntilNextLocalMidnight,
+  rollDailyStatsToToday,
 } from '../src/utils/pomodoroHelpers.ts';
 
 test('formatCountdown formats seconds cleanly into MM:SS', () => {
@@ -139,4 +141,18 @@ test('invalid timer snapshots fall back to the normal initial state', () => {
   assert.equal(restore({ ...timerSnapshot, presetId: 'unknown' }), null);
   assert.equal(restore({ ...timerSnapshot, endTimestamp: timerNow + 421_000 }), null);
   assert.equal(restore({ ...timerSnapshot, endTimestamp: null, pausedSeconds: 421 }), null);
+});
+
+test('rollDailyStatsToToday keeps today and resets a stale day', () => {
+  const today = { dateKey: '2026-12-17', completedSessions: 3, totalFocusMinutes: 75 };
+  assert.equal(rollDailyStatsToToday(today, '2026-12-17'), today);
+  assert.deepEqual(rollDailyStatsToToday({ ...today, dateKey: '2026-12-16', lastPomodoroReceiptId: 'r1' }, '2026-12-17'), {
+    dateKey: '2026-12-17', completedSessions: 0, totalFocusMinutes: 0,
+  });
+});
+
+test('msUntilNextLocalMidnight points just past the next local midnight', () => {
+  const now = new Date(2026, 11, 16, 23, 59, 0);
+  assert.equal(msUntilNextLocalMidnight(now), 61_000);
+  assert.ok(msUntilNextLocalMidnight(new Date(2026, 11, 17, 0, 0, 0, 500)) >= 1000);
 });

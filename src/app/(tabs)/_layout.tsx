@@ -32,7 +32,7 @@ import { FocusTaskFlight, readFlightRect, type FlightNode } from '@/components/n
 import { hasFlightRect, isVisibleFlightRect, sourceInHost, targetInHost, type FlightRect } from '@/components/nav/focusFlightGeometry';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { SaveToast } from '@/components/ui/SaveToast';
-import { useAppData } from '@/context/AppDataContext';
+import { useAppData, useToastState } from '@/context/AppDataContext';
 import {
   GESTURE_THRESHOLDS,
   MOTION_SPRINGS,
@@ -104,8 +104,8 @@ export default function TabsLayout() {
   const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
 
+  const toast = useToastState();
   const {
-    toast,
     undoLastDelete,
     settingsOpen,
     closeSettings,

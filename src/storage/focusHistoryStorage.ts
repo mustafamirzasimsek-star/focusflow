@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { localJson } from './localJson.ts';
 import type { AppLanguage } from '../i18n/core';
 
 export const FOCUS_HISTORY_STORAGE_KEY = '@ps1_gorev_karti/focus_history_v1';
@@ -134,34 +134,28 @@ export function recordFocusHistoryEntry(
   return pruned;
 }
 
-export async function loadFocusHistory(): Promise<FocusHistoryMap> {
-  try {
-    const raw = await AsyncStorage.getItem(FOCUS_HISTORY_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, Partial<FocusHistoryEntry>>;
-    if (!parsed || typeof parsed !== 'object') return {};
-
-    const clean: FocusHistoryMap = {};
-    for (const [key, val] of Object.entries(parsed)) {
-      if (val && typeof val === 'object') {
-        const minutes = typeof val.minutes === 'number' && Number.isFinite(val.minutes) ? Math.max(0, Math.round(val.minutes)) : 0;
-        const sessions = typeof val.sessions === 'number' && Number.isFinite(val.sessions) ? Math.max(0, Math.round(val.sessions)) : 0;
-        if (minutes > 0 || sessions > 0) {
-          clean[key] = { minutes, sessions,
-            ...(typeof val.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: val.lastPomodoroReceiptId } : {}) };
-        }
+export function sanitizeFocusHistory(parsed: unknown): FocusHistoryMap {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const clean: FocusHistoryMap = {};
+  for (const [key, val] of Object.entries(parsed as Record<string, Partial<FocusHistoryEntry>>)) {
+    if (val && typeof val === 'object') {
+      const minutes = typeof val.minutes === 'number' && Number.isFinite(val.minutes) ? Math.max(0, Math.round(val.minutes)) : 0;
+      const sessions = typeof val.sessions === 'number' && Number.isFinite(val.sessions) ? Math.max(0, Math.round(val.sessions)) : 0;
+      if (minutes > 0 || sessions > 0) {
+        clean[key] = { minutes, sessions,
+          ...(typeof val.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: val.lastPomodoroReceiptId } : {}) };
       }
     }
-    return clean;
-  } catch {
-    return {};
   }
+  return clean;
 }
 
+export async function loadFocusHistory(): Promise<FocusHistoryMap> {
+  const result = await localJson.read(FOCUS_HISTORY_STORAGE_KEY);
+  return result.status === 'ok' ? sanitizeFocusHistory(result.value) : {};
+}
+
+/** Never overwrites history that could not be read in this session. */
 export async function saveFocusHistory(history: FocusHistoryMap): Promise<void> {
-  try {
-    await AsyncStorage.setItem(FOCUS_HISTORY_STORAGE_KEY, JSON.stringify(history));
-  } catch {
-    // Depolama hatasında akışı kesme
-  }
+  await localJson.write(FOCUS_HISTORY_STORAGE_KEY, history);
 }
