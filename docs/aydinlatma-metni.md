@@ -6,7 +6,7 @@ Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. madd
 
 ## 1. Veri sorumlusu
 
-Veri sorumlusu, Butino uygulamasının geliştiricisi Mirza'dır (GitHub: mustafamirzasimsek). İletişim: [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com).
+Veri sorumlusu, Butino uygulamasının geliştiricisi Mustafa Mirza Şimşek'tir (GitHub: mustafamirzasimsek). İletişim: [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com).
 
 ## 2. Hesap açmazsan
 
@@ -59,7 +59,7 @@ This notice explains which personal data Butino processes, why, and how, in line
 
 ## 1. Data controller
 
-The data controller is Mirza, the developer of Butino (GitHub: mustafamirzasimsek). Contact: [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com).
+The data controller is Mustafa Mirza Şimşek, the developer of Butino (GitHub: mustafamirzasimsek). Contact: [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com).
 
 ## 2. Without an account
 
