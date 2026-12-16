@@ -99,7 +99,7 @@ export function AuthTerminalCard() {
         } else {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          showToast(t('Hoş geldin · Bulut bağlı', 'Welcome back · Cloud synced'));
+          showToast(t('Hoş geldin · Giriş yapıldı', 'Welcome back · Signed in'));
         }
       } else {
         const res = await signUp(trimmedEmail, password, displayName);
@@ -231,12 +231,12 @@ export function AuthTerminalCard() {
               <Text style={[styles.cardSubtitle, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                 {mode === 'login'
                   ? t(
-                      'Görevlerin ve odak kayıtların güvenle eşitlenir.',
-                      'Your tasks and focus sessions sync securely.'
+                      'Hesabın profilini saklar. Görevlerin bu cihazda kalır.',
+                      'Your account keeps your profile. Your tasks stay on this device.'
                     )
                   : t(
-                      'Yerel verilerini tüm cihazlarınla senkronize et.',
-                      'Sync your local tasks across all your devices.'
+                      'Hesap yalnızca profilin içindir. Görevlerin buluta yüklenmez.',
+                      'An account is only for your profile. Your tasks are not uploaded.'
                     )}
               </Text>
             </View>
@@ -350,7 +350,9 @@ export function AuthTerminalCard() {
                 }}
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField((prev) => (prev === 'password' ? null : prev))}
-                placeholder={t('En az 6 karakter', 'At least 6 characters')}
+                placeholder={mode === 'register'
+                  ? t(`En az ${MIN_NEW_PASSWORD_LENGTH} karakter`, `At least ${MIN_NEW_PASSWORD_LENGTH} characters`)
+                  : t('Şifren', 'Your password')}
                 placeholderTextColor={palette.inkSubtle}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -461,8 +463,8 @@ export function AuthTerminalCard() {
         <MemoryCardIcon size={13} color={palette.inkSubtle} />
         <Text style={[styles.hintText, { color: palette.inkSubtle, fontFamily: FONTS.ui }]}>
           {t(
-            'Giriş yapınca yerel listen bulutla eşitlenir.',
-            'Sign in to sync your local tasks with the cloud.'
+            'Giriş yapsan da görevlerin ve odak kayıtların bu cihazda kalır.',
+            'Even when signed in, your tasks and focus sessions stay on this device.'
           )}
         </Text>
       </View>

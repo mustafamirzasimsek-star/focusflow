@@ -1,4 +1,5 @@
 import { isUltraTheme } from '@/types/todo';
+import Constants from 'expo-constants';
 import { UltraJewel, ultraSurface } from '@/theme/ultraMaterial';
 import { useMascot, useMascotName, withMascotName } from '@/context/MascotContext';
 import { LIQUID_GLASS_FILL } from '@/theme/glassTokens';
@@ -828,7 +829,7 @@ export function SettingsModal({
                         { color: palette.inkSubtle, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      Butino v1.0
+                      v{Constants.expoConfig?.version ?? '2.0.0'}
                     </Text>
                   </View>
                 </View>

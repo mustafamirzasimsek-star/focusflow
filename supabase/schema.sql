@@ -153,3 +153,26 @@ grant select, insert, delete on table public.pomodoro_sessions to authenticated;
 
 -- The trigger runs internally; API callers cannot run its definer function.
 revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+-- 7. In-app account deletion ------------------------------------------------------
+-- Lets a signed-in user delete only their own account. Deleting the auth.users
+-- row cascades to profiles, todos and pomodoro_sessions (on delete cascade) and
+-- to the user's auth sessions. Data kept on the device is not touched.
+create or replace function public.delete_own_account()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+begin
+  if caller is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  delete from auth.users where id = caller;
+end;
+$$;
+
+revoke execute on function public.delete_own_account() from public, anon, authenticated;
+grant execute on function public.delete_own_account() to authenticated;
