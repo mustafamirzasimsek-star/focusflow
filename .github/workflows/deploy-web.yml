@@ -53,6 +53,7 @@ jobs:
             unset EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
           fi
           npx expo export --platform web
+          node scripts/harden-public-web.mjs dist/index.html
 
       - name: Prepare GitHub Pages SPA fallback and .nojekyll
         run: |

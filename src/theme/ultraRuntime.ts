@@ -1,5 +1,6 @@
 import { ULTRA_LENS_FIELD } from './ultraTextures';
 import { ultraRegion } from './prismField';
+import { createUltraMotionBudget } from './ultraMotionBudget';
 
 const svgNS = 'http://www.w3.org/2000/svg';
 const opticalSelector = '[data-ultra-surface="dock"],[data-ultra-surface="hero-pill"]';
@@ -34,14 +35,27 @@ function mountUltraLens(root: HTMLElement, preferences: readonly MediaQueryList[
   filter.append(texture,displace); defs.append(filter); node.append(defs);
   let target: HTMLElement | null = null;
   let preferred: HTMLElement | null = null;
-  const resize = () => {
-    if (!target?.isConnected) return;
-    const w=target.offsetWidth,h=target.offsetHeight;
-    if (w<20||h<18) return;
-    attrs(texture,{width:String(w),height:String(h)});
-    target.dataset.ulgLens = 'on';
+  let dock: HTMLElement | null = null;
+  let lensWidth = 0, lensHeight = 0;
+  const dockTarget = () => {
+    if (!dock?.isConnected || dock.dataset.ultraSurface !== 'dock') {
+      dock = document.querySelector<HTMLElement>('[data-ultra-surface="dock"]');
+    }
+    return dock;
   };
-  const observer = new ResizeObserver(resize);
+  const resize = (size?: ResizeObserverSize) => {
+    if (!target?.isConnected) return;
+    const w = size ? Math.round(size.inlineSize) : target.offsetWidth;
+    const h = size ? Math.round(size.blockSize) : target.offsetHeight;
+    if (w < 20 || h < 18) return;
+    if (w !== lensWidth) { lensWidth = w; texture.setAttribute('width', String(w)); }
+    if (h !== lensHeight) { lensHeight = h; texture.setAttribute('height', String(h)); }
+    if (target.dataset.ulgLens !== 'on') target.dataset.ulgLens = 'on';
+  };
+  const observer = new ResizeObserver(entries => {
+    const entry = entries.find(value => value.target === target);
+    if (entry) resize(entry.borderBoxSize?.[0]);
+  });
   function refresh() {
     if (document.hidden || preferences.some(m => m.matches)) {
       target?.removeAttribute('data-ulg-lens');
@@ -52,25 +66,26 @@ function mountUltraLens(root: HTMLElement, preferences: readonly MediaQueryList[
       return;
     }
     if (!node.isConnected) document.body.append(node);
-    root.dataset.ulgSvg = 'on';
+    if (root.dataset.ulgSvg !== 'on') root.dataset.ulgSvg = 'on';
     const next = preferred?.isConnected && preferred.matches(opticalSelector) ? preferred
-      : document.querySelector<HTMLElement>('[data-ultra-surface="dock"]');
+      : dockTarget();
     if (target === next) return;
     target?.removeAttribute('data-ulg-lens');
     observer.disconnect();
     target = next;
-    if (target) { observer.observe(target); resize(); }
+    if (target) { observer.observe(target, { box: 'border-box' }); resize(); }
   }
   const changes = new MutationObserver((records) => {
     if (target && !target.isConnected || records.some(r => {
       if (r.type === 'attributes') return r.target === target || r.target instanceof Element && r.target.matches(opticalSelector);
-      return [...r.addedNodes,...r.removedNodes].some(n => n instanceof Element && (n.matches(opticalSelector) || n.querySelector(opticalSelector)));
+      return [...r.addedNodes,...r.removedNodes].some(n => n instanceof Element && !n.hasAttribute('data-ulg-ripple') && !n.hasAttribute('data-ulg-sweep')
+        && (n.matches(opticalSelector) || n.querySelector(opticalSelector)));
     })) refresh();
   });
   changes.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['data-ultra-surface']});
   refresh();
   return {
-    pick(candidate: HTMLElement | null) { preferred=candidate; refresh(); },
+    pick(candidate: HTMLElement | null) { if (preferred === candidate) return; preferred=candidate; refresh(); },
     refresh,
     destroy() { observer.disconnect(); changes.disconnect(); target?.removeAttribute('data-ulg-lens'); node.remove(); delete root.dataset.ulgSvg; },
   };
@@ -83,11 +98,17 @@ export function bindUltraLiquid() {
   const protectedModes = ['(prefers-reduced-transparency: reduce)','(prefers-contrast: more)','(forced-colors: active)'].map(q => window.matchMedia(q));
   const lens = mountUltraLens(root, protectedModes);
   let current: HTMLElement | null = null;
-  let raf = 0, busyTimer = 0, pressTimer = 0;
+  let raf = 0, pressTimer = 0;
+  const motionBudget = createUltraMotionBudget(
+    () => performance.now(),
+    (callback, delay) => window.setTimeout(callback, delay),
+    id => window.clearTimeout(id),
+    busy => { root.toggleAttribute('data-ulg-busy', busy); },
+  );
   let pressed: HTMLElement | null = null;
   let dockPointer: number | null = null;
-  let lastPoint: {x:number;y:number}|null = null;
-  let previousPoint = '';
+  let pointX = NaN, pointY = NaN;
+  let previousValues: string[] = [];
   let effect: HTMLElement | null = null;
   let sweep: HTMLElement | null = null;
   const capture = { capture: true, passive: true } as const;
@@ -96,25 +117,26 @@ export function bindUltraLiquid() {
 
   function flush() {
     raf=0;
-    if (!current?.isConnected || !lastPoint || !usable()) { clearHover(); return; }
+    if (!current?.isConnected || !Number.isFinite(pointX) || !usable()) { clearHover(); return; }
     const bounds=current.getBoundingClientRect();
     if (bounds.width<1 || bounds.height<1) return;
-    const p=ultraRegion(lastPoint.x-bounds.left,lastPoint.y-bounds.top,bounds.width,bounds.height);
+    const p=ultraRegion(pointX-bounds.left,pointY-bounds.top,bounds.width,bounds.height);
     const px=(n:number)=>n.toFixed(1)+'px';
     const values=[px(p.x),px(p.y),px(p.rx),px(p.ry),Math.round(p.angle)+'deg',px(p.mx),px(p.my),'1.018'];
-    const key=values.join(':');
-    if (key===previousPoint) return;
-    previousPoint=key;
-    cssNames.forEach((name,i)=>current?.style.setProperty(name,values[i]));
+    const node = current;
+    cssNames.forEach((name, i) => {
+      if (previousValues[i] !== values[i]) node.style.setProperty(name, values[i]);
+    });
+    previousValues = values;
   }
   function move(event: PointerEvent) {
     if (event.pointerType!=='mouse' || !usable()) return;
-    lastPoint={x:event.clientX,y:event.clientY};
+    pointX = event.clientX; pointY = event.clientY;
     if (!raf) raf=requestAnimationFrame(flush);
   }
   function clearHover() {
     if (raf) cancelAnimationFrame(raf);
-    raf=0; lastPoint=null; previousPoint='';
+    raf = 0; pointX = pointY = NaN; previousValues = [];
     current?.removeEventListener('pointermove', move);
     current?.removeAttribute('data-ulg-hover');
     if (current) removeVars(current);
@@ -180,10 +202,7 @@ export function bindUltraLiquid() {
     if (node?.matches(':focus-visible')) shine(node);
   }
   function budget(duration: number) {
-    if (document.hidden) return;
-    root.dataset.ulgBusy='';
-    window.clearTimeout(busyTimer);
-    busyTimer=window.setTimeout(()=>{delete root.dataset.ulgBusy;busyTimer=0;},duration);
+    if (!document.hidden) motionBudget.extend(duration);
   }
   function scroll() { budget(145); }
   function dockClick(event:MouseEvent) { if (targetOf(event,'[data-ultra-surface="dock"]')) budget(440); }
@@ -198,7 +217,7 @@ export function bindUltraLiquid() {
   function visibility() {
     root.toggleAttribute('data-ulg-paused',document.hidden);
     if (!usable()) { clearHover(); stopPress(); effect?.remove(); effect=null; }
-    if(document.hidden) { window.clearTimeout(busyTimer);delete root.dataset.ulgBusy; delete root.dataset.ulgDockTouch;dockPointer=null; }
+    if(document.hidden) { motionBudget.reset(); delete root.dataset.ulgDockTouch;dockPointer=null; }
     lens?.refresh();
   }
   const media=[hover,reduced,...protectedModes]; media.forEach(m=>m.addEventListener?.('change',visibility));
@@ -224,7 +243,7 @@ export function bindUltraLiquid() {
     document.removeEventListener('visibilitychange',visibility);
     media.forEach(m=>m.removeEventListener?.('change',visibility));
     clearHover();stopPress();effect?.remove();lens?.destroy();
-    window.clearTimeout(busyTimer);
+    motionBudget.reset();
     delete root.dataset.ulgBusy;delete root.dataset.ulgPaused;delete root.dataset.ulgDockTouch;
   };
 }
