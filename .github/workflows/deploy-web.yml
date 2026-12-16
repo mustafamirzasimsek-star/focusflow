@@ -57,6 +57,7 @@ jobs:
 
       - name: Prepare GitHub Pages SPA fallback and .nojekyll
         run: |
+          node scripts/add-home-screen-icon.mjs dist
           touch dist/.nojekyll
           cp dist/index.html dist/404.html
 

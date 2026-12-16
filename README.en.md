@@ -37,7 +37,7 @@ You can turn a task into a focus session, check how long you have until a deadli
 
 ### Web demo
 
-[Open the web demo](https://mustafamirzasimsek.github.io/focusflow/) in your browser; no installation or sign-in is required. Your tasks and focus records stay in your current browser by default. Browser profiles maintain separate local records, and clearing site data can remove them. Export a JSON backup from Settings before clearing storage.
+[Open the web demo](https://mustafamirzasimsek.github.io/focusflow/) in your browser; no installation or sign-in is required. Your tasks and focus records stay in your current browser by default. Browser profiles maintain separate local records, and clearing site data can remove them. Export a JSON backup from Settings before clearing storage. On iPhone, use Safari → Share → Add to Home Screen to add the Butino icon.
 
 ### Run from source on mobile or web
 

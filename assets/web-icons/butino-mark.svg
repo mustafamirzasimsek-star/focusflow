@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Butino seven-dot mark">
+  <defs>
+    <linearGradient id="shell" x2=".9" y2="1">
+      <stop stop-color="#10182B"/><stop offset=".72" stop-color="#142449"/><stop offset="1" stop-color="#1D3867"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".36" cy=".24" r=".83">
+      <stop stop-color="#467DD3" stop-opacity=".25"/><stop offset=".75" stop-color="#467DD3" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blue" x2=".9" y2="1">
+      <stop stop-color="#B2DEFF"/><stop offset=".55" stop-color="#77B6FF"/><stop offset="1" stop-color="#4989F4"/>
+    </linearGradient>
+    <g id="dot">
+      <rect y="6" width="152" height="152" rx="62" fill="#060D22" opacity=".42"/>
+      <rect width="152" height="152" rx="62" fill="url(#blue)"/>
+      <rect x="2" y="2" width="148" height="148" rx="60" fill="none" stroke="#E3F3FF" stroke-width="2" opacity=".36"/>
+    </g>
+  </defs>
+  <path d="M0 0h1024v1024H0z" fill="url(#shell)"/>
+  <path d="M0 0h1024v1024H0z" fill="url(#light)"/>
+  <!-- The original presentation logo: 110 / 111 / 011. -->
+  <use href="#dot" x="234" y="234" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#dot"/>
+  <use href="#dot" x="436" y="234" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#dot"/>
+  <use href="#dot" x="234" y="436" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#dot"/>
+  <use href="#dot" x="436" y="436" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#dot"/>
+  <use href="#dot" x="638" y="436" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#dot"/>
+  <use href="#dot" x="436" y="638" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#dot"/>
+  <use href="#dot" x="638" y="638" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#dot"/>
+</svg>
