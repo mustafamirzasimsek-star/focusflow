@@ -4,13 +4,14 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Web güncellemesi / Web update · 2026-12-16
+## 2.0 düzeltmeleri / 2.0 fixes · 2026-12-16
 
 ### Türkçe
 
+- **Bitiş sesleri:** Odak, mola ve geri sayım için birbirinden ayrılan 2,65–3,85 saniyelik ezgiler. Tuş sesleri ve ses tercihi değişmedi.
 - **Dil geçişi:** EN/TR düğmesi yalnızca ilk maskot seçiminde görünür; dil daha sonra Ayarlar’dan değiştirilebilir.
 - **Tema seçimi:** Tanıtımda Ultra Liquid Glass Açık ve Koyu, diğer temalarla aynı sırada gezilir.
-- **Ana ekran simgesi:** Safari’den ana ekrana eklerken Butino’nun yedi noktalı simgesi kullanılır.
+- **Ana ekran simgesi:** iPhone’da Safari’den ve Android’de Chrome’dan ana ekrana eklerken aynı yedi noktalı Butino simgesi kullanılır.
 - **Ultra Cam:** Kaydırma sırasında gereksiz zamanlayıcılar ve cam yüzeyi güncellemeleri azaltıldı; efektler ve iki görünüm korundu.
 - **Web güvenliği:** Tarayıcının yükleyebileceği betikler ve bağlantı kurabileceği adresler sınırlandı; hesap sayfaları gezinti adresini dış sitelere iletmez.
 - **Şifre:** Yeni kayıt ve şifre yenileme için alt sınır sekiz karakter.
@@ -20,9 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### English
 
+- **Timer sounds:** Distinct 2.65–3.85 second melodies for focus, breaks, and countdowns. Button sounds and sound preferences are unchanged.
 - **Language switch:** An EN/TR button appears only on the first-launch mascot picker. The language can also be changed in Settings.
 - **Theme picker:** Ultra Liquid Glass Light and Dark use the same carousel as the other themes.
-- **Home Screen icon:** Adding Butino to the iPhone Home Screen uses its original seven-dot mark.
+- **Home Screen icon:** Adding Butino to the Home Screen from Safari on iPhone or Chrome on Android uses its original seven-dot mark.
 - **Ultra Glass:** Reduced redundant timer and surface updates while scrolling, with both variants and effects preserved.
 - **Web security:** Restricted script and connection origins and suppressed referrers from account pages.
 - **Password:** Registration and password recovery require at least eight characters.

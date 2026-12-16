@@ -40,7 +40,7 @@ Arayüz Türkçe ve İngilizce. Dil değişimi kendi yazdığın görev/notları
 
 ## Başlarken
 
-**Web:** [Demoyu aç](https://mustafamirzasimsek.github.io/focusflow/). Temel özellikleri hesap açmadan kullan. Görevler ve odak kayıtları kullandığın tarayıcıda kalır; tarayıcı verilerini temizlemeden önce Ayarlar'dan dışa aktarabilirsin. iPhone’da Safari → Paylaş → Ana Ekrana Ekle yoluyla Butino simgesini ana ekrana koyabilirsin.
+**Web:** [Demoyu aç](https://mustafamirzasimsek.github.io/focusflow/). Temel özellikleri hesap açmadan kullan. Görevler ve odak kayıtları kullandığın tarayıcıda kalır; tarayıcı verilerini temizlemeden önce Ayarlar'dan dışa aktarabilirsin. Butino’yu ana ekrana eklemek için iPhone’da **Safari → Paylaş → Ana Ekrana Ekle**, Android’de **Chrome → ⋮ → Yükle ve kısayol oluştur** yolunu kullan. Android’de Yükle görünmüyorsa Kısayol oluştur’u seç.
 
 **Kaynak kod / Expo Go:** Node.js 22 ve npm ile:
 

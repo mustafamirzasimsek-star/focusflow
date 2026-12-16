@@ -44,7 +44,7 @@ test('a stalled player never catches up, and releasing the pool invalidates a pe
   assert.equal(fallback.canPlay(), false);
 });
 
-test('familiar sounds are distinct, small mono PCM assets with clear peaks without clipping', () => {
+test('interface cues stay short and alarms stay under four seconds, with clean mono PCM peaks', () => {
   const names = ['complete', 'pomodoro_done', 'break_done', 'countdown_done', 'countdown_saved', 'lap_marked'];
   const lengths = names.map((name) => {
     const wav = readFileSync(new URL('../assets/sounds/' + name + '.wav', import.meta.url));
@@ -58,8 +58,25 @@ test('familiar sounds are distinct, small mono PCM assets with clear peaks witho
     for (let i = 44; i < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)));
     assert.ok(peak > 6000 && peak < 13000);
     const duration = (wav.length - 44) / 48000;
-    assert.ok(duration >= 0.1 && duration < 0.5);
+    if (name.endsWith('_done')) {
+      assert.ok(duration >= 2.5 && duration < 4);
+    } else {
+      assert.ok(duration >= 0.1 && duration < 0.5);
+    }
     return duration;
   });
   assert.equal(new Set(lengths).size, 6);
+});
+
+
+test('regular taps cannot interrupt an alarm during its longer musical ending', () => {
+  let now = 0;
+  const gate = createSoundPlaybackGate(() => now);
+  const alarm = gate.request(2, 3850);
+  assert.ok(alarm?.canPlay());
+  alarm.played();
+  now = 3200;
+  assert.equal(gate.request(0, 78), null);
+  now = 3885;
+  assert.ok(gate.request(0, 78)?.canPlay());
 });

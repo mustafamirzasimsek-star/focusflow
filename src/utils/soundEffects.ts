@@ -10,11 +10,11 @@ export type SoundEffectKey = 'complete' | 'pomodoroDone' | 'breakDone' | 'countd
 const SOUNDS: Record<SoundEffectKey, { source: number; lengthMs: number }> = {
   uiTap: { source: require('../../assets/sounds/ui_tap.wav'), lengthMs: 78 },
   complete: { source: require('../../assets/sounds/complete.wav'), lengthMs: 145 },
-  pomodoroDone: { source: require('../../assets/sounds/pomodoro_done.wav'), lengthMs: 465 },
-  breakDone: { source: require('../../assets/sounds/break_done.wav'), lengthMs: 324 },
+  pomodoroDone: { source: require('../../assets/sounds/pomodoro_done.wav'), lengthMs: 3300 },
+  breakDone: { source: require('../../assets/sounds/break_done.wav'), lengthMs: 2650 },
   countdownSaved: { source: require('../../assets/sounds/countdown_saved.wav'), lengthMs: 182 },
   lapMarked: { source: require('../../assets/sounds/lap_marked.wav'), lengthMs: 112 },
-  countdownDone: { source: require('../../assets/sounds/countdown_done.wav'), lengthMs: 445 },
+  countdownDone: { source: require('../../assets/sounds/countdown_done.wav'), lengthMs: 3850 },
 };
 
 const players: Partial<Record<SoundEffectKey, AudioPlayer>> = {};
