@@ -1,3 +1,4 @@
+import { OnboardingLanguageButton } from './OnboardingLanguageButton';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -49,7 +50,10 @@ export function MascotPicker({ language, choices, initialChoice, onConfirm, onCa
       <View {...ultraSurface(palette.mode, 'modal')} style={[styles.card, { backgroundColor: palette.surfaceElevated, borderColor: palette.borderSubtle }]}>
         <ScrollView bounces={false} style={styles.scroll} contentContainerStyle={styles.body}>
           <MotionReveal travel={7}>
-            <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>BUTINO</Text>
+            <View style={styles.masthead}>
+              <Text style={[styles.eyebrow, { color: palette.inkMuted }]}>BUTINO</Text>
+              {!onCancel && <OnboardingLanguageButton palette={palette} />}
+            </View>
             <Text accessibilityRole="header" style={[styles.title, { color: palette.ink }]}>{title}</Text>
             <Text style={[styles.description, { color: palette.inkMuted }]}>
               {tr ? 'Listenin sol üstünde sana eşlik edecek. Dilersen Ayarlar’dan değiştirebilirsin.'
@@ -106,6 +110,7 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 470, flexShrink: 1, borderWidth: 1, borderRadius: 25, overflow: 'hidden' },
   scroll: { flexShrink: 1 },
   body: { paddingHorizontal: 14, paddingTop: 14, paddingBottom: 12 },
+  masthead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   eyebrow: { fontSize: 12, letterSpacing: 1.6, fontFamily: FONTS.displayBold, marginBottom: 5 },
   title: { fontSize: 25, fontFamily: FONTS.uiBold, marginBottom: 4 },
   description: { fontSize: 14, fontFamily: FONTS.ui, marginBottom: 11 },

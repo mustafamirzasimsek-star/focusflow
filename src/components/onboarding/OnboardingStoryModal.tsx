@@ -1,3 +1,4 @@
+import { OnboardingLanguageButton } from './OnboardingLanguageButton';
 import { useMascotName, withMascotName } from '@/context/MascotContext';
 import { GuidedTour } from './GuidedTour';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -95,7 +96,7 @@ function LaunchFinale({ scene, compact, finishing }: { scene: OnboardingScene; c
 
 function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentProps) {
   const { palette, lightPalette, darkPalette, settings, themeProgress, toggleThemeMode } = useAppTheme();
-  const { lang, toggleLanguage, t } = useI18n();
+  const { lang, t } = useI18n();
   const mascotName = useMascotName();
   const { reducedMotion } = useMotionPreference();
   const insets = useSafeAreaInsets();
@@ -471,31 +472,8 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
             </View>
 
             <View style={styles.topRightGroup}>
-              {!isReplay && <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('Dili İngilizce yap', 'Switch language to Turkish')}
-                onPress={toggleLanguage}
-                style={({ pressed }) => [
-                  styles.skipBtn,
-                  {
-                    backgroundColor: palette.surface,
-                    borderColor: palette.borderSubtle,
-                    opacity: pressed ? 0.78 : 1,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.stepCounter,
-                    NUMERIC_TEXT_STYLE,
-                    { color: palette.inkMuted, fontFamily: FONTS.monoSemiBold },
-                  ]}
-                >
-                  {lang === 'en' ? 'TR' : 'EN'}
-                </Text>
-              </Pressable>
-
+              <OnboardingLanguageButton palette={palette} />
+              {!isReplay && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
@@ -511,8 +489,7 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
               >
                 <ThemeConsoleIcon size={15} color={palette.inkMuted} />
               </Pressable>
-
-              </>}
+              )}
 
               {!isFinalScene || isPreviewMode ? (
                 <Pressable

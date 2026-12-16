@@ -1,3 +1,4 @@
+import { OnboardingLanguageButton } from './OnboardingLanguageButton';
 import { usePathname, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -20,7 +21,7 @@ import { getGuidedTourSteps, getTourSpotlight, stableTourSpot, TOUR_PATHS, TOUR_
 
 export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
   const { palette: activePalette, settings, settingsLoaded, setThemeMode, toggleThemeMode } = useAppTheme();
-  const { lang, t, toggleLanguage } = useI18n();
+  const { lang, t } = useI18n();
   const mascotName = useMascotName();
   const { isPro } = useSubscription();
   const { isReplay, completeOnboarding, skipOnboarding } = useOnboarding();
@@ -193,9 +194,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
                   </View>}
                   <Text style={[styles.label, { color: palette.inkMuted }]}>{step ? `${stage + 1} / ${steps.length} · ${step.tab}` : `BUTINO / ${mascotName.toUpperCase()}`}</Text>
                 </View>
-                {!step && <Pressable accessibilityRole="button" accessibilityLabel={lang === 'tr' ? 'Switch to English' : 'Türkçeye geç'} onPress={toggleLanguage} style={styles.touch}>
-                  <Text style={[styles.link, { color: palette.ink }]}>{lang === 'tr' ? 'English' : 'Türkçe'}</Text>
-                </Pressable>}
+                <OnboardingLanguageButton palette={palette} />
               </View>
               {welcome && <View style={[styles.mascot, { backgroundColor: palette.primarySoft }]}>
                 <MascotAvatar scene="welcome" size={short ? 48 : small ? 62 : 76} />
