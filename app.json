@@ -3,19 +3,20 @@
     "name": "Butino",
     "slug": "butino",
     "scheme": "butino",
-    "version": "2.0.1",
+    "version": "2.0.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "CADisableMinimumFrameDurationOnPhone": true
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#142449",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -34,7 +35,11 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#D8D5CD"
+          "backgroundColor": "#D8D5CD",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#10182B"
+          }
         }
       ],
       [

@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { localJson } from './localJson.ts';
 
 export const SESSION_LOG_STORAGE_KEY = '@ps1_gorev_karti/session_log_v1';
 
@@ -33,29 +33,24 @@ export function formatSessionTimeTr(timestamp: number): string {
   return `${hours}:${minutes}`;
 }
 
-export async function loadSessionLog(): Promise<FocusSessionLogEntry[]> {
-  try {
-    const raw = await AsyncStorage.getItem(SESSION_LOG_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is FocusSessionLogEntry =>
-        Boolean(item) &&
-        typeof item.id === 'string' &&
-        (item.mode === 'pomodoro' || item.mode === 'stopwatch') &&
-        typeof item.minutes === 'number' &&
-        typeof item.completedAt === 'number'
-    );
-  } catch {
-    return [];
-  }
+export function sanitizeSessionLog(parsed: unknown): FocusSessionLogEntry[] {
+  if (!Array.isArray(parsed)) return [];
+  return parsed.filter(
+    (item): item is FocusSessionLogEntry =>
+      Boolean(item) &&
+      typeof item.id === 'string' &&
+      (item.mode === 'pomodoro' || item.mode === 'stopwatch') &&
+      typeof item.minutes === 'number' &&
+      typeof item.completedAt === 'number'
+  );
 }
 
+export async function loadSessionLog(): Promise<FocusSessionLogEntry[]> {
+  const result = await localJson.read(SESSION_LOG_STORAGE_KEY);
+  return result.status === 'ok' ? sanitizeSessionLog(result.value) : [];
+}
+
+/** Never overwrites a log that could not be read in this session. */
 export async function saveSessionLog(entries: FocusSessionLogEntry[]): Promise<void> {
-  try {
-    await AsyncStorage.setItem(SESSION_LOG_STORAGE_KEY, JSON.stringify(entries));
-  } catch {
-    // Depolama hatasında uygulama akışını kesme
-  }
+  await localJson.write(SESSION_LOG_STORAGE_KEY, entries);
 }

@@ -222,8 +222,9 @@ export function SettingsModal({
       return;
     }
 
-    const json = exportBackupJson();
     try {
+      // Throws while the task list is unreadable; that must end in the failure toast, not a crash.
+      const json = exportBackupJson();
       if (Platform.OS === 'web' && typeof window !== 'undefined' && typeof document !== 'undefined') {
         const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -830,7 +831,7 @@ export function SettingsModal({
                         { color: palette.inkSubtle, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      v{Constants.expoConfig?.version ?? '2.0.1'}
+                      v{Constants.expoConfig?.version ?? '2.0.2'}
                     </Text>
                   </View>
                   <Pressable

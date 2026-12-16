@@ -176,3 +176,12 @@ $$;
 
 revoke execute on function public.delete_own_account() from public, anon, authenticated;
 grant execute on function public.delete_own_account() to authenticated;
+
+-- 8. Supabase's optional rls_auto_enable() event-trigger helper must not be callable over the API.
+--    Event triggers still fire without EXECUTE, so this only closes the /rpc endpoint.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;

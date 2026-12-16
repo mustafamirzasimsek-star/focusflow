@@ -4,6 +4,38 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.2] - 2026-12-17
+
+### Türkçe
+
+- **Hesabı sil artık çalışıyor:** Sunucudaki silme işlevi açıldı. Profil’deki Hesabı sil, hesabı, profili ve hesaba bağlı kayıtları kalıcı olarak siler; cihazdaki veriler kalır.
+- **Güvenlik:** Veritabanının iç yardımcı işlevi artık uygulama üzerinden çağrılamıyor.
+- **Uygulama simgesi:** Expo’nun hazır simgesi yerine yedi noktalı Butino simgesi; Android uyarlanabilir simgesi, tek renkli simge, açılış ekranı ve koyu açılış ekranı da aynı işareti kullanır.
+- **Mağaza hazırlığı:** EAS derleme profilleri (geliştirme, önizleme, yayın) ve iOS şifreleme beyanı eklendi.
+- **Odak geçmişi korunuyor:** Odak geçmişi veya oturum kaydı okunamazsa uygulama artık üzerine boş kayıt yazmaz; bozuk kayıt önce yedeklenir.
+- **Sıfırla onayı:** Süren bir odak oturumunda Sıfırla düğmesi önce uyarır, ikinci dokunuşta sıfırlar.
+- **Gece yarısı:** Uygulama gece yarısını açık geçirirse “bugün” sayaçları yeni güne geçer.
+- **Şifremi unuttum (telefon):** Giriş kartında web sayfasında aynı hesapla şifre yenileme bağlantısı var.
+- **Giriş kartı:** Hesap sunucusu tanımlı olmayan derlemelerde yalnızca hata verebilecek giriş formu gösterilmez.
+- **Tanıtım turu:** Tur, artık yalnızca geliştirici araçlarında olan “turu yeniden aç” seçeneğini vaat etmiyor.
+- **Hız:** Kısa bildirimler artık tüm ekranları yeniden çizdirmiyor.
+- **Yedek dışa aktarma:** Görev listesi okunamazken yedek almak çökme yerine hata mesajı gösterir.
+
+### English
+
+- **Delete account now works:** The server-side deletion function is live. Delete account in Profile permanently removes the account, profile and linked records; data on the device stays.
+- **Security:** The database's internal helper function can no longer be called through the app API.
+- **App icon:** The seven-dot Butino mark replaces Expo’s template icon, including the Android adaptive and monochrome icons, the splash screen and a dark splash screen.
+- **Store readiness:** EAS build profiles (development, preview, production) and the iOS encryption declaration.
+- **Focus history protected:** If focus history or the session log cannot be read, the app no longer writes an empty record over it; unreadable data is backed up first.
+- **Reset confirmation:** During a focus session, Reset asks first and resets on the second tap.
+- **Midnight:** If the app stays open past midnight, today’s counters move to the new day.
+- **Forgot password (phone):** The sign-in card links to the web page, where the same account can reset its password.
+- **Sign-in card:** Builds without an account server no longer show a sign-in form that can only fail.
+- **Guided tour:** The tour no longer promises a replay that is only in developer tools.
+- **Speed:** Short notices no longer re-render every screen.
+- **Backup export:** Exporting while the task list is unreadable shows an error instead of crashing.
+
 ## [2.0.1] - 2026-12-16
 
 ### Türkçe

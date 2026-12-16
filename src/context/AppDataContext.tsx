@@ -55,6 +55,8 @@ import {
   clampCustomMinutes,
   computeRemainingSeconds,
   getLocalDateKey,
+  msUntilNextLocalMidnight,
+  rollDailyStatsToToday,
   getNextPomodoroPhase,
   getPhaseDurationSeconds,
   restorePomodoroTimer,
@@ -110,8 +112,7 @@ interface AppDataContextValue {
   undoLastDelete: () => void;
   exportBackupJson: () => string;
 
-  // Toast & Settings modal
-  toast: ToastState | null;
+  // Toast & Settings modal (the toast itself lives in ToastStateContext)
   showToast: (message: string, canUndo?: boolean) => void;
   showPassiveToast: (message: string) => void;
   settingsOpen: boolean;
@@ -153,6 +154,8 @@ export const appDataSyncEnabled: boolean = false;
 const syncNow: () => Promise<void> = () => Promise.resolve();
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
+// A changing toast must not re-render every screen that reads app data.
+const ToastStateContext = createContext<ToastState | null>(null);
 const PomodoroDisplayContext = createContext<ReturnType<typeof createPomodoroDisplayClock> | null>(null);
 const subscribeWhileHidden = () => () => undefined;
 const initialPomodoroSeconds = getPhaseDurationSeconds('odak', POMODORO_PRESETS[0]);
@@ -347,6 +350,23 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     });
     return () => { active = false; listener.remove(); };
   }, [timerReady, phase, preset.id, customPhaseDurations, cycleCount, focusedTodoId, isRunning, pausedSeconds, timerCheckpoint]);
+
+  useEffect(() => {
+    // Gece yarısı uygulama açıkken "bugün" sayaçları dünden kalmasın.
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const roll = () => {
+      setDailyStats((prev) => rollDailyStatsToToday(prev, getLocalDateKey()));
+    };
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { roll(); schedule(); }, msUntilNextLocalMidnight());
+    };
+    schedule();
+    const listener = AppState.addEventListener('change', (state) => {
+      if (state === 'active') { roll(); schedule(); }
+    });
+    return () => { if (timer) clearTimeout(timer); listener.remove(); };
+  }, []);
 
   const retryTodoLoad = useCallback((): Promise<boolean> => {
     if (todosReady.current) return Promise.resolve(true);
@@ -1106,7 +1126,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       clearCompleted,
       undoLastDelete,
       exportBackupJson,
-      toast,
       showToast,
       showPassiveToast,
       settingsOpen,
@@ -1153,7 +1172,6 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       clearCompleted,
       undoLastDelete,
       exportBackupJson,
-      toast,
       showToast,
       showPassiveToast,
       settingsOpen,
@@ -1191,7 +1209,9 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppDataContext.Provider value={value}>
       <PomodoroDisplayContext.Provider value={displayClock}>
-        {children}
+        <ToastStateContext.Provider value={toast}>
+          {children}
+        </ToastStateContext.Provider>
       </PomodoroDisplayContext.Provider>
     </AppDataContext.Provider>
   );
@@ -1203,6 +1223,11 @@ export function useAppData(): AppDataContextValue {
     throw new Error('useAppData must be used inside AppDataProvider');
   }
   return ctx;
+}
+
+/** Only the toast host subscribes to toast changes. */
+export function useToastState(): ToastState | null {
+  return useContext(ToastStateContext);
 }
 
 /** Hidden or inactive visuals read fresh on return without subscribing to every tick. */

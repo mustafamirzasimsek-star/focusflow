@@ -637,7 +637,8 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
             {emailWebAccounts ? <EmailWebCard /> : null}
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
             {renderTonalMetrics()}
-            {!emailWebAccounts && (Platform.OS !== 'web' || isSupabaseConfigured) ? <AuthTerminalCard /> : null}
+            {/* A build without Supabase keys has no account server: show no sign-in form that can only fail. */}
+            {!emailWebAccounts && isSupabaseConfigured ? <AuthTerminalCard /> : null}
           </View>
         ) : (
           <View style={styles.dashboard}>
