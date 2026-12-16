@@ -4,25 +4,41 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Web güncellemesi / Web update · 2026-12-16
+
+### Türkçe
+
+- **Web hesabı:** Profil’den isteğe bağlı e-posta kaydı, giriş ve şifre yenileme. Yerel görev ve odak kayıtları girişte buluta aktarılmaz.
+- **Ayarlar:** Ses önizlemesi ve tanıtım turunu tekrar açma yalnızca geliştirici araçlarında. İlk açılış tanıtımı ve normal tercihler korunuyor.
+- **Belgeler:** Tam Türkçe ve İngilizce README; güncel ekran görüntüleri, kurulum ve gizlilik bağlantıları.
+
+### English
+
+- **Web accounts:** Optional email registration, sign-in, and password recovery from Profile. Signing in does not upload local tasks or focus records.
+- **Settings:** Sound previews and tour replay are developer-only. First-launch onboarding and normal preferences are unchanged.
+- **Documentation:** Full Turkish and English READMEs with current screenshots, setup instructions, and privacy links.
+
 ## [2.0.0] - 2026-12-16
 
+### Türkçe
 
-- **Geri Sayım:** Sınavlar, teslimler ve etkinlikler için ayrı bir sekme; gün, saat ve dakika görünümü.
-- **Ultra Liquid Glass:** Açık ve Koyu iki seçenek; klasik temalardaki Mat ve Cam yüzeyler de duruyor.
-- **Dört maskot ve rehberli tur:** Buti, Luma, Miso veya Orbit'i seç; temaları tanıtımda önizle.
-- **Odak:** 24 dilimli Pomodoro ve turlu kronometre korunuyor. Odak ekranına kısa 2048 molası eklendi.
-- **Profil:** Yedi günlük odak grafiği ve oturum geçmişi.
-- **Arayüz:** Daha yumuşak alt menü geçişleri, görev kaydırma geri bildirimi ve ayarlanabilir ses/titreşim.
-- **Hesap:** İsteğe bağlı e-posta giriş, kayıt ve kurtarma akışı kodda bulunuyor. Herkese açık demo bu sürümde misafir modunda; cihazındaki görev ve odak kayıtları girişte kendiliğinden buluta gönderilmez.
+- Sınav, teslim ve etkinlikler için Geri Sayım sekmesi.
+- Açık ve Koyu Ultra Liquid Glass; standart paletlerde Mat ve Cam yüzeyler.
+- Dört maskot, tema önizlemesi ve ilk açılışta rehberli tur.
+- 24 dilimli Pomodoro, turlu kronometre ve yeni 2048 molası.
+- Yedi günlük odak grafiği, oturum geçmişi ve daha akıcı gezinme.
+- Sayfa yenilenince çalışan veya duraklatılan Pomodoro'nun kaldığı yerden devam etmesi ([#1](https://github.com/mustafamirzasimsek/focusflow/pull/1)).
 
-[Web demosu](https://mustafamirzasimsek.github.io/focusflow/)
+### English
 
-## [Unreleased]
+- A dedicated Countdowns tab for exams, deadlines, and events.
+- Ultra Liquid Glass in Light and Dark, plus Matte and Glass finishes for the standard palettes.
+- Four mascots, theme previews, and a guided first-launch tour.
+- A 24-segment Pomodoro, lap stopwatch, and a new 2048 break.
+- A seven-day focus chart, session history, and smoother navigation.
+- Running and paused Pomodoro timers retain their state after refreshing the web app ([#1](https://github.com/mustafamirzasimsek/focusflow/pull/1)).
 
-### Fixed
-- **Web demo:** The Pomodoro timer now continues after a page reload. Paused timers keep their remaining time in the same tab. ([#1](https://github.com/mustafamirzasimsek/focusflow/pull/1))
-
-- **Tests:** Added three regression tests for restoring web Pomodoro timers after reload, bringing the total on `main` to **38** (up from 35 in v1.0.0).
+[Web demosu / Web demo](https://mustafamirzasimsek.github.io/focusflow/)
 
 ## [1.0.0] - 2026-12-14
 

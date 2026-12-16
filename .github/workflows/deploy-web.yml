@@ -35,11 +35,24 @@ jobs:
           npx tsc --noEmit
           npm test
 
-      - name: Export static web demo (offline-only, zero secrets)
+      - name: Export public web app
         env:
           GITHUB_PAGES: 'true'
           EXPO_NO_TELEMETRY: '1'
-        run: npx expo export --platform web
+          EXPO_PUBLIC_BUTINO_EMAIL_AUTH: ${{ vars.BUTINO_EMAIL_AUTH_ENABLED == 'true' && 'true' || 'false' }}
+          # Browser configuration only. Never supply a service-role key or SMTP credentials.
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.BUTINO_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.BUTINO_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [[ "$EXPO_PUBLIC_BUTINO_EMAIL_AUTH" == "true" ]]; then
+            if [[ "$EXPO_PUBLIC_SUPABASE_URL" != "https://cxfccpmgdxycfsgsolti.supabase.co" || "$EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY" != sb_publishable_* ]]; then
+              echo "::error::Email accounts require the approved project URL and a publishable browser key."
+              exit 1
+            fi
+          else
+            unset EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+          fi
+          npx expo export --platform web
 
       - name: Prepare GitHub Pages SPA fallback and .nojekyll
         run: |

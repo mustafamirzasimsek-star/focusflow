@@ -1,25 +1,48 @@
 # Butino
 
-**Görevlerini düzenle, odaklan ve önemli tarihleri takip et.** Butino; telefon öncelikli, açık kaynaklı ve çevrimdışı çalışabilen bir kişisel odak uygulaması.
+**Görevlerini düzenle, odaklan ve önemli tarihleri takip et.** Butino, telefon öncelikli ve açık kaynaklı bir odak uygulaması. Görev listesi, Pomodoro, kronometre ve geri sayımlar aynı yerde; temel özellikler hesap gerektirmez.
 
-[Web demosu](https://mustafamirzasimsek.github.io/focusflow/) · [Sürüm notları](CHANGELOG.md) · [Sorun bildir](https://github.com/mustafamirzasimsek/focusflow/issues)
+[**Türkçe**](README.md) · [**English**](README.en.md)
+
+[![CI](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/mustafamirzasimsek/focusflow/actions/workflows/ci.yml) [![MIT](https://img.shields.io/badge/Lisans-MIT-blue)](LICENSE) [![GitHub Release](https://img.shields.io/github/v/release/mustafamirzasimsek/focusflow)](https://github.com/mustafamirzasimsek/focusflow/releases/latest)
+
+[**Web demosunu aç**](https://mustafamirzasimsek.github.io/focusflow/) · [**Butino 2.0 sürüm notları**](https://github.com/mustafamirzasimsek/focusflow/releases/tag/v2.0.0) · [Değişiklik geçmişi](CHANGELOG.md) · [Sorun bildir](https://github.com/mustafamirzasimsek/focusflow/issues)
+
+## Neden Butino?
+
+Görev takibi, odak sayacı ve önemli tarihler için ayrı araçlar arasında geçiş yapmak yerine günlük planını tek yerde tut. Bir görevi seçip Pomodoro'ya bağla, molanı takip et ve haftanın nasıl geçtiğine bak. Gündelik kullanım için sade, görünüşte retro donanımdan ilham alıyor.
 
 ## 2.0'da neler yeni?
 
-| Özellik | Neler yapabilirsin? |
+| Alan | Yenilikler |
 | --- | --- |
-| **Geri Sayım** | Sınav, teslim ve etkinlik tarihleri oluştur; kalan süreyi gün, saat ve dakika olarak izle. |
-| **Görünüm** | Mat ve Cam yüzeyleri karşılaştır. Açık inci tonları ve koyu obsidyen görünümüyle iki ayrı Ultra Liquid Glass temasını dene. |
-| **Tanıtım ve maskotlar** | Buti, Luma, Miso veya Orbit'i seç. Temaları önizle ve dört ekranı adım adım keşfet; turu Ayarlar'dan tekrar açabilirsin. |
-| **Odak ve molalar** | 24 dilimli Pomodoro ve turlu kronometrenin yanında Odak ekranından kısa bir 2048 molasına geç. |
-| **Profil** | Son yedi günlük odak grafiğini ve oturum geçmişini gör. |
-| **Günlük kullanım** | Görev kaydırma, alt menü geçişleri, ses ve titreşim tercihleri ile Türkçe/İngilizce arayüz. |
+| **Geri Sayım** | Sınav, teslim veya etkinlik için tarih ve saat seç. Kalan süreyi gün, saat ve dakika olarak gör. |
+| **Görünüm** | Sekiz renk paletinde Mat ve Cam yüzeyler; ayrı Açık ve Koyu **Ultra Liquid Glass** temaları. |
+| **Maskot ve tanıtım** | Buti, Luma, Miso veya Orbit'i seç. Temaları ilk açılışta önizle; ilk açılıştaki uygulama turuyla dört ekranı keşfet. |
+| **Odak ve mola** | 24 dilimli Pomodoro ve turlu kronometre korunuyor. Odak ekranındaki 2048, sayacı durdurmadan kısa bir mola sunuyor. |
+| **Profil** | Yedi günlük odak grafiği, toplam süre ve son oturumlar. |
+| **Günlük kullanım** | Kaydırma hareketleri, daha yumuşak sekme geçişleri, görev geri bildirimi ve ayarlanabilir ses/titreşim. |
 
-## Hızlı başlangıç
+## Dört ekran
 
-Web demosu misafir olarak kullanılabilir; temel özellikler için hesap gerekmez. Görevler ve odak kayıtları varsayılan olarak tarayıcıda kalır. Tarayıcı verilerini silersen bu yerel kayıtlar da silinebilir.
+- **Liste:** Görev, not ve alt görev ekle; kategori, öncelik ve gün seç. Ara, filtrele, tamamla veya doğrudan Odak'a bağla. Hızlı not yakalama ile aklına geleni kaybetme.
+- **Odak:** 24 dilimli Pomodoro, kısa/uzun mola, hazır ve özel süreler, turlu kronometre ve 2048. Desteklenen cihazlarda ses ve titreşimi ayrı ayarlayabilirsin.
+- **Geri Sayım:** Takvimden etkinlik ekle, hedef tarih ve saati düzenle; geri sayımı cihaz saatine göre takip et.
+- **Profil:** Haftalık odak, tamamlanan görevler, seri ve oturum geçmişi. Ayarlar'dan yerel verilerini JSON olarak dışa aktarabilirsin.
 
-Yerel geliştirme:
+Arayüz Türkçe ve İngilizce. Dil değişimi kendi yazdığın görev/notları değiştirmez. Cam efektleri tarayıcı ve cihaza göre değişebilir; desteklenmeyen yerlerde sade yüzey kullanılır.
+
+## Ekran görüntüleri
+
+| Görev listesi | 24 dilimli Pomodoro | Turlu kronometre | Geri sayım |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/2.0/list.png" width="145" alt="Görev listesi" /> | <img src="docs/screenshots/2.0/focus.png" width="145" alt="24 dilimli Pomodoro" /> | <img src="docs/screenshots/2.0/chron.png" width="145" alt="Turlu kronometre" /> | <img src="docs/screenshots/2.0/countdown.png" width="145" alt="Geri sayım" /> |
+
+## Başlarken
+
+**Web:** [Demoyu aç](https://mustafamirzasimsek.github.io/focusflow/). Temel özellikleri hesap açmadan kullan. Görevler ve odak kayıtları kullandığın tarayıcıda kalır; tarayıcı verilerini temizlemeden önce Ayarlar'dan dışa aktarabilirsin.
+
+**Kaynak kod / Expo Go:** Node.js 22 ve npm ile:
 
 ```sh
 git clone https://github.com/mustafamirzasimsek/focusflow.git
@@ -28,11 +51,32 @@ npm ci
 npx expo start
 ```
 
-Terminalde `w` ile web sürümünü aç veya uyumlu Expo Go ile telefonunda dene. Butino; React Native, Expo, TypeScript, Reanimated, Gesture Handler ve yerel depolama kullanır.
+Web'i geliştirme sunucusunda açmak için `w` tuşuna bas. Telefonda uyumlu Expo Go uygulamasıyla terminaldeki QR kodu okut; aynı ağda bağlantı kurulamıyorsa `npx expo start --tunnel` komutunu dene.
 
-## İsteğe bağlı e-posta hesabı
+## Hesap ve gizlilik
 
-Kodda doğrulama, giriş ve şifre kurtarmayı destekleyen Supabase e-posta hesabı akışı var. Canlı bir dağıtımda hesap açma, ilgili yapılandırma ve sağlayıcı doğrulaması tamamlanınca etkinleştirilir. Standart web derlemesi misafir modundadır. Yerel görevler ve odak kayıtları girişte buluta yüklenmez. [Kurulum ve doğrulama](docs/email-accounts-rollout.md) · [Gizlilik notu](docs/web-account-privacy.md)
+<!-- ACCOUNT_STATUS_START -->
+E-posta ile hesap oluşturma, doğrulama, giriş ve şifre yenileme akışı kaynak kodda var. Canlı web sürümünde Profil’den e-posta ile kayıt olabilir ya da giriş yapabilirsin.
+<!-- ACCOUNT_STATUS_END -->
+
+Hesap kullanımı isteğe bağlıdır. Giriş yapmak tarayıcıdaki görevleri veya odak kayıtlarını otomatik olarak buluta yüklemez. Kendi dağıtımını hazırlıyorsan [Supabase kurulumu ve doğrulama adımlarına](docs/email-accounts-rollout.md) bak. SMTP parolasını ve sunucu yetkili anahtarları **istemci koduna koyma**. [Web hesapları gizlilik notu](docs/web-account-privacy.md)
+
+## Teknik yapı
+
+- React Native, Expo ve Expo Router: paylaşılan mobil/web deneyimi.
+- TypeScript, Reanimated ve Gesture Handler: arayüz, geçişler ve dokunma hareketleri.
+- AsyncStorage ve tarayıcı depolaması: cihazdaki görevler ve odak kayıtları.
+- Supabase Auth ve satır düzeyi güvenlik: isteğe bağlı hesap akışı.
+
+```text
+src/app/          Ekranlar ve Expo Router rotaları
+src/components/   Arayüz, tanıtım ve 2048
+src/context/      Görevler, sayaç ve hesap durumu
+src/theme/        Tema paletleri, hareket ve cam yüzeyler
+src/storage/      Cihazda veri saklama
+supabase/         Veritabanı şeması ve erişim kuralları
+tests/            Otomatik testler
+```
 
 ## Geliştirme ve katkı
 
@@ -42,8 +86,6 @@ npx eslint . --max-warnings=0
 npm test
 ```
 
-[Katkı rehberi](CONTRIBUTING.md) · [Güvenlik](SECURITY.md) · [MIT lisansı](LICENSE)
+Sonraki adımlar için [açık işlere](https://github.com/mustafamirzasimsek/focusflow/issues) bak. Hata veya öneri gönderirken cihazı, işletim sistemini ve tekrar üretme adımlarını eklemek yardımcı olur. Güvenlik bulgularında herkese açık Issue açmadan önce [güvenlik politikasına](SECURITY.md) bak.
 
----
-
-**English:** Butino is a mobile-first offline focus app with a task list, a 24-segment Pomodoro timer, lap stopwatch, event countdowns, weekly focus insights, and a small 2048 break game. Version 2.0 adds four companions, an optional guided tour, refreshed motion and feedback, and light/dark Ultra Liquid Glass themes. [Try the web demo](https://mustafamirzasimsek.github.io/focusflow/).
+[Katkı rehberi](CONTRIBUTING.md) · [MIT lisansı](LICENSE)

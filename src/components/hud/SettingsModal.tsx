@@ -120,7 +120,6 @@ export function SettingsModal({
     devForceShow,
     isDevToolsEnabled,
     openPreview,
-    openReplay,
     openGuidedTour,
     restartPreview,
     resetCompletion,
@@ -249,23 +248,25 @@ export function SettingsModal({
   const motion = useDialogMotion(visible, 'settings');
   const { mascot, openMascotPicker } = useMascot();
   const mascotName = useMascotName();
-  const pendingReplay = useRef<'story' | 'tour' | 'mascot' | null>(null);
+  const pendingReplay = useRef<'tour' | 'mascot' | null>(null);
   useEffect(() => {
     if (motion.mounted || !pendingReplay.current) return;
     const replay = pendingReplay.current;
     pendingReplay.current = null;
-    if (replay === 'story') openReplay();
-    else if (replay === 'tour') openGuidedTour();
+    if (replay === 'tour') openGuidedTour();
     else openMascotPicker();
-  }, [motion.mounted, openReplay, openGuidedTour, openMascotPicker]);
-  const onboardingEntries = [
-    { key: 'mascot' as const, title: t('Maskotu değiştir', 'Change mascot'),
-      description: t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.') },
-    { key: 'story' as const, title: t('Açılış hikâyesini izle', 'Replay the opening story'),
-      description: withMascotName(t('Buti’nin açılış sahnelerini yeniden gör.', 'See Buti’s opening scenes again.'), mascotName) },
-    { key: 'tour' as const, title: t('Uygulama turuna çık', 'Take the app tour'),
-      description: withMascotName(t('Temanı seç ve Buti ile dört ekranı gez.', 'Pick a theme and explore all four screens with Buti.'), mascotName) },
-  ];
+  }, [motion.mounted, openGuidedTour, openMascotPicker]);
+  const renderOnboardingEntry = (key: 'mascot' | 'tour', title: string, description: string) => (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={description}
+      onPress={() => { pendingReplay.current = key; handleClose(); }}
+      style={({ pressed }) => [styles.toggleRow, pressed && { backgroundColor: palette.surfaceInteractive }]}>
+      <View style={styles.toggleMeta}>
+        <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>{title}</Text>
+        <Text style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>{description}</Text>
+      </View>
+      <Text aria-hidden style={{ color: palette.inkMuted, fontSize: 18 }}>›</Text>
+    </Pressable>
+  );
   const sectionLabel = (id: Section) => (
     <Text ref={(node) => { headings.current[id] = node; }} accessibilityRole="header"
       style={[styles.sectionEyebrow, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
@@ -729,31 +730,9 @@ export function SettingsModal({
                       </Pressable>
                     </React.Fragment>
                   ))}
-                  {settings.soundEnabled ? <SoundPreviews /> : null}
                   <View style={[styles.divider, { backgroundColor: palette.divider }]} />
-                  {onboardingEntries.map((entry) => (
-                  <Pressable
-                    key={entry.key}
-                    accessibilityRole="button"
-                    accessibilityLabel={entry.title}
-                    accessibilityHint={entry.description}
-                    onPress={() => {
-                      pendingReplay.current = entry.key;
-                      handleClose();
-                    }}
-                    style={({ pressed }) => [styles.toggleRow, pressed && { backgroundColor: palette.surfaceInteractive }]}
-                  >
-                    <View style={styles.toggleMeta}>
-                      <Text style={[styles.toggleTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
-                        {entry.title}
-                      </Text>
-                      <Text style={[styles.toggleDesc, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
-                        {entry.description}
-                      </Text>
-                    </View>
-                    <Text aria-hidden style={{ color: palette.inkMuted, fontSize: 18 }}>›</Text>
-                  </Pressable>
-                  ))}
+                  {renderOnboardingEntry('mascot', t('Maskotu değiştir', 'Change mascot'),
+                    t('Listenin sol üstünde sana eşlik edecek karakteri seç.', 'Choose the companion in the top corner of your list.'))}
                 </View>
               </View>
 
@@ -1018,7 +997,7 @@ export function SettingsModal({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ expanded: devExpanded }}
-                    accessibilityLabel="Geliştirici araçlarını aç veya kapat"
+                    accessibilityLabel={t('Geliştirici araçlarını aç veya kapat', 'Toggle developer tools')}
                     onPress={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
                       setDevExpanded((prev) => !prev);
@@ -1061,6 +1040,9 @@ export function SettingsModal({
                         },
                       ]}
                     >
+                      {settings.soundEnabled ? <SoundPreviews /> : null}
+                      {renderOnboardingEntry('tour', t('Tanıtım turunu önizle', 'Preview the guided tour'),
+                        withMascotName(t('Temanı seç ve Buti ile dört ekranı gez.', 'Pick a theme and explore all four screens with Buti.'), mascotName))}
                       {/* Tanıtım Hikayesi Kontrolleri */}
                       <View style={styles.devSubHeader}>
                         <Text
