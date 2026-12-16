@@ -1,4 +1,5 @@
 import { isUltraTheme } from '@/types/todo';
+import Constants from 'expo-constants';
 import { UltraJewel, ultraSurface } from '@/theme/ultraMaterial';
 import { useMascot, useMascotName, withMascotName } from '@/context/MascotContext';
 import { LIQUID_GLASS_FILL } from '@/theme/glassTokens';
@@ -41,6 +42,7 @@ import { isProThemeMode, THEME_MODES, type ThemeMode } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { playSoundEffect, type SoundEffectKey } from '@/utils/soundEffects';
 import type { MemoryStats } from '@/utils/todoHelpers';
+import { openPrivacyNotice } from '@/utils/legalLinks';
 
 type Section = 'appearance' | 'language' | 'experience' | 'data';
 
@@ -828,9 +830,19 @@ export function SettingsModal({
                         { color: palette.inkSubtle, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      Butino v1.0
+                      v{Constants.expoConfig?.version ?? '2.0.1'}
                     </Text>
                   </View>
+                  <Pressable
+                    accessibilityRole="link"
+                    accessibilityLabel={t('Aydınlatma metnini aç', 'Open the privacy notice')}
+                    onPress={openPrivacyNotice}
+                    style={styles.aboutRow}
+                  >
+                    <Text style={[styles.aboutBrand, { color: palette.brand.primary, fontFamily: FONTS.uiMedium }]}>
+                      {t('Aydınlatma Metni ve gizlilik', 'Privacy Notice')}
+                    </Text>
+                  </Pressable>
                 </View>
                 {/* Tamamlananları Temizle (Satır içi 1 adımlı onay ile güvenli) */}
                 {confirmClearOpen && hasCompleted ? (
@@ -1725,6 +1737,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    minHeight: 44,
     paddingHorizontal: 13,
     paddingVertical: 10,
   },

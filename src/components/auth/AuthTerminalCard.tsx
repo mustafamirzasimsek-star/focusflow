@@ -20,6 +20,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
+import { openPrivacyNotice } from '@/utils/legalLinks';
 
 type AuthMode = 'login' | 'register';
 type AuthField = 'name' | 'email' | 'password';
@@ -99,7 +100,7 @@ export function AuthTerminalCard() {
         } else {
           void triggerSuccessHaptic(settings.hapticsEnabled);
           void playSoundEffect('complete', settings.soundEnabled);
-          showToast(t('Hoş geldin · Bulut bağlı', 'Welcome back · Cloud synced'));
+          showToast(t('Hoş geldin · Giriş yapıldı', 'Welcome back · Signed in'));
         }
       } else {
         const res = await signUp(trimmedEmail, password, displayName);
@@ -231,12 +232,12 @@ export function AuthTerminalCard() {
               <Text style={[styles.cardSubtitle, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
                 {mode === 'login'
                   ? t(
-                      'Görevlerin ve odak kayıtların güvenle eşitlenir.',
-                      'Your tasks and focus sessions sync securely.'
+                      'Hesabın profilini saklar. Görevlerin bu cihazda kalır.',
+                      'Your account keeps your profile. Your tasks stay on this device.'
                     )
                   : t(
-                      'Yerel verilerini tüm cihazlarınla senkronize et.',
-                      'Sync your local tasks across all your devices.'
+                      'Hesap yalnızca profilin içindir. Görevlerin buluta yüklenmez.',
+                      'An account is only for your profile. Your tasks are not uploaded.'
                     )}
               </Text>
             </View>
@@ -350,7 +351,9 @@ export function AuthTerminalCard() {
                 }}
                 onFocus={() => setFocusedField('password')}
                 onBlur={() => setFocusedField((prev) => (prev === 'password' ? null : prev))}
-                placeholder={t('En az 6 karakter', 'At least 6 characters')}
+                placeholder={mode === 'register'
+                  ? t(`En az ${MIN_NEW_PASSWORD_LENGTH} karakter`, `At least ${MIN_NEW_PASSWORD_LENGTH} characters`)
+                  : t('Şifren', 'Your password')}
                 placeholderTextColor={palette.inkSubtle}
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -430,6 +433,24 @@ export function AuthTerminalCard() {
             </View>
           ) : null}
 
+          {mode === 'register' ? (
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={t('Aydınlatma metnini aç', 'Open the privacy notice')}
+              onPress={openPrivacyNotice}
+              hitSlop={8}
+              style={styles.noticeLink}
+            >
+              <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                {t('Hesap verilerinin nasıl işlendiğini ', 'How your account data is handled is explained in the ')}
+                <Text style={{ color: palette.brand.primary, textDecorationLine: 'underline' }}>
+                  {t('Aydınlatma Metni', 'Privacy Notice')}
+                </Text>
+                {t('’nde okuyabilirsin.', '.')}
+              </Text>
+            </Pressable>
+          ) : null}
+
           <BevelButton
             accessibilityRole="button"
             accessibilityLabel={mode === 'login' ? t('Giriş yap', 'Sign in') : t('Hesap oluştur', 'Create account')}
@@ -461,8 +482,8 @@ export function AuthTerminalCard() {
         <MemoryCardIcon size={13} color={palette.inkSubtle} />
         <Text style={[styles.hintText, { color: palette.inkSubtle, fontFamily: FONTS.ui }]}>
           {t(
-            'Giriş yapınca yerel listen bulutla eşitlenir.',
-            'Sign in to sync your local tasks with the cloud.'
+            'Giriş yapsan da görevlerin ve odak kayıtların bu cihazda kalır.',
+            'Even when signed in, your tasks and focus sessions stay on this device.'
           )}
         </Text>
       </View>
@@ -607,6 +628,14 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.2,
+  },
+  noticeLink: {
+    minHeight: 32,
+    justifyContent: 'center',
+  },
+  noticeLinkText: {
+    fontSize: 12,
+    lineHeight: 17,
   },
   hintRow: {
     flexDirection: 'row',

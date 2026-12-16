@@ -7,6 +7,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import type { AvatarPresetId, UserProfile } from '@/types/auth';
 import { translateAuthErrorTr } from '@/utils/syncHelpers';
 import { createProfileRequestScope } from '@/utils/profileRequestScope';
+import { isMissingDeleteAccountFunction } from '@/utils/accountDeletion';
 
 interface AuthActionResult {
   ok: boolean;
@@ -27,6 +28,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<AuthActionResult>;
   signUp: (email: string, password: string, displayName: string) => Promise<AuthActionResult>;
   signOut: () => Promise<boolean>;
+  deleteAccount: () => Promise<AuthActionResult>;
   updateProfile: (patch: {
     display_name?: string | null;
     username?: string | null;
@@ -268,6 +270,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [applySession, profileScope, userId]);
 
+  // Deletes the signed-in account on the server (profile and any account rows
+  // cascade from auth.users). Data kept on this device is never touched here.
+  const deleteAccount = useCallback(async (): Promise<AuthActionResult> => {
+    const sameVisit = userId ? profileScope.begin(userId, false) : null;
+    if (!supabase || !userId || !sameVisit) {
+      return { ok: false, error: translateText(lang, 'Oturum açık değil.', 'You are not signed in.') };
+    }
+    const failed = translateText(lang,
+      'Hesap silinemedi. Bağlantını kontrol edip tekrar dene.',
+      'Could not delete the account. Check your connection and try again.');
+    try {
+      const { error } = await supabase.rpc('delete_own_account');
+      if (error) {
+        if (isMissingDeleteAccountFunction(error)) {
+          return {
+            ok: false,
+            error: translateText(
+              lang,
+              'Hesap silme bu sunucuda henüz etkin değil. Hesabın ve kayıtların değişmedi. Silme talebini Ayarlar’daki Aydınlatma Metni’nde yazan iletişim yolundan gönderebilirsin.',
+              'Account deletion is not enabled on this server yet. Your account and records are unchanged. You can request deletion through the contact route in the Privacy Notice in Settings.'
+            ),
+          };
+        }
+        return { ok: false, error: failed };
+      }
+    } catch {
+      return { ok: false, error: failed };
+    }
+    // The account no longer exists, so retire this device's session even if
+    // the server can no longer revoke it.
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // The local session is cleared below either way.
+    }
+    if (sameVisit()) {
+      clearCapturedRecoveryUserId();
+      setRecoveryUserId(null);
+      applySession(null);
+    }
+    return { ok: true };
+  }, [applySession, lang, profileScope, userId]);
+
   const updateProfile = useCallback(
     async (patch: {
       display_name?: string | null;
@@ -337,6 +382,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signIn,
       signUp,
       signOut,
+      deleteAccount,
       updateProfile,
       refreshProfile,
     }),
@@ -352,6 +398,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signIn,
       signUp,
       signOut,
+      deleteAccount,
       updateProfile,
       refreshProfile,
     ]

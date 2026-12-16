@@ -1,12 +1,13 @@
 import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MotionReveal } from '@/components/ui/MotionReveal';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { openPrivacyNotice } from '@/utils/legalLinks';
 
 type Mode = 'login' | 'register' | 'reset';
 
@@ -169,8 +170,8 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
           </Pressable> : null}
         </View>
         {mode === 'register' ? <Pressable accessibilityRole="link"
-          onPress={() => void Linking.openURL('https://github.com/mustafamirzasimsek/focusflow/blob/main/docs/web-account-privacy.md').catch(() => undefined)}>
-          <Text style={[styles.detail, { color: palette.brand.primary }]}>{t('Hesap ve gizlilik', 'Accounts and privacy')}</Text>
+          onPress={openPrivacyNotice}>
+          <Text style={[styles.detail, { color: palette.brand.primary }]}>{t('Aydınlatma Metni ve gizlilik', 'Privacy Notice')}</Text>
         </Pressable> : null}
         <View style={[styles.privacyFooter, { borderColor: palette.borderSubtle }]}>
           <Text style={[styles.detail, { color: palette.inkMuted }]}>

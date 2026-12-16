@@ -59,7 +59,7 @@ Web'i geliştirme sunucusunda açmak için `w` tuşuna bas. Telefonda uyumlu Exp
 E-posta ile hesap oluşturma, doğrulama, giriş ve şifre yenileme akışı kaynak kodda var. Canlı web sürümünde Profil’den e-posta ile kayıt olabilir ya da giriş yapabilirsin.
 <!-- ACCOUNT_STATUS_END -->
 
-Hesap kullanımı isteğe bağlıdır. Giriş yapmak tarayıcıdaki görevleri veya odak kayıtlarını otomatik olarak buluta yüklemez. Kendi dağıtımını hazırlıyorsan [Supabase kurulumu ve doğrulama adımlarına](docs/email-accounts-rollout.md) bak. SMTP parolasını ve sunucu yetkili anahtarları **istemci koduna koyma**. [Web hesapları gizlilik notu](docs/web-account-privacy.md)
+Hesap kullanımı isteğe bağlıdır. Giriş yapmak tarayıcıdaki görevleri veya odak kayıtlarını otomatik olarak buluta yüklemez. Kendi dağıtımını hazırlıyorsan [Supabase kurulumu ve doğrulama adımlarına](docs/email-accounts-rollout.md) bak. SMTP parolasını ve sunucu yetkili anahtarları **istemci koduna koyma**. [Aydınlatma Metni](docs/aydinlatma-metni.md) · [Web hesapları gizlilik notu](docs/web-account-privacy.md)
 
 ## Teknik yapı
 

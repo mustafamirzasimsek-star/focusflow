@@ -4,6 +4,24 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2026-12-16
+
+### Türkçe
+
+- **Hesabı sil:** Profil’in altından hesabını, profilini ve sunucudaki hesap kayıtlarını iki adımlı onayla kalıcı olarak silebilirsin. Cihazdaki görevler, geri sayımlar ve odak geçmişi silinmez. Sunucuda silme henüz açık değilse uygulama bunu açıkça söyler ve hiçbir şeyi değiştirmez.
+- **Aydınlatma Metni:** KVKK’ya uygun Türkçe ve İngilizce aydınlatma metni eklendi. Kayıt formunda ve Ayarlar’da bağlantısı var.
+- **Dürüst giriş metni:** Uygulamadaki giriş ekranı artık bulut eşitlemesi vaat etmiyor; görevlerin cihazda kaldığını söylüyor. Şifre ipucu sekiz karakter alt sınırıyla uyumlu.
+- **Sürüm bilgisi:** Ayarlar’daki sürüm numarası uygulamanın gerçek sürümünden okunur.
+- **Yayın korumaları:** Satın alma ekranı ve ödeme akışı gizli kaldığı sürece yalnızca deneme modunda çalışabilir; bu bir testle korunuyor.
+
+### English
+
+- **Delete account:** Permanently delete your account, profile and server-side account records from the bottom of Profile, with a two-step confirmation. Tasks, countdowns and focus history on the device are kept. If the server has not enabled deletion yet, the app says so and changes nothing.
+- **Privacy Notice:** Added a KVKK privacy notice in Turkish and English, linked from the sign-up form and Settings.
+- **Honest sign-in copy:** The in-app sign-in screen no longer promises cloud sync and says that tasks stay on the device. The password hint matches the eight-character minimum.
+- **Version label:** Settings reads the version from the app itself.
+- **Release guards:** While the paywall is hidden, purchases can only run in sandbox mode, and a test keeps it that way.
+
 ## 2.0 düzeltmeleri / 2.0 fixes · 2026-12-16
 
 ### Türkçe

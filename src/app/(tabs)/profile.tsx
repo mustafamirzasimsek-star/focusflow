@@ -30,6 +30,7 @@ import {
 } from '@/components/icons/RetroIcons';
 import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { ProBadge } from '@/components/pro/ProBadge';
+import { DeleteAccountCard } from '@/components/profile/DeleteAccountCard';
 import { FocusInsightsCard } from '@/components/profile/FocusInsightsCard';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
@@ -192,12 +193,16 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
     }
   };
 
-  const handleSignOut = async () => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
+  const resetProfileDrafts = () => {
     setDraftDisplayName(null);
     setDraftUsername(null);
     setDraftAvatar(null);
     setDraftGoal(null);
+  };
+
+  const handleSignOut = async () => {
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    resetProfileDrafts();
     const didSignOut = await signOut();
     showToast(didSignOut
       ? t('Çıkış yapıldı', 'Signed out')
@@ -1144,6 +1149,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                 </BevelButton>
               </View>
             </View>
+            <DeleteAccountCard onDeleted={resetProfileDrafts} />
           </View>
         )}
       </ScrollView>
