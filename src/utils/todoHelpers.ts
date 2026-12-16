@@ -27,9 +27,9 @@ export interface MemoryStats {
 }
 
 /**
- * İlk açılışta kullanıcıyı ferah karşılayan örnek Türkçe görevler.
+ * Stable copy for starter tasks saved by earlier versions.
  */
-export function createStarterTodos(
+function createLegacyStarterTodos(
   now: number = Date.now(),
   lang: AppLanguage = 'tr'
 ): TodoItem[] {
@@ -107,6 +107,72 @@ export function createStarterTodos(
       completedAt: now - 1000 * 60 * 10,
     },
   ];
+}
+
+/** Seed only new installations. Existing templates have distinct IDs and stay intact. */
+export function createStarterTodos(now = Date.now(), lang: AppLanguage = 'tr'): TodoItem[] {
+  const tr = lang === 'tr';
+  return [
+    {
+      id: 'starter-study-notes',
+      title: tr ? 'Ders notlarını gözden geçir.' : 'Review class notes.',
+      note: tr ? 'Örnek görev · Anlamadığın bir konuyu işaretle.' : 'Example task · Mark one topic you want to revisit.',
+      category: 'genel',
+      priority: 'orta',
+      completed: false,
+      schedule: 'today',
+      createdAt: now - 1,
+    },
+    {
+      id: 'starter-study-project',
+      title: tr ? 'Proje için 25 dakika çalış.' : 'Work on the project for 25 minutes.',
+      note: tr ? 'Örnek görev · İlk adım için bir Pomodoro başlat.' : 'Example task · Start a Pomodoro for the first step.',
+      category: 'is',
+      priority: 'orta',
+      completed: false,
+      schedule: 'today',
+      createdAt: now,
+    },
+  ];
+}
+
+function starterCopy(lang: AppLanguage): Map<string, TodoItem> {
+  return new Map([
+    ...createLegacyStarterTodos(0, lang),
+    ...createStarterTodos(0, lang),
+  ].map((todo) => [todo.id, todo]));
+}
+
+const STARTER_TODOS = { en: starterCopy('en'), tr: starterCopy('tr') };
+
+type TodoText = Pick<TodoItem, 'title' | 'note' | 'subtasks'>;
+
+function hasSameTodoText(a: TodoText, b: TodoText): boolean {
+  if (a.title !== b.title || (a.note ?? '') !== (b.note ?? '')) return false;
+  const steps = a.subtasks ?? [];
+  const otherSteps = b.subtasks ?? [];
+  return steps.length === otherSteps.length &&
+    steps.every((step, i) => step.id === otherSteps[i].id && step.title === otherSteps[i].title);
+}
+
+// Localize only unmodified starter copy. Do not change stored text or task progress.
+export function localizeStarterTodo(todo: TodoItem, lang: AppLanguage): TodoItem {
+  const localized = STARTER_TODOS[lang].get(todo.id);
+  const other = STARTER_TODOS[lang === 'tr' ? 'en' : 'tr'].get(todo.id);
+  if (todo.starterTextCustomized || !localized || !other || !hasSameTodoText(todo, other)) return todo;
+  return {
+    ...todo,
+    title: localized.title,
+    note: localized.note,
+    ...(todo.subtasks ? {
+      subtasks: todo.subtasks.map((step, i) => ({ ...step, title: localized.subtasks?.[i]?.title ?? step.title })),
+    } : {}),
+  };
+}
+
+export function hasCustomizedStarterText(todo: TodoItem, edited: TodoText, lang: AppLanguage): boolean {
+  if (!STARTER_TODOS.en.has(todo.id)) return false;
+  return todo.starterTextCustomized === true || !hasSameTodoText(localizeStarterTodo(todo, lang), edited);
 }
 
 /**

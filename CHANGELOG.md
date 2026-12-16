@@ -4,6 +4,19 @@ All notable changes to **Butino** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-16
+
+
+- **Geri Sayım:** Sınavlar, teslimler ve etkinlikler için ayrı bir sekme; gün, saat ve dakika görünümü.
+- **Ultra Liquid Glass:** Açık ve Koyu iki seçenek; klasik temalardaki Mat ve Cam yüzeyler de duruyor.
+- **Dört maskot ve rehberli tur:** Buti, Luma, Miso veya Orbit'i seç; temaları tanıtımda önizle.
+- **Odak:** 24 dilimli Pomodoro ve turlu kronometre korunuyor. Odak ekranına kısa 2048 molası eklendi.
+- **Profil:** Yedi günlük odak grafiği ve oturum geçmişi.
+- **Arayüz:** Daha yumuşak alt menü geçişleri, görev kaydırma geri bildirimi ve ayarlanabilir ses/titreşim.
+- **Hesap:** İsteğe bağlı e-posta giriş, kayıt ve kurtarma akışı kodda bulunuyor. Herkese açık demo bu sürümde misafir modunda; cihazındaki görev ve odak kayıtları girişte kendiliğinden buluta gönderilmez.
+
+[Web demosu](https://mustafamirzasimsek.github.io/focusflow/)
+
 ## [Unreleased]
 
 ### Fixed

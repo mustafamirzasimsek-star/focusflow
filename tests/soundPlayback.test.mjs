@@ -1,0 +1,65 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createSoundPlaybackGate } from '../src/utils/soundPlaybackGate.ts';
+
+test('rapid success cues never stack; a timer alert supersedes them', () => {
+  let now = 0;
+  const gate = createSoundPlaybackGate(() => now);
+  const finish = gate.request(0, 145);
+  assert.ok(finish.canPlay());
+  assert.equal(gate.request(0, 145), null);
+  const alarm = gate.request(1, 465);
+  assert.ok(alarm.canPlay());
+  assert.equal(finish.canPlay(), false);
+  finish.failed();
+  assert.equal(gate.request(0, 145), null);
+  alarm.played();
+  now += 499;
+  assert.equal(gate.request(1, 324), null);
+  now += 2;
+  assert.ok(gate.request(0, 145)?.canPlay());
+});
+
+test('mute cancels a pending seek and stale cues do not reappear on unmute', () => {
+  const gate = createSoundPlaybackGate(() => 0);
+  const pending = gate.request(1, 465);
+  gate.setEnabled(false);
+  assert.equal(pending.canPlay(), false);
+  assert.equal(gate.request(1, 465), null);
+  gate.setEnabled(true);
+  assert.equal(pending.canPlay(), false);
+  assert.ok(gate.request(1, 465)?.canPlay());
+});
+
+test('a stalled player never catches up, and releasing the pool invalidates a pending sound', () => {
+  let now = 0;
+  const gate = createSoundPlaybackGate(() => now);
+  const stalled = gate.request(1, 465);
+  now = 660;
+  assert.equal(stalled.canPlay(), false);
+  const fallback = gate.request(0, 145);
+  assert.ok(fallback.canPlay());
+  gate.invalidate();
+  assert.equal(fallback.canPlay(), false);
+});
+
+test('familiar sounds are distinct, small mono PCM assets with clear peaks without clipping', () => {
+  const names = ['complete', 'pomodoro_done', 'break_done', 'countdown_done', 'countdown_saved', 'lap_marked'];
+  const lengths = names.map((name) => {
+    const wav = readFileSync(new URL('../assets/sounds/' + name + '.wav', import.meta.url));
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF');
+    assert.equal(wav.readUInt16LE(22), 1);
+    assert.equal(wav.readUInt32LE(24), 24000);
+    assert.equal(wav.readUInt16LE(34), 16);
+    assert.equal(wav.readInt16LE(44), 0);
+    assert.ok(Math.abs(wav.readInt16LE(wav.length - 2)) < 3);
+    let peak = 0;
+    for (let i = 44; i < wav.length; i += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(i)));
+    assert.ok(peak > 6000 && peak < 13000);
+    const duration = (wav.length - 44) / 48000;
+    assert.ok(duration >= 0.1 && duration < 0.5);
+    return duration;
+  });
+  assert.equal(new Set(lengths).size, 6);
+});

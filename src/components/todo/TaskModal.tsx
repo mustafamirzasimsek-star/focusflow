@@ -1,3 +1,4 @@
+import { ultraSurface } from '@/theme/ultraMaterial';
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Platform,
@@ -6,6 +7,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import {
@@ -21,7 +23,7 @@ import { getCategoryLabel, getPriorityLabel, getScheduleLabel } from '@/i18n/cor
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
+import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import {
   CATEGORY_LIST,
   PRIORITY_LIST,
@@ -33,7 +35,6 @@ import {
   type TodoSubtask,
 } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
 
 export interface TaskPayload {
   title: string;
@@ -48,7 +49,7 @@ interface TaskModalProps {
   visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
-  onSave: (payload: TaskPayload) => void;
+  onSave: (payload: TaskPayload) => Promise<boolean>;
 }
 
 function TaskForm({
@@ -60,12 +61,17 @@ function TaskForm({
   visible: boolean;
   editingTodo: TodoItem | null;
   onClose: () => void;
-  onSave: (payload: TaskPayload) => void;
+  onSave: (payload: TaskPayload) => Promise<boolean>;
 }) {
   const { palette, settings } = useAppTheme();
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
+  const { width, fontScale } = useWindowDimensions();
+  const availableTextWidth = (Math.min(460, width) - SPACING.lg * 2) / Math.max(1, fontScale);
+  const stackOptions = availableTextWidth < 240;
   const titleInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const autofocusHandled = useRef(false);
+  const detailsRef = useRef<ComponentRef<typeof View>>(null);
   const [title, setTitle] = useState(editingTodo?.title ?? '');
   const [note, setNote] = useState(editingTodo?.note ?? '');
   const [category, setCategory] = useState<CategoryId>(editingTodo?.category ?? 'genel');
@@ -73,36 +79,103 @@ function TaskForm({
   const [schedule, setSchedule] = useState<TodoSchedule>(editingTodo?.schedule ?? 'today');
   const [subtasks, setSubtasks] = useState<TodoSubtask[]>(editingTodo?.subtasks ?? []);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<'title' | 'storage' | null>(null);
+  const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = visible;
+    return () => { active.current = false; };
+  }, [visible]);
+  const [detailsOpen, setDetailsOpen] = useState(Boolean(editingTodo));
   const [focusedField, setFocusedField] = useState<'title' | 'note' | 'subtask' | null>(null);
 
+  const keepCurrentFocus = () => { autofocusHandled.current = true; };
+
   useEffect(() => {
-    if (!visible) return;
-    const delay = reducedMotion ? 60 : 280;
+    if (!visible || autofocusHandled.current) return;
+    const web = Platform.OS === 'web' && typeof document !== 'undefined';
+    // The web Modal's focus trap may initially focus its Close button. A
+    // subsequent key or pointer event means the user is choosing their own target.
+    const cancelAutofocus = () => { autofocusHandled.current = true; };
+    const keepFocusedControl = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && event.target.closest('[data-testid="task-form-scroll"]')) {
+        cancelAutofocus();
+      }
+    };
+    if (web) {
+      document.addEventListener('keydown', cancelAutofocus, true);
+      document.addEventListener('pointerdown', cancelAutofocus, true);
+      document.addEventListener('focusin', keepFocusedControl, true);
+    }
+
     const timer = setTimeout(() => {
+      if (autofocusHandled.current) return;
       const node = titleInputRef.current as
         | (ComponentRef<typeof TextInput> & {
             focus?: (options?: { preventScroll?: boolean }) => void;
           })
         | null;
       if (!node) return;
-      if (Platform.OS === 'web') {
+      autofocusHandled.current = true;
+      if (web) {
         node.focus?.({ preventScroll: true });
       } else {
         node.focus();
       }
-    }, delay);
+    }, reducedMotion ? 60 : 280);
 
     return () => {
       clearTimeout(timer);
+      if (web) {
+        document.removeEventListener('keydown', cancelAutofocus, true);
+        document.removeEventListener('pointerdown', cancelAutofocus, true);
+        document.removeEventListener('focusin', keepFocusedControl, true);
+      }
     };
   }, [reducedMotion, visible]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !visible || !detailsOpen) return;
+    const details = detailsRef.current as unknown as HTMLElement | null;
+    if (!details) return;
+    // Pressable's radio role supports Enter on web, but not the radio-specific
+    // Space and arrow keys. Keep these keys in their own option group.
+    const handleRadioKey = (event: KeyboardEvent) => {
+      if (!(event.target instanceof HTMLElement)) return;
+      const checkbox = event.target.closest<HTMLElement>('[role="checkbox"]');
+      if (event.key === ' ' && checkbox && checkbox.getAttribute('aria-disabled') !== 'true') {
+        event.preventDefault();
+        event.stopPropagation();
+        checkbox.click();
+        return;
+      }
+      const radio = event.target.closest<HTMLElement>('[role="radio"]');
+      const group = radio?.closest('[role="radiogroup"]');
+      if (!radio || !group || !details.contains(group)) return;
+      const options = [...group.querySelectorAll<HTMLElement>('[role="radio"]:not([aria-disabled="true"])')];
+      const current = options.indexOf(radio);
+      if (!options.length || current < 0) return;
+      const key = event.key;
+      const step = key === 'ArrowDown' || key === 'ArrowRight' ? 1
+        : key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 0;
+      if (!step && key !== ' ' && key !== 'Home' && key !== 'End') return;
+      event.preventDefault();
+      event.stopPropagation();
+      const index = key === 'Home' ? 0 : key === 'End' ? options.length - 1
+        : (current + step + options.length) % options.length;
+      const target = options[index];
+      target.focus();
+      target.click();
+    };
+    details.addEventListener('keydown', handleRadioKey, true);
+    return () => details.removeEventListener('keydown', handleRadioKey, true);
+  }, [detailsOpen, visible]);
 
   const handleAddSubtask = () => {
     const trimmed = newSubtaskTitle.trim();
     if (!trimmed) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     setSubtasks((prev) => [
       ...prev,
       {
@@ -126,10 +199,12 @@ function TaskForm({
     setSubtasks((prev) => prev.filter((s) => s.id !== subId));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (writing.current) return;
     const trimmed = title.trim();
     if (!trimmed) {
-      setError(t('Bir görev başlığı yaz.', 'Please enter a task title.'));
+      setError('title');
+      titleInputRef.current?.focus();
       return;
     }
 
@@ -145,17 +220,32 @@ function TaskForm({
         ]
       : subtasks;
 
-    onSave({
-      title: trimmed,
-      note: note.trim() ? note.trim() : undefined,
-      category,
-      priority,
-      schedule,
-      subtasks: finalSubtasks.length > 0 ? finalSubtasks : undefined,
-    });
+    writing.current = true;
+    setSaving(true);
+    setError(null);
+    let saved = false;
+    try {
+      saved = await onSave({
+        title: trimmed,
+        note: note.trim() ? note.trim() : undefined,
+        category,
+        priority,
+        schedule,
+        subtasks: finalSubtasks.length > 0 ? finalSubtasks : undefined,
+      });
+    } catch {
+      saved = false;
+    } finally {
+      writing.current = false;
+      if (active.current) {
+        setSaving(false);
+        if (saved) onClose();
+        else setError('storage');
+      }
+    }
   };
 
-  const titleBorderColor = error
+  const titleBorderColor = error === 'title'
     ? palette.danger
     : focusedField === 'title'
     ? palette.brand.primary
@@ -171,12 +261,17 @@ function TaskForm({
 
   return (
     <ScrollView
+      testID="task-form-scroll"
       bounces={false}
       keyboardShouldPersistTaps="handled"
+      onTouchStart={keepCurrentFocus}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.formBody}
     >
       <View style={styles.fieldGroup}>
+        <Text style={[styles.label, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+          {t('Görev başlığı', 'Task title')}
+        </Text>
         <View
           style={[
             styles.inputShell,
@@ -186,14 +281,15 @@ function TaskForm({
             },
           ]}
         >
-          <TextInput
+          <TextInput {...ultraSurface(palette.mode, 'recessed')}
             ref={titleInputRef}
             value={title}
+            editable={!saving}
             onChangeText={(text) => {
               setTitle(text);
               if (error) setError(null);
             }}
-            onFocus={() => setFocusedField('title')}
+            onFocus={() => { keepCurrentFocus(); setFocusedField('title'); }}
             onBlur={() => setFocusedField((prev) => (prev === 'title' ? null : prev))}
             placeholder={t('Ne yapılacak?', 'What needs to be done?')}
             placeholderTextColor={palette.inkSubtle}
@@ -201,6 +297,8 @@ function TaskForm({
             returnKeyType="done"
             onSubmitEditing={handleSubmit}
             accessibilityLabel={t('Görev başlığı', 'Task title')}
+            accessibilityHint={error === 'title' ? t('Bir görev başlığı yaz.', 'Please enter a task title.') : undefined}
+            aria-invalid={error === 'title'}
             style={[
               styles.input,
               Platform.OS === 'web' && styles.webInput,
@@ -208,9 +306,9 @@ function TaskForm({
             ]}
           />
         </View>
-        {error ? (
-          <Text style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
-            {error}
+        {error === 'title' ? (
+          <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
+            {t('Bir görev başlığı yaz.', 'Please enter a task title.')}
           </Text>
         ) : null}
       </View>
@@ -224,10 +322,11 @@ function TaskForm({
           },
         ]}
       >
-        <TextInput
+        <TextInput {...ultraSurface(palette.mode, 'recessed')}
           value={note}
+          editable={!saving}
           onChangeText={setNote}
-          onFocus={() => setFocusedField('note')}
+          onFocus={() => { keepCurrentFocus(); setFocusedField('note'); }}
           onBlur={() => setFocusedField((prev) => (prev === 'note' ? null : prev))}
           placeholder={t('Not (isteğe bağlı)', 'Note (optional)')}
           placeholderTextColor={palette.inkSubtle}
@@ -244,11 +343,38 @@ function TaskForm({
         />
       </View>
 
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: detailsOpen, disabled: saving }}
+        disabled={saving}
+        aria-expanded={detailsOpen}
+        accessibilityLabel={t('Görev ayrıntıları', 'Task details')}
+        onPress={() => setDetailsOpen((value) => !value)}
+        style={({ pressed }) => [
+          styles.detailsToggle,
+          { backgroundColor: pressed ? palette.surfaceInteractive : palette.surface, borderColor: palette.borderSubtle },
+        ]}
+      >
+        <View style={styles.detailsCopy}>
+          <Text style={[styles.detailsTitle, { color: palette.ink, fontFamily: FONTS.uiSemiBold }]}>
+            {t('Görev ayrıntıları', 'Task details')}
+          </Text>
+          {!detailsOpen ? <Text style={[styles.detailsHint, { color: palette.inkMuted }]}>
+            {t('Kategori, öncelik, plan ve alt görevler', 'Category, priority, schedule and subtasks')}
+          </Text> : null}
+        </View>
+        <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          style={[styles.detailsGlyph, { backgroundColor: palette.bgSecondary }]}>
+          <Text style={{ color: palette.brand.primary, fontFamily: FONTS.numericBold }}>{detailsOpen ? '−' : '+'}</Text>
+        </View>
+      </Pressable>
+
+      {detailsOpen ? <View ref={detailsRef} pointerEvents={saving ? 'none' : 'auto'} style={styles.detailsBody}>
       <View style={styles.fieldGroup}>
         <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
           {t('Kategori', 'Category')}
         </Text>
-        <View style={styles.optionGrid}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('Kategori', 'Category')} style={[styles.optionGrid, stackOptions && styles.optionColumn]}>
           {CATEGORY_LIST.map((cat) => {
             const selected = category === cat.id;
             const accent = palette[cat.colorKey];
@@ -258,11 +384,12 @@ function TaskForm({
               <Pressable
                 key={cat.id}
                 accessibilityRole="radio"
-                accessibilityState={{ selected }}
+                accessibilityState={{ checked: selected, disabled: saving }}
+                aria-checked={selected}
+                disabled={saving}
                 accessibilityLabel={t(`Kategori: ${catLabel}`, `Category: ${catLabel}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
-                  void playSoundEffect('click', settings.soundEnabled);
                   setCategory(cat.id);
                 }}
                 style={({ pressed }) => [
@@ -304,7 +431,7 @@ function TaskForm({
         <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
           {t('Öncelik', 'Priority')}
         </Text>
-        <View style={styles.priorityRow}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('Öncelik', 'Priority')} style={[styles.priorityRow, stackOptions && styles.optionColumn]}>
           {PRIORITY_LIST.map((prio) => {
             const selected = priority === prio.id;
             const accent = palette[prio.colorKey];
@@ -313,15 +440,17 @@ function TaskForm({
               <Pressable
                 key={prio.id}
                 accessibilityRole="radio"
-                accessibilityState={{ selected }}
+                accessibilityState={{ checked: selected, disabled: saving }}
+                aria-checked={selected}
+                disabled={saving}
                 accessibilityLabel={t(`Öncelik: ${prioLabel}`, `Priority: ${prioLabel}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
-                  void playSoundEffect('click', settings.soundEnabled);
                   setPriority(prio.id);
                 }}
                 style={({ pressed }) => [
                   styles.priorityChip,
+                  stackOptions && styles.optionStacked,
                   {
                     backgroundColor: selected
                       ? palette.surfaceInteractive
@@ -355,7 +484,7 @@ function TaskForm({
         <Text style={[styles.label, { color: palette.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
           {t('Zaman', 'Schedule')}
         </Text>
-        <View style={styles.priorityRow}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('Zaman', 'Schedule')} style={[styles.priorityRow, stackOptions && styles.optionColumn]}>
           {SCHEDULE_LIST.map((item) => {
             const selected = schedule === item.id;
             const schedLabel = getScheduleLabel(item.id, lang);
@@ -363,15 +492,17 @@ function TaskForm({
               <Pressable
                 key={item.id}
                 accessibilityRole="radio"
-                accessibilityState={{ selected }}
+                accessibilityState={{ checked: selected, disabled: saving }}
+                aria-checked={selected}
+                disabled={saving}
                 accessibilityLabel={t(`Zaman: ${schedLabel}`, `Schedule: ${schedLabel}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
-                  void playSoundEffect('click', settings.soundEnabled);
                   setSchedule(item.id);
                 }}
                 style={({ pressed }) => [
                   styles.priorityChip,
+                  stackOptions && styles.optionStacked,
                   {
                     backgroundColor: selected
                       ? palette.brand.primarySoft
@@ -442,7 +573,9 @@ function TaskForm({
               >
                 <Pressable
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: sub.done }}
+                  accessibilityState={{ checked: sub.done, disabled: saving }}
+                  aria-checked={sub.done}
+                  disabled={saving}
                   accessibilityLabel={sub.title}
                   onPress={() => handleToggleDraftSubtask(sub.id)}
                   style={styles.subtaskCheckHit}
@@ -461,7 +594,6 @@ function TaskForm({
                     ) : null}
                   </View>
                   <Text
-                    numberOfLines={1}
                     style={[
                       styles.subtaskRowTitle,
                       {
@@ -478,6 +610,7 @@ function TaskForm({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t(`Alt adımı sil: ${sub.title}`, `Remove subtask: ${sub.title}`)}
+                  disabled={saving}
                   onPress={() => handleRemoveSubtask(sub.id)}
                   hitSlop={6}
                   style={styles.subtaskRemoveBtn}
@@ -500,10 +633,11 @@ function TaskForm({
               },
             ]}
           >
-            <TextInput
+            <TextInput {...ultraSurface(palette.mode, 'recessed')}
               value={newSubtaskTitle}
+              editable={!saving}
               onChangeText={setNewSubtaskTitle}
-              onFocus={() => setFocusedField('subtask')}
+              onFocus={() => { keepCurrentFocus(); setFocusedField('subtask'); }}
               onBlur={() =>
                 setFocusedField((prev) => (prev === 'subtask' ? null : prev))
               }
@@ -524,6 +658,7 @@ function TaskForm({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('Alt adım ekle', 'Add subtask')}
+            disabled={saving || !newSubtaskTitle.trim()}
             onPress={handleAddSubtask}
             style={({ pressed }) => [
               styles.subtaskAddBtn,
@@ -548,14 +683,22 @@ function TaskForm({
         </View>
       </View>
 
-      <View style={[styles.footerButtons, { borderTopColor: palette.borderSubtle }]}>
+      </View> : null}
+
+      {error === 'storage' && (
+        <Text accessibilityRole="alert" style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}>
+          {t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.')}
+        </Text>
+      )}
+
+      <View style={[styles.footerButtons, stackOptions && styles.optionColumn, { borderTopColor: palette.borderSubtle }]}>
         <BevelButton
           accessibilityRole="button"
           accessibilityLabel={t('Vazgeç', 'Cancel')}
           onPress={onClose}
           backgroundColor={palette.surfaceSecondary}
           pressedBackgroundColor={palette.surfaceInteractive}
-          style={styles.flexBtn}
+          style={[styles.flexBtn, stackOptions && styles.stackedButton]}
           contentStyle={styles.actionBtnContent}
         >
           <Text
@@ -568,10 +711,12 @@ function TaskForm({
         <BevelButton
           accessibilityRole="button"
           accessibilityLabel={t('Görevi kaydet', 'Save task')}
+          accessibilityState={{ busy: saving }}
+          disabled={saving}
           onPress={handleSubmit}
           backgroundColor={palette.brand.primary}
           pressedBackgroundColor={palette.brand.primaryPressed}
-          style={styles.flexBtn}
+          style={[styles.flexBtn, stackOptions && styles.stackedButton]}
           contentStyle={styles.actionBtnContent}
         >
           <Text
@@ -580,7 +725,7 @@ function TaskForm({
               { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
             ]}
           >
-            {t('Kaydet', 'Save')}
+            {saving ? t('Kaydediliyor…', 'Saving…') : t('Görevi kaydet', 'Save task')}
           </Text>
         </BevelButton>
       </View>
@@ -636,6 +781,12 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
     gap: SPACING.md,
   },
+  detailsToggle: { minHeight: 52, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderRadius: RADIUS.md, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  detailsCopy: { flex: 1, minWidth: 0, gap: 3 },
+  detailsTitle: { fontSize: 13.5 },
+  detailsHint: { fontSize: 12, lineHeight: 17, fontFamily: FONTS.ui },
+  detailsGlyph: { width: 25, height: 25, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  detailsBody: { gap: SPACING.md },
   fieldGroup: {
     gap: 7,
   },
@@ -671,6 +822,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   optionChip: {
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -685,14 +839,20 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   optionText: {
-    fontSize: 12,
+    flexShrink: 1,
+    fontSize: 13,
   },
   priorityRow: {
     flexDirection: 'row',
     gap: 8,
   },
+  optionColumn: { flexDirection: 'column', alignItems: 'stretch' },
+  optionStacked: { flex: 0, justifyContent: 'flex-start' },
   priorityChip: {
     flex: 1,
+    minWidth: 0,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 9,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -724,6 +884,8 @@ const styles = StyleSheet.create({
   },
   subtaskCheckHit: {
     flex: 1,
+    minWidth: 0,
+    minHeight: MIN_TOUCH_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -741,8 +903,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   subtaskRemoveBtn: {
-    width: 24,
-    height: 24,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -753,6 +915,7 @@ const styles = StyleSheet.create({
   },
   subtaskInputShell: {
     flex: 1,
+    minWidth: 0,
   },
   subtaskInput: {
     paddingHorizontal: 11,
@@ -760,8 +923,8 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
   },
   subtaskAddBtn: {
-    width: 38,
-    height: 38,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     borderWidth: 1,
     borderRadius: RADIUS.md,
     alignItems: 'center',
@@ -777,7 +940,10 @@ const styles = StyleSheet.create({
   flexBtn: {
     flex: 1,
   },
+  stackedButton: { flex: 0 },
   actionBtnContent: {
+    minHeight: MIN_TOUCH_TARGET,
+    paddingHorizontal: 8,
     paddingVertical: 11,
     alignItems: 'center',
     justifyContent: 'center',
@@ -786,5 +952,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     letterSpacing: 0.2,
+    textAlign: 'center',
+    flexShrink: 1,
   },
 });

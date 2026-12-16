@@ -4,13 +4,13 @@ import Animated, {
   Easing,
   useAnimatedProps,
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Circle, Path, Polygon, Rect } from 'react-native-svg';
 import { PALETTES } from '@/theme/tokens';
+import { useMotionPreference } from '@/theme/motion';
 
 const AnimatedPolygon = Animated.createAnimatedComponent(Polygon);
 const DEFAULT_ICON_COLOR = PALETTES.klasik.ink;
@@ -20,6 +20,24 @@ interface IconProps {
   color?: string;
 }
 
+export function TileMergeIcon({
+  size = 18,
+  color = DEFAULT_ICON_COLOR,
+  accentColor = color,
+  accentInk = '#FFFFFF',
+}: IconProps & { accentColor?: string; accentInk?: string }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 20 20">
+      <Rect x={2.25} y={2.25} width={6} height={6} rx={1.2} fill="none" stroke={color} strokeWidth={1.45} />
+      <Rect x={11.75} y={2.25} width={6} height={6} rx={1.2} fill="none" stroke={color} strokeWidth={1.45} />
+      <Rect x={2.25} y={11.75} width={6} height={6} rx={1.2} fill="none" stroke={color} strokeWidth={1.45} />
+      <Rect x={11} y={11} width={7.5} height={7.5} rx={1.55} fill={accentColor} />
+      <Path d="M13.15 14.75H16.35 M14.75 13.15V16.35" fill="none" stroke={accentInk}
+        strokeWidth={1.2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
 /**
  * Düşük poligonlu dönen kristal amblemi.
  * Merkez sırtı UI thread üzerinde sinüs eğrisiyle kaydırarak 3D dönüş illüzyonu verir.
@@ -27,16 +45,19 @@ interface IconProps {
  */
 export function LowPolyCrystal({
   size = 34,
+  motionActive = true,
   primaryColor,
   lightColor,
   darkColor,
 }: {
   size?: number;
+  motionActive?: boolean;
   primaryColor: string;
   lightColor: string;
   darkColor: string;
 }) {
-  const reducedMotion = Boolean(useReducedMotion());
+  const { reducedMotion: preferenceReduced } = useMotionPreference();
+  const reducedMotion = preferenceReduced || !motionActive;
   const phase = useSharedValue(0);
   const floatY = useSharedValue(0.5);
 
@@ -315,7 +336,7 @@ export function ChronoHourglassIcon({
   accentColor: string;
   running: boolean;
 }) {
-  const reducedMotion = Boolean(useReducedMotion());
+  const { reducedMotion } = useMotionPreference();
   const pulse = useSharedValue(1);
 
   useEffect(() => {
@@ -495,6 +516,7 @@ export function Ps2SegmentDial({
   activeColor,
   idleColor,
   highlightColor,
+  precisionFinish,
 }: {
   size?: number;
   progressRatio: number;
@@ -502,6 +524,7 @@ export function Ps2SegmentDial({
   idleColor: string;
   glowColor?: string;
   highlightColor?: string;
+  precisionFinish?: { rim: string; tickEdge: string; dark: boolean };
 }) {
   const segments = 24;
   const filledCount = Math.round(Math.max(0, Math.min(1, progressRatio)) * segments);
@@ -509,9 +532,14 @@ export function Ps2SegmentDial({
   const cy = 100;
   const r = 83;
   const cardinalRadius = 94.5;
+  const precision = !!precisionFinish;
 
   return (
-    <Svg width={size} height={size} viewBox="0 0 200 200">
+    <Svg width={size} height={size} viewBox="0 0 200 200" testID={precision ? 'precision-focus-dial' : undefined}>
+      {precisionFinish && <>
+        <Circle cx={cx} cy={cy} r={98} fill="none" stroke={precisionFinish.rim} strokeWidth={1.1} opacity={precisionFinish.dark ? .54 : .75} />
+        <Circle cx={cx} cy={cy} r={96.75} fill="none" stroke={precisionFinish.tickEdge} strokeWidth={.8} opacity={precisionFinish.dark ? .48 : .65} />
+      </>}
       {/* Hassas iç kılavuz halkası */}
       <Circle
         cx={cx}
@@ -520,7 +548,7 @@ export function Ps2SegmentDial({
         fill="none"
         stroke={idleColor}
         strokeWidth="0.75"
-        opacity={0.22}
+        opacity={precision ? .16 : .22}
       />
 
       {/* 12 / 3 / 6 / 9 yön mimari referans çentikleri */}
@@ -531,13 +559,14 @@ export function Ps2SegmentDial({
         return (
           <Rect
             key={deg}
-            x={tx - 1}
-            y={ty - 2.2}
-            width="2"
-            height="4.4"
+            testID={precision ? 'precision-dial-quarter' : undefined}
+            x={tx - (precision ? 1.3 : 1)}
+            y={ty - (precision ? 2.55 : 2.2)}
+            width={precision ? 2.6 : 2}
+            height={precision ? 5.1 : 4.4}
             rx="0.8"
             fill={idleColor}
-            opacity={0.42}
+            opacity={precision ? .66 : .42}
             transform={`rotate(${deg}, ${tx}, ${ty})`}
           />
         );
@@ -551,8 +580,9 @@ export function Ps2SegmentDial({
         const lit = idx < filledCount;
         const isHead = lit && idx === filledCount - 1;
         const rot = angleDeg + 90;
-        const segHeight = isHead ? 16 : 14;
-        const segWidth = isHead ? 6 : 5.4;
+        const major = idx % 6 === 0;
+        const segHeight = precision ? (isHead ? 15.5 : major ? 14.7 : 12.6) : (isHead ? 16 : 14);
+        const segWidth = precision ? (isHead ? 5.2 : major ? 4.8 : 4.1) : (isHead ? 6 : 5.4);
 
         return (
           <React.Fragment key={idx}>
@@ -561,12 +591,16 @@ export function Ps2SegmentDial({
               y={y - segHeight / 2}
               width={segWidth}
               height={segHeight}
-              rx="1.3"
+              testID={precision ? (lit ? 'precision-dial-active' : 'precision-dial-inset') : undefined}
+              rx={precision ? .95 : 1.3}
               fill={lit ? activeColor : idleColor}
-              opacity={lit ? 1 : 0.28}
+              fillOpacity={lit ? 1 : precisionFinish ? (major ? .39 : precisionFinish.dark ? .24 : .20) : .28}
+              stroke={precisionFinish && !lit ? precisionFinish.tickEdge : undefined}
+              strokeOpacity={precisionFinish && !lit ? (major ? .68 : .45) : undefined}
+              strokeWidth={precisionFinish && !lit ? .65 : undefined}
               transform={`rotate(${rot}, ${x}, ${y})`}
             />
-            {lit && highlightColor ? (
+            {lit && highlightColor && (!precision || isHead) ? (
               <Rect
                 x={x - segWidth / 2 + 0.7}
                 y={y - segHeight / 2 + 0.8}

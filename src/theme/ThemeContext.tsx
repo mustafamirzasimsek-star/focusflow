@@ -1,3 +1,4 @@
+import { isUltraTheme } from '@/types/todo';
 import React, {
   createContext,
   useCallback,
@@ -7,8 +8,11 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { AccessibilityInfo, Platform } from 'react-native';
 import {
   Easing,
+  ReduceMotion,
+  ReducedMotionConfig,
   useReducedMotion,
   useSharedValue,
   withTiming,
@@ -17,19 +21,23 @@ import {
 import type { AppLanguage } from '@/i18n/core';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
 import { PALETTES, type Palette } from '@/theme/tokens';
-import type { SystemSettings, ThemeMode } from '@/types/todo';
+import { shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { listenForWebAudioGesture, setSoundPlaybackEnabled } from '@/utils/soundEffects';
 
 const THEME_TRANSITION_DURATION_MS = 220;
 
 interface ThemeContextValue {
   palette: Palette;
+  lightPalette: Palette;
+  darkPalette: Palette;
   settings: SystemSettings;
   settingsLoaded: boolean;
+  reducedMotion: boolean;
+  setMotionMode: (mode: MotionMode) => void;
   /** 0 = Fildişi Açık (klasik), 1 = Koyu temalar (bios / amber / sage) */
   themeProgress: SharedValue<number>;
-  setThemeMode: (mode: ThemeMode) => void;
+  setThemeMode: (mode: ThemeMode, liquidGlass?: boolean) => void;
   toggleThemeMode: () => void;
   toggleCrt: () => void;
   toggleHaptics: () => void;
@@ -40,19 +48,63 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+interface ThemeState {
+  settings: SystemSettings;
+  lightMode: ThemeMode;
+  darkMode: ThemeMode;
+}
+
+function rememberPalette(settings: SystemSettings, previous?: ThemeState): ThemeState {
+  const { themeMode } = settings;
+  if (isUltraTheme(themeMode)) return { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: previous?.darkMode ?? 'bios' };
+  return PALETTES[themeMode].isDark
+    ? { settings, lightMode: previous?.lightMode ?? 'klasik', darkMode: themeMode }
+    : { settings, lightMode: themeMode, darkMode: previous?.darkMode ?? 'bios' };
+}
+
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SETTINGS);
+  const [themeState, setThemeState] = useState(() => rememberPalette(DEFAULT_SETTINGS));
+  const { settings, lightMode, darkMode } = themeState;
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const reducedMotion = Boolean(useReducedMotion());
+  useEffect(() => {
+    setSoundPlaybackEnabled(settings.soundEnabled);
+    if (settingsLoaded && settings.soundEnabled) return listenForWebAudioGesture();
+  }, [settings.soundEnabled, settingsLoaded]);
+  const initialSystemMotion = Boolean(useReducedMotion());
+  const [systemReduced, setSystemReduced] = useState(initialSystemMotion);
+  const reducedMotion = shouldReduceMotion(settings.motionMode, systemReduced);
+
+  useEffect(() => {
+    let active = true;
+    if (Platform.OS === 'web') {
+      if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+      const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const update = () => { if (active) setSystemReduced(preference.matches); };
+      queueMicrotask(update);
+      if (preference.addEventListener) preference.addEventListener('change', update);
+      else preference.addListener?.(update);
+      return () => {
+        active = false;
+        if (preference.removeEventListener) preference.removeEventListener('change', update);
+        else preference.removeListener?.(update);
+      };
+    }
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => {
+      if (active) setSystemReduced(value);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (active) setSystemReduced(value);
+    }).catch(() => {});
+    return () => { active = false; subscription.remove(); };
+  }, []);
   const themeProgress = useSharedValue(PALETTES[DEFAULT_SETTINGS.themeMode].isDark ? 1 : 0);
   const hasSyncedInitialThemeRef = useRef(false);
-  const lastDarkModeRef = useRef<ThemeMode>('bios');
 
   useEffect(() => {
     let active = true;
     loadSettings().then((loaded) => {
       if (active) {
-        setSettings(loaded);
+        setThemeState(rememberPalette(loaded));
         setSettingsLoaded(true);
       }
     });
@@ -64,9 +116,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!settingsLoaded) return;
     const isDarkTheme = PALETTES[settings.themeMode].isDark;
-    if (isDarkTheme) {
-      lastDarkModeRef.current = settings.themeMode;
-    }
     const target = isDarkTheme ? 1 : 0;
 
     if (!hasSyncedInitialThemeRef.current || reducedMotion) {
@@ -83,47 +132,38 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     );
   }, [reducedMotion, settings.themeMode, settingsLoaded, themeProgress]);
 
-  const updateSettings = useCallback((updater: (prev: SystemSettings) => SystemSettings) => {
-    setSettings((prev) => {
-      const next = updater(prev);
+  const updateSettings = useCallback((updater: (prev: SystemSettings, themes: ThemeState) => SystemSettings) => {
+    setThemeState((prev) => {
+      const next = updater(prev.settings, prev);
       void saveSettings(next);
-      return next;
+      return rememberPalette(next, prev);
     });
   }, []);
 
   const setThemeMode = useCallback(
-    (mode: ThemeMode) => {
+    (mode: ThemeMode, liquidGlass?: boolean) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
-      void playSoundEffect('click', settings.soundEnabled);
-      if (PALETTES[mode].isDark) {
-        lastDarkModeRef.current = mode;
-      }
-      updateSettings((prev) => ({ ...prev, themeMode: mode }));
+      updateSettings((prev) => ({ ...prev, themeMode: mode, liquidGlass: liquidGlass ?? prev.liquidGlass }));
     },
-    [settings.hapticsEnabled, settings.soundEnabled, updateSettings]
+    [settings.hapticsEnabled, updateSettings]
   );
 
   const toggleThemeMode = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
-    updateSettings((prev) => {
-      if (prev.themeMode === 'klasik') {
-        const nextDark = lastDarkModeRef.current !== 'klasik' ? lastDarkModeRef.current : 'bios';
-        return { ...prev, themeMode: nextDark };
-      }
-      lastDarkModeRef.current = prev.themeMode;
-      return { ...prev, themeMode: 'klasik' };
-    });
-  }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
+    updateSettings((prev, modes) => ({
+      ...prev,
+      themeMode: isUltraTheme(prev.themeMode)
+        ? (prev.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
+        : PALETTES[prev.themeMode].isDark ? modes.lightMode : modes.darkMode,
+    }));
+  }, [settings.hapticsEnabled, updateSettings]);
 
   const toggleCrt = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     updateSettings((prev) => ({ ...prev, crtEnabled: !prev.crtEnabled }));
-  }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
+  }, [settings.hapticsEnabled, updateSettings]);
 
   const toggleHaptics = useCallback(() => {
-    void playSoundEffect('click', settings.soundEnabled);
     updateSettings((prev) => {
       const nextEnabled = !prev.hapticsEnabled;
       if (nextEnabled) {
@@ -131,42 +171,46 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
       return { ...prev, hapticsEnabled: nextEnabled };
     });
-  }, [settings.soundEnabled, updateSettings]);
+  }, [updateSettings]);
 
   const toggleSound = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    updateSettings((prev) => {
-      const nextEnabled = !prev.soundEnabled;
-      if (nextEnabled) {
-        void playSoundEffect('click', true);
-      }
-      return { ...prev, soundEnabled: nextEnabled };
-    });
-  }, [settings.hapticsEnabled, updateSettings]);
+    if (settings.soundEnabled) setSoundPlaybackEnabled(false);
+    updateSettings((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }));
+  }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
+
+  const setMotionMode = useCallback((motionMode: MotionMode) => {
+    if (settings.motionMode === motionMode) return;
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    updateSettings((prev) => ({ ...prev, motionMode }));
+  }, [settings.hapticsEnabled, settings.motionMode, updateSettings]);
 
   const setLanguage = useCallback(
     (language: AppLanguage) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
-      void playSoundEffect('click', settings.soundEnabled);
       updateSettings((prev) => ({ ...prev, language }));
     },
-    [settings.hapticsEnabled, settings.soundEnabled, updateSettings]
+    [settings.hapticsEnabled, updateSettings]
   );
 
   const toggleLanguage = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     updateSettings((prev) => ({
       ...prev,
       language: prev.language === 'tr' ? 'en' : 'tr',
     }));
-  }, [settings.hapticsEnabled, settings.soundEnabled, updateSettings]);
+  }, [settings.hapticsEnabled, updateSettings]);
 
+  const activeSettings = useMemo(() => isUltraTheme(settings.themeMode) ? { ...settings, liquidGlass: false } : settings, [settings]);
   const value = useMemo<ThemeContextValue>(
     () => ({
       palette: PALETTES[settings.themeMode],
-      settings,
+      lightPalette: PALETTES[isUltraTheme(settings.themeMode) ? 'ultra-liquid-light' : lightMode],
+      darkPalette: PALETTES[isUltraTheme(settings.themeMode) ? 'ultra-liquid' : darkMode],
+      settings: activeSettings,
       settingsLoaded,
+      reducedMotion,
+      setMotionMode,
       themeProgress,
       setThemeMode,
       toggleThemeMode,
@@ -177,8 +221,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       toggleLanguage,
     }),
     [
+      activeSettings,
+      darkMode,
+      lightMode,
       settings,
       settingsLoaded,
+      reducedMotion,
+      setMotionMode,
       themeProgress,
       setThemeMode,
       toggleThemeMode,
@@ -190,7 +239,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      <ReducedMotionConfig mode={reducedMotion ? ReduceMotion.Always : ReduceMotion.Never} />
+      {children}
+    </ThemeContext.Provider>
+  );
 }
 
 export function useAppTheme(): ThemeContextValue {
@@ -199,4 +253,9 @@ export function useAppTheme(): ThemeContextValue {
     throw new Error('useAppTheme must be used inside ThemeProvider');
   }
   return ctx;
+}
+
+/** Share one application decision, including decorative icons and gesture animations. */
+export function useAppReducedMotion(): boolean {
+  return useContext(ThemeContext)?.reducedMotion ?? false;
 }

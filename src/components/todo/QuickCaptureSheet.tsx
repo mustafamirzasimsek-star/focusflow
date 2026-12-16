@@ -1,3 +1,4 @@
+import { ultraSurface } from '@/theme/ultraMaterial';
 import React, { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   Platform,
@@ -14,12 +15,11 @@ import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, RADIUS, SPACING } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
 
 export interface QuickCaptureSheetProps {
   visible: boolean;
   onClose: () => void;
-  onCapture: (title: string) => void;
+  onCapture: (title: string) => Promise<boolean>;
 }
 
 function QuickCaptureForm({
@@ -34,6 +34,13 @@ function QuickCaptureForm({
   const [text, setText] = useState('');
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = visible;
+    return () => { active.current = false; };
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;
@@ -55,7 +62,8 @@ function QuickCaptureForm({
     return () => clearTimeout(timer);
   }, [reducedMotion, visible]);
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (writing.current) return;
     const trimmed = text.trim();
     if (!trimmed) {
       setError(t('Önce kısa bir fikir veya görev yaz.', 'Type a quick idea or task first.'));
@@ -63,9 +71,20 @@ function QuickCaptureForm({
     }
 
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
-    onCapture(trimmed);
-    onClose();
+    writing.current = true;
+    setSaving(true);
+    setError(null);
+    let saved = false;
+    try {
+      saved = await onCapture(trimmed);
+    } finally {
+      writing.current = false;
+      if (active.current) {
+        setSaving(false);
+        if (saved) onClose();
+        else setError(t('Görev kaydedilemedi. Tekrar dene.', 'Task could not be saved. Try again.'));
+      }
+    }
   };
 
   const borderColor = error
@@ -97,9 +116,10 @@ function QuickCaptureForm({
           },
         ]}
       >
-        <TextInput
+        <TextInput {...ultraSurface(palette.mode, 'recessed')}
           ref={inputRef}
           value={text}
+          editable={!saving}
           onChangeText={(next) => {
             setText(next);
             if (error) setError(null);
@@ -121,7 +141,7 @@ function QuickCaptureForm({
       </View>
 
       {error ? (
-        <Text
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
           style={[styles.errorText, { color: palette.danger, fontFamily: FONTS.uiMedium }]}
         >
           {error}
@@ -151,6 +171,8 @@ function QuickCaptureForm({
         <BevelButton
           accessibilityRole="button"
           accessibilityLabel={t('Listeye Ekle', 'Add to List')}
+          accessibilityState={{ busy: saving }}
+          disabled={saving}
           onPress={handleSubmit}
           backgroundColor={palette.brand.primary}
           pressedBackgroundColor={palette.brand.primaryPressed}

@@ -62,7 +62,6 @@ export function AuthTerminalCard() {
   const switchMode = (nextMode: AuthMode) => {
     if (nextMode === mode) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     setMode(nextMode);
     setErrorMsg(null);
     setInfoMsg(null);

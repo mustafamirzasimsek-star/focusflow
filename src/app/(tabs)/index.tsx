@@ -1,6 +1,8 @@
+import { isUltraTheme } from '@/types/todo';
+import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Platform, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   interpolateColor,
   useAnimatedScrollHandler,
@@ -10,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ConsoleHeader } from '@/components/hud/ConsoleHeader';
+import type { FlightNode } from '@/components/nav/FocusTaskFlight';
 import { SlotFilterBar } from '@/components/hud/SlotFilterBar';
 import { PlusPixelIcon } from '@/components/icons/RetroIcons';
 import { TaskModal } from '@/components/todo/TaskModal';
@@ -17,28 +20,31 @@ import { TodoItemCard } from '@/components/todo/TodoItemCard';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { EmptyStateCard } from '@/components/ui/EmptyStateCard';
 import { useAppData } from '@/context/AppDataContext';
-import { useAuth } from '@/context/AuthContext';
 import { useI18n } from '@/i18n/useI18n';
 import { MOTION_DURATIONS } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { PALETTES, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import type { CategoryId, SortOrder, StatusFilter, TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
 import { filterTodos, sortTodos } from '@/utils/todoHelpers';
 
-const LIGHT_BG = PALETTES.klasik.bg;
 
-export default function TodoTabScreen() {
+export default function TodoTabScreen({ isActive = true, onFocusHandoff }: {
+  isActive?: boolean;
+  onFocusHandoff?: (item: TodoItem, source: FlightNode | null, navigate: () => void) => void;
+} = {}) {
   const router = useRouter();
-  const { palette, settings, themeProgress } = useAppTheme();
+  const { palette, lightPalette, darkPalette, settings, themeProgress } = useAppTheme();
+  const isWeb = Platform.OS === 'web';
+  const ultra = isUltraTheme(settings.themeMode);
+  const liquidWeb = isWeb && (settings.liquidGlass || ultra);
   const { t } = useI18n();
-  const { user } = useAuth();
   const {
     todos,
     todosLoading,
+    todosReadFailed,
+    retryTodoLoad,
     stats,
-    syncNow,
     addTodo,
     updateTodo,
     toggleTodo,
@@ -46,6 +52,7 @@ export default function TodoTabScreen() {
     deleteTodo,
     openSettings,
     setFocusedTodoId,
+    focusedTodoId,
     showToast,
   } = useAppData();
 
@@ -62,11 +69,12 @@ export default function TodoTabScreen() {
 
   const scrollY = useSharedValue(0);
 
-  const activeDarkBg = palette.isDark ? palette.bg : PALETTES.bios.bg;
+  const lightBg = lightPalette.bg;
+  const darkBg = darkPalette.bg;
 
   const screenBgStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(themeProgress.value, [0, 1], [LIGHT_BG, activeDarkBg]),
-  }), [activeDarkBg]);
+    backgroundColor: interpolateColor(themeProgress.value, [0, 1], [lightBg, darkBg]),
+  }), [darkBg, lightBg, themeProgress]);
 
   const scrollHandler = useAnimatedScrollHandler({
     onScroll: (event) => {
@@ -113,46 +121,60 @@ export default function TodoTabScreen() {
     selectedStatus !== 'tumu';
 
   const handleFocusOnTodo = useCallback(
-    (item: TodoItem) => {
+    (item: TodoItem, source: FlightNode | null) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
-      void playSoundEffect('click', settings.soundEnabled);
-      setFocusedTodoId(item.id);
-      showToast(t('Odak hedefi seçildi', 'Focus target selected'));
-      router.navigate('/pomodoro');
+      const navigate = () => {
+        setFocusedTodoId(item.id);
+        router.navigate('/pomodoro');
+      };
+      if (onFocusHandoff) onFocusHandoff(item, source, navigate);
+      else navigate();
     },
-    [settings.hapticsEnabled, settings.soundEnabled, setFocusedTodoId, showToast, router, t]
+    [onFocusHandoff, settings.hapticsEnabled, setFocusedTodoId, router]
   );
+
+  const handleEditTodo = useCallback((todo: TodoItem) => {
+    void triggerSelectHaptic(settings.hapticsEnabled);
+    setEditingTodo(todo);
+    setTaskModalOpen(true);
+  }, [settings.hapticsEnabled]);
+
+  const renderTodo = useCallback(({ item }: { item: TodoItem }) => (
+    <TodoItemCard
+      item={item}
+      motionActive={isActive}
+      isFocusLinked={item.id === focusedTodoId}
+      onToggle={toggleTodo}
+      onToggleSubtask={toggleSubtask}
+      onFocus={handleFocusOnTodo}
+      onEdit={handleEditTodo}
+      onDelete={deleteTodo}
+    />
+  ), [deleteTodo, focusedTodoId, handleEditTodo, handleFocusOnTodo, isActive, toggleSubtask, toggleTodo]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     try {
-      if (user) {
-        await syncNow();
-        showToast(t('Bulut eşitlendi', 'Cloud synced'));
-      } else {
-        await new Promise((resolve) => setTimeout(resolve, 260));
-        showToast(t('Liste güncel', 'List up to date'));
-      }
+      showToast(t('Görevler bu cihazda', 'Tasks are on this device'));
     } finally {
       setRefreshing(false);
     }
-  }, [user, syncNow, settings.hapticsEnabled, settings.soundEnabled, showToast, t]);
+  }, [settings.hapticsEnabled, showToast, t]);
 
   const shadows = THEME_SHADOWS[palette.mode];
 
   return (
-    <Animated.View style={[styles.safeArea, screenBgStyle]}>
+    <Animated.View style={[styles.safeArea, !liquidWeb && !ultra && screenBgStyle]}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <View style={styles.container}>
           <ConsoleHeader
+            isActive={isActive}
             stats={stats}
             searchOpen={searchOpen}
-            scrollY={scrollY}
+            scrollY={isWeb ? undefined : scrollY}
             onToggleSearch={() => {
               void triggerSelectHaptic(settings.hapticsEnabled);
-              void playSoundEffect('click', settings.soundEnabled);
               setSearchOpen((prev) => {
                 if (prev) setQuery('');
                 return !prev;
@@ -161,7 +183,7 @@ export default function TodoTabScreen() {
             onOpenSettings={openSettings}
           />
 
-          <SlotFilterBar
+          {!todosReadFailed ? <SlotFilterBar
             searchOpen={searchOpen}
             query={query}
             onChangeQuery={setQuery}
@@ -178,11 +200,29 @@ export default function TodoTabScreen() {
               setSortOrder((prev) => (prev === 'oncelik' ? 'tarih' : 'oncelik'))
             }
             counts={statusCounts}
-          />
+          /> : null}
 
           {todosLoading ? (
             <View style={styles.centerState}>
               <ActivityIndicator size="small" color={palette.brand.primary} />
+            </View>
+          ) : todosReadFailed ? (
+            <View style={styles.storageState}>
+              <View style={[styles.storageBox, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+                <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
+                  style={[styles.storageTitle, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
+                  {t('Görevler okunamadı', 'Tasks could not be read')}
+                </Text>
+                <Text style={[styles.storageBody, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+                  {t('Mevcut kayıtların değiştirilmedi. Liste açılana kadar yeni kayıt yapılmayacak.',
+                    'Your existing records were not changed. No new tasks will be saved until the list can be read.')}
+                </Text>
+                <BevelButton accessibilityRole="button" accessibilityLabel={t('Tekrar dene', 'Try again')}
+                  onPress={() => { void retryTodoLoad(); }} backgroundColor={palette.brand.primary}
+                  pressedBackgroundColor={palette.brand.primaryPressed} contentStyle={styles.storageRetry}>
+                  <Text style={{ color: palette.brand.onPrimary, fontFamily: FONTS.uiBold }}>{t('Tekrar dene', 'Try again')}</Text>
+                </BevelButton>
+              </View>
             </View>
           ) : (
             <Animated.FlatList
@@ -190,8 +230,9 @@ export default function TodoTabScreen() {
               keyExtractor={(item) => item.id}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              onScroll={scrollHandler}
-              scrollEventThrottle={16}
+              onScroll={isWeb ? undefined : scrollHandler}
+              scrollEventThrottle={isWeb ? undefined : 16}
+              {...(isWeb ? { windowSize: 7, maxToRenderPerBatch: 8, updateCellsBatchingPeriod: 24 } : {})}
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
@@ -203,22 +244,8 @@ export default function TodoTabScreen() {
                   progressBackgroundColor={palette.surface}
                 />
               }
-              contentContainerStyle={styles.listContent}
-              renderItem={({ item }) => (
-                <TodoItemCard
-                  item={item}
-                  onToggle={toggleTodo}
-                  onToggleSubtask={toggleSubtask}
-                  onFocus={handleFocusOnTodo}
-                  onEdit={(todo) => {
-                    void triggerSelectHaptic(settings.hapticsEnabled);
-                    void playSoundEffect('click', settings.soundEnabled);
-                    setEditingTodo(todo);
-                    setTaskModalOpen(true);
-                  }}
-                  onDelete={deleteTodo}
-                />
-              )}
+              contentContainerStyle={[styles.listContent, liquidWeb && { paddingBottom: 92 + LIQUID_DOCK_CLEARANCE }]}
+              renderItem={renderTodo}
               ListEmptyComponent={
                 todos.length === 0 ? (
                   <EmptyStateCard
@@ -226,7 +253,6 @@ export default function TodoTabScreen() {
                     actionLabel={t('İlk Görevi Ekle', 'Add First Task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
-                      void playSoundEffect('click', settings.soundEnabled);
                       setEditingTodo(null);
                       setTaskModalOpen(true);
                     }}
@@ -237,7 +263,6 @@ export default function TodoTabScreen() {
                     actionLabel={t('Filtreyi Sıfırla', 'Reset Filters')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
-                      void playSoundEffect('click', settings.soundEnabled);
                       setQuery('');
                       setSelectedSchedule('hepsi');
                       setSelectedCategory('hepsi');
@@ -251,7 +276,6 @@ export default function TodoTabScreen() {
                     actionLabel={t('Yeni Görev Ekle', 'Add New Task')}
                     onAction={() => {
                       void triggerSelectHaptic(settings.hapticsEnabled);
-                      void playSoundEffect('click', settings.soundEnabled);
                       setEditingTodo(null);
                       setTaskModalOpen(true);
                     }}
@@ -262,12 +286,13 @@ export default function TodoTabScreen() {
           )}
 
           {/* Başparmak bölgesi tekil Cobalt marka aksiyon tuşu */}
-          <View pointerEvents="box-none" style={styles.fabWrapper}>
+          {!todosLoading && !todosReadFailed && todos.length > 0 ? <View pointerEvents="box-none" style={[styles.fabWrapper, liquidWeb && { bottom: 16 + LIQUID_DOCK_CLEARANCE }]}>
             <BevelButton
+              tourAnchor="task-add"
               accessibilityLabel={t('Yeni görev ekle', 'Add new task')}
+              testID={ultra ? 'ultra-add-task' : settings.liquidGlass ? 'crystal-fab' : undefined}
               onPress={() => {
                 void triggerSelectHaptic(settings.hapticsEnabled);
-                void playSoundEffect('click', settings.soundEnabled);
                 setEditingTodo(null);
                 setTaskModalOpen(true);
               }}
@@ -278,7 +303,7 @@ export default function TodoTabScreen() {
             >
               <PlusPixelIcon size={22} color={palette.brand.onPrimary} />
             </BevelButton>
-          </View>
+          </View> : null}
 
           <TaskModal
             visible={taskModalOpen}
@@ -287,15 +312,7 @@ export default function TodoTabScreen() {
               setTaskModalOpen(false);
               setEditingTodo(null);
             }}
-            onSave={(payload) => {
-              if (editingTodo) {
-                updateTodo(editingTodo.id, payload);
-              } else {
-                addTodo(payload);
-              }
-              setTaskModalOpen(false);
-              setEditingTodo(null);
-            }}
+            onSave={(payload) => editingTodo ? updateTodo(editingTodo.id, payload) : addTodo(payload)}
           />
         </View>
       </SafeAreaView>
@@ -326,6 +343,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  storageState: { flex: 1, justifyContent: 'center', paddingBottom: 16 },
+  storageBox: { borderWidth: 1, borderRadius: RADIUS.lg, padding: 18, gap: 9 },
+  storageTitle: { fontSize: 18, lineHeight: 23 },
+  storageBody: { fontSize: 14, lineHeight: 21 },
+  storageRetry: { minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14 },
   fabWrapper: {
     position: 'absolute',
     right: SPACING.lg,

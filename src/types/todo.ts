@@ -6,7 +6,14 @@ export type StatusFilter = 'tumu' | 'aktif' | 'tamamlanan';
 
 export type SortOrder = 'oncelik' | 'tarih';
 
-export type ThemeMode = 'klasik' | 'bios' | 'amber' | 'sage';
+export const THEME_MODES = ['klasik', 'bios', 'amber', 'sage', 'lilac', 'peach', 'rose', 'liquid', 'ultra-liquid', 'ultra-liquid-light'] as const;
+export type ThemeMode = (typeof THEME_MODES)[number];
+
+export const ULTRA_THEME_MODES = ['ultra-liquid', 'ultra-liquid-light'] as const;
+
+export function isUltraTheme(mode: ThemeMode): mode is (typeof ULTRA_THEME_MODES)[number] {
+  return mode === 'ultra-liquid' || mode === 'ultra-liquid-light';
+}
 
 export const PRO_THEME_MODES: readonly ThemeMode[] = ['amber', 'sage'] as const;
 
@@ -28,12 +35,14 @@ export interface TodoItem {
   id: string;
   title: string;
   note?: string;
+  starterTextCustomized?: true;
   category: CategoryId;
   priority: PriorityLevel;
   completed: boolean;
   createdAt: number;
   completedAt?: number;
   pomodoroCount?: number;
+  lastPomodoroReceiptId?: string;
   subtasks?: TodoSubtask[];
   schedule?: TodoSchedule;
 }
@@ -44,11 +53,28 @@ export const SCHEDULE_LIST: { id: TodoSchedule; label: string }[] = [
   { id: 'someday', label: 'Sonra' },
 ];
 
+export type MotionMode = 'smooth' | 'system';
+
+export function normalizeMotionMode(value: unknown): MotionMode {
+  return value === 'system' ? 'system' : 'smooth';
+}
+
+export function shouldReduceMotion(mode: MotionMode, systemReduced: boolean): boolean {
+  return mode === 'system' && systemReduced;
+}
+
+/** Preserve the look of existing Crystal installs without enabling optics for other saved palettes. */
+export function normalizeGlassFinish(value: unknown, mode: ThemeMode): boolean {
+  return typeof value === 'boolean' ? value : mode === 'liquid';
+}
+
 export interface SystemSettings {
+  liquidGlass: boolean;
   themeMode: ThemeMode;
   crtEnabled: boolean;
   hapticsEnabled: boolean;
   soundEnabled: boolean;
+  motionMode: MotionMode;
   language: 'tr' | 'en';
 }
 
@@ -68,6 +94,7 @@ export interface PomodoroPreset {
 }
 
 export interface PomodoroDailyStats {
+  lastPomodoroReceiptId?: string;
   dateKey: string;
   completedSessions: number;
   totalFocusMinutes: number;

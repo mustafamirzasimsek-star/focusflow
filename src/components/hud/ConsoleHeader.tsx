@@ -1,5 +1,7 @@
+import { ultraSurface } from '@/theme/ultraMaterial';
+import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, {
   Extrapolation,
   interpolate,
@@ -9,17 +11,19 @@ import Animated, {
   useSharedValue,
 } from 'react-native-reanimated';
 import {
-  LowPolyCrystal,
   SearchPixelIcon,
   SettingsPixelIcon,
   ThemeConsoleIcon,
 } from '@/components/icons/RetroIcons';
+import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
+import { MASCOT_OPTIONS } from '@/components/onboarding/mascotChoices';
+import { useMascot } from '@/context/MascotContext';
 import { BevelButton } from '@/components/ui/BevelBox';
 import { useAppData } from '@/context/AppDataContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, NUMERIC_TEXT_STYLE, PALETTES, RADIUS, SPACING } from '@/theme/tokens';
+import { FONTS, NUMERIC_TEXT_STYLE, MIN_TOUCH_TARGET, RADIUS, SPACING } from '@/theme/tokens';
 import { getGreetingTr, type MemoryStats } from '@/utils/todoHelpers';
 
 interface ConsoleHeaderProps {
@@ -28,12 +32,10 @@ interface ConsoleHeaderProps {
   onToggleSearch: () => void;
   onOpenSettings: () => void;
   scrollY?: SharedValue<number>;
+  isActive?: boolean;
 }
 
 const COMPACT_SCROLL_DISTANCE = 56;
-const LIGHT_SURFACE = PALETTES.klasik.surface;
-const LIGHT_BORDER = PALETTES.klasik.borderSubtle;
-const LIGHT_RIM = PALETTES.klasik.bevelLight;
 
 /**
  * Butino Görevler ekranı için editoryal, kaydırmaya duyarlı Grafit / Fildişi üst şerit.
@@ -44,16 +46,27 @@ export function ConsoleHeader({
   onToggleSearch,
   onOpenSettings,
   scrollY,
+  isActive = true,
 }: ConsoleHeaderProps) {
-  const { palette, themeProgress, toggleThemeMode } = useAppTheme();
+  const { palette, lightPalette, darkPalette, themeProgress, settings, toggleThemeMode } = useAppTheme();
+  const mascotAnchor = useTourAnchor('mascot');
+  const headerAnchor = useTourAnchor('list-header');
   const { lang, t } = useI18n();
+  const { mascot, openMascotPicker } = useMascot();
+  const mascotId = mascot ?? 'buti';
+  const mascotName = MASCOT_OPTIONS.find(option => option.id === mascotId)?.name[lang] ?? 'Buti';
   const { syncStatus } = useAppData();
   const { reducedMotion } = useMotionPreference();
+  const { width, fontScale } = useWindowDimensions();
+  const compactHeader = width < 470 || fontScale > 1.1;
+  const stackedHeader = fontScale > 1.25 || width < 345;
 
   const fallbackScrollY = useSharedValue(0);
   const activeScrollY = scrollY ?? fallbackScrollY;
   const isDark = palette.isDark;
-  const darkPalette = isDark ? palette : PALETTES.bios;
+  const lightSurface = lightPalette.surface;
+  const lightBorder = lightPalette.borderSubtle;
+  const lightRim = lightPalette.bevelLight;
   const darkSurface = darkPalette.surface;
   const darkBorder = darkPalette.borderSubtle;
   const darkRim = darkPalette.bevelLight;
@@ -106,11 +119,11 @@ export function ConsoleHeader({
   const panelThemeStyle = useAnimatedStyle(() => {
     const t = themeProgress.get();
     return {
-      backgroundColor: interpolateColor(t, [0, 1], [LIGHT_SURFACE, darkSurface]),
-      borderColor: interpolateColor(t, [0, 1], [LIGHT_BORDER, darkBorder]),
-      borderTopColor: interpolateColor(t, [0, 1], [LIGHT_RIM, darkRim]),
+      backgroundColor: interpolateColor(t, [0, 1], [lightSurface, darkSurface]),
+      borderColor: interpolateColor(t, [0, 1], [lightBorder, darkBorder]),
+      borderTopColor: interpolateColor(t, [0, 1], [lightRim, darkRim]),
     };
-  }, [darkBorder, darkRim, darkSurface, themeProgress]);
+  }, [darkBorder, darkRim, darkSurface, lightBorder, lightRim, lightSurface, themeProgress]);
 
   const innerAnimStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
@@ -189,30 +202,26 @@ export function ConsoleHeader({
         outerAnimStyle,
       ]}
     >
-      <Animated.View style={[styles.panel, panelThemeStyle]}>
+      <Animated.View ref={headerAnchor} collapsable={false} {...ultraSurface(palette.mode, 'card')} testID={settings.liquidGlass ? 'crystal-task-header' : undefined} style={[styles.panel, panelThemeStyle]}>
         <Animated.View style={[styles.inner, innerAnimStyle]}>
-          <View style={styles.topRow}>
-            <Animated.View style={[styles.brandRow, brandAnimStyle]}>
-              <View
-                style={[
-                  styles.crystalFrame,
-                  {
-                    backgroundColor: palette.bgSecondary,
-                    borderColor: palette.borderSubtle,
-                  },
+          <View style={[styles.topRow, stackedHeader && styles.topRowStacked]}>
+            <Animated.View style={[styles.brandRow, stackedHeader && styles.brandRowStacked, brandAnimStyle]}>
+              <Pressable
+                ref={mascotAnchor}
+                testID={`list-mascot-${mascotId}-${settings.themeMode}`}
+                accessibilityRole="button"
+                accessibilityLabel={t(`Maskotu değiştir: ${mascotName}`, `Change mascot: ${mascotName}`)}
+                onPress={openMascotPicker}
+                style={({ pressed }) => [
+                  styles.mascotSlot,
+                  { backgroundColor: pressed ? palette.surfaceInteractive : palette.surfaceSecondary,
+                    borderColor: palette.borderSubtle },
                 ]}
               >
-                <LowPolyCrystal
-                  size={24}
-                  primaryColor={palette.brand.primary}
-                  lightColor={
-                    palette.isDark ? palette.brand.primaryMuted : palette.brand.primaryBorder
-                  }
-                  darkColor={
-                    palette.isDark ? palette.brand.primaryBorder : palette.brand.primaryPressed
-                  }
-                />
-              </View>
+                <View pointerEvents="none" aria-hidden>
+                  <MascotAvatar id={mascotId} size={40} still={!isActive || reducedMotion} />
+                </View>
+              </Pressable>
               <View style={styles.brandTextWrap}>
                 <View style={styles.brandTitleRow}>
                   <Text style={[styles.title, { color: palette.ink, fontFamily: FONTS.displayBold }]}>
@@ -221,6 +230,7 @@ export function ConsoleHeader({
                   <View style={[styles.syncLed, { backgroundColor: ledColor }]} />
                 </View>
                 <View style={styles.pulseRow}>
+                  {!compactHeader ? (<>
                   <Text
                     numberOfLines={1}
                     style={[
@@ -238,6 +248,7 @@ export function ConsoleHeader({
                   >
                     ·
                   </Text>
+                  </>) : null}
                   {stats.activeCount > 0 ? (
                     <Text
                       numberOfLines={1}
@@ -247,10 +258,9 @@ export function ConsoleHeader({
                         { color: palette.inkMuted, fontFamily: FONTS.numeric },
                       ]}
                     >
-                      {t(
-                        `${stats.activeCount} aktif görev`,
-                        `${stats.activeCount} active ${stats.activeCount === 1 ? 'task' : 'tasks'}`
-                      )}
+                      {compactHeader
+                        ? t(`${stats.activeCount} görev`, `${stats.activeCount} ${stats.activeCount === 1 ? 'task' : 'tasks'}`)
+                        : t(`${stats.activeCount} aktif görev`, `${stats.activeCount} active ${stats.activeCount === 1 ? 'task' : 'tasks'}`)}
                     </Text>
                   ) : (
                     <Text
@@ -272,8 +282,9 @@ export function ConsoleHeader({
               </View>
             </Animated.View>
 
-            <View style={styles.actions}>
+            <View style={[styles.actions, stackedHeader && styles.actionsStacked]}>
               <BevelButton
+                tourAnchor="search"
                 accessibilityLabel={t('Ara ve sırala', 'Search and sort')}
                 active={searchOpen}
                 backgroundColor={searchOpen ? palette.brand.primarySoft : palette.surfaceSecondary}
@@ -292,6 +303,7 @@ export function ConsoleHeader({
                 />
               </BevelButton>
               <BevelButton
+                tourAnchor="theme"
                 accessibilityLabel={t('Temayı değiştir', 'Switch theme')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
@@ -301,6 +313,7 @@ export function ConsoleHeader({
                 <ThemeConsoleIcon size={17} color={palette.ink} />
               </BevelButton>
               <BevelButton
+                tourAnchor="settings"
                 accessibilityLabel={t('Sistem ayarları', 'Settings')}
                 backgroundColor={palette.surfaceSecondary}
                 pressedBackgroundColor={palette.surfaceInteractive}
@@ -419,20 +432,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
+  topRowStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  brandRowStacked: { flex: 0 },
   brandRow: {
+    minWidth: 0,
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  crystalFrame: {
-    width: 36,
-    height: 36,
-    borderRadius: RADIUS.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-  },
+  mascotSlot: { width: 44, height: 44, borderWidth: 1, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   brandTextWrap: {
+    minWidth: 0,
+    flexShrink: 1,
     justifyContent: 'center',
     gap: 1,
   },
@@ -442,11 +454,13 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   pulseRow: {
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
   },
   pulseText: {
+    flexShrink: 1,
     fontSize: 11.5,
     fontWeight: '500',
     lineHeight: 15,
@@ -457,6 +471,7 @@ const styles = StyleSheet.create({
     lineHeight: 15,
   },
   pulseCount: {
+    flexShrink: 1,
     fontSize: 11,
     lineHeight: 15,
   },
@@ -471,13 +486,15 @@ const styles = StyleSheet.create({
     borderRadius: 1.5,
   },
   actions: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
+  actionsStacked: { alignSelf: 'flex-end', flexWrap: 'wrap', justifyContent: 'flex-end' },
   iconBtn: {
-    width: 34,
-    height: 34,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
   },

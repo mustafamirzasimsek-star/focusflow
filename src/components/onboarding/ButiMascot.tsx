@@ -13,13 +13,18 @@ import Animated, {
 import Svg, { Circle, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 import { MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
+import { useMascotSignature } from './mascotMotion';
 import type { OnboardingSceneId } from './onboardingData';
 
+const AnimatedG = Animated.createAnimatedComponent(G);
+
 interface ButiMascotProps {
+  accessory?: React.ReactNode;
   scene: OnboardingSceneId;
   size?: number;
   celebrating?: boolean;
   proCrown?: boolean;
+  still?: boolean;
 }
 
 /**
@@ -31,9 +36,14 @@ export function ButiMascot({
   size = 112,
   celebrating = false,
   proCrown = false,
+  still = false,
+  accessory,
 }: ButiMascotProps) {
   const { palette } = useAppTheme();
   const { reducedMotion } = useMotionPreference();
+  const isRose = palette.mode === 'rose';
+  const motionOff = reducedMotion || still;
+  const blink = useMascotSignature('buti', !motionOff && !celebrating, size);
 
   const floatY = useSharedValue(0);
   const tiltDeg = useSharedValue(0);
@@ -44,7 +54,7 @@ export function ButiMascot({
     cancelAnimation(tiltDeg);
     cancelAnimation(scale);
 
-    if (reducedMotion) {
+    if (motionOff) {
       floatY.set(0);
       tiltDeg.set(scene === 'welcome' ? -2 : scene === 'tasks' ? 2 : 0);
       scale.set(1);
@@ -140,10 +150,10 @@ export function ButiMascot({
       );
       tiltDeg.set(withSpring(-2.5, MOTION_SPRINGS.snappy));
     }
-  }, [floatY, reducedMotion, scale, scene, tiltDeg]);
+  }, [floatY, motionOff, scale, scene, tiltDeg]);
 
   useEffect(() => {
-    if (!celebrating || reducedMotion) return;
+    if (!celebrating || motionOff) return;
     scale.set(
       withSequence(
         withSpring(1.08, MOTION_SPRINGS.tactile),
@@ -157,7 +167,7 @@ export function ButiMascot({
         withSpring(0, MOTION_SPRINGS.snappy)
       )
     );
-  }, [celebrating, reducedMotion, scale, tiltDeg]);
+  }, [celebrating, motionOff, scale, tiltDeg]);
 
   const bodyAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
@@ -170,7 +180,7 @@ export function ButiMascot({
   const ledColor =
     scene === 'progress' || scene === 'breaks'
       ? palette.success
-      : scene === 'finish' && celebrating
+      : (scene === 'finish' || scene === 'launch') && celebrating
       ? palette.success
       : palette.brand.primary;
 
@@ -391,7 +401,7 @@ export function ButiMascot({
       );
     }
 
-    if (scene === 'finish') {
+    if (scene === 'finish' || scene === 'launch') {
       return (
         <G>
           <Rect
@@ -437,7 +447,7 @@ export function ButiMascot({
   };
 
   return (
-    <View style={[styles.root, { width: size, height: size }]}>
+    <View testID={isRose ? "buti-rose" : undefined} style={[styles.root, { width: size, height: size }]}>
       <Animated.View style={[styles.animatedWrap, bodyAnimatedStyle]}>
         <Svg width={size} height={size} viewBox="0 0 120 120">
           {/* Alt ince zemin gölgesi (mat, sıfır neon) */}
@@ -474,14 +484,30 @@ export function ButiMascot({
             stroke={palette.borderSubtle}
             strokeWidth={2.2}
           />
-          <Polygon
-            points="60,9 68,18 60,25 52,18"
-            fill={palette.brand.primary}
-            stroke={palette.brand.primaryBorder}
-            strokeWidth={1.6}
-            strokeLinejoin="round"
-          />
-          <Polygon points="60,11 60,23 54,18" fill={palette.brand.primaryMuted} opacity={0.45} />
+          {isRose ? (
+            <G>
+              <Path
+                d="M59 17 C54 13 49 11 47 15 C45 18 47 22 50 23 C53 23 56 22 59 20 Z M61 17 C66 13 71 11 73 15 C75 18 73 22 70 23 C67 23 64 22 61 20 Z"
+                fill="#E6AABF"
+                stroke={palette.brand.primary}
+                strokeWidth={1.35}
+              />
+              <Path d="M49 17 Q53 16 57 19 M71 17 Q67 16 63 19" fill="none" stroke="#FFF6F1" strokeWidth={1.4} strokeLinecap="round" />
+              <Rect x={56.5} y={15.5} width={7} height={7} rx={2.4} fill={palette.brand.primary} />
+              <Circle cx={60} cy={18} r={1.2} fill={palette.primaryText} />
+            </G>
+          ) : (
+            <G>
+              <Polygon
+                points="60,9 68,18 60,25 52,18"
+                fill={palette.brand.primary}
+                stroke={palette.brand.primaryBorder}
+                strokeWidth={1.6}
+                strokeLinejoin="round"
+              />
+              <Polygon points="60,11 60,23 54,18" fill={palette.brand.primaryMuted} opacity={0.45} />
+            </G>
+          )}
 
           {/* İki küçük donanım ayağı */}
           <Rect
@@ -524,7 +550,7 @@ export function ButiMascot({
             width={72}
             height={66}
             rx={16}
-            fill={palette.surfaceElevated}
+            fill={isRose ? '#FFF6F1' : palette.surfaceElevated}
             stroke={palette.borderSubtle}
             strokeWidth={2}
           />
@@ -553,8 +579,18 @@ export function ButiMascot({
             strokeWidth={1.6}
           />
 
+          {isRose && scene !== 'breaks' ? (
+            <G fill="#DE91AD" opacity={0.64}>
+              <Rect x={40} y={62} width={7} height={3} rx={1.5} />
+              <Rect x={73} y={62} width={7} height={3} rx={1.5} />
+            </G>
+          ) : null}
+
           {/* Sahneye özel göz ve yüz ifadesi */}
-          {renderEyes()}
+          <AnimatedG animatedProps={blink.opened}>{renderEyes()}</AnimatedG>
+          <AnimatedG animatedProps={blink.closed}>
+            <Path d="M45 56h8m14 0h8m-17 9h4" fill="none" stroke={palette.ink} strokeWidth={2.3} strokeLinecap="round"/>
+          </AnimatedG>
 
           {/* Alt kontrol paneli: durum LED'i + 2 ince ızgara çizgisi */}
           <Circle cx={40} cy={84.5} r={3} fill={ledColor} />
@@ -579,6 +615,7 @@ export function ButiMascot({
 
           {/* Sahneye özel kol/aksesuar vurguları */}
           {renderSceneAccents()}
+          {accessory}
         </Svg>
       </Animated.View>
     </View>

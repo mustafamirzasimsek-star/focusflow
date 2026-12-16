@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ultraSurface } from '@/theme/ultraMaterial';
+import React, { useCallback, useEffect, useMemo, memo, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   Extrapolation,
   FadeInDown,
   LinearTransition,
@@ -15,6 +17,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import type { FlightNode } from '@/components/nav/FocusTaskFlight';
+import { MaterialEdge } from '@/components/ui/MaterialEdge';
 import {
   CheckPixelIcon,
   ClosePixelIcon,
@@ -40,6 +44,7 @@ import {
 import { CATEGORY_MAP, PRIORITY_MAP, type TodoItem } from '@/types/todo';
 import { triggerImpactHaptic, triggerSelectHaptic } from '@/utils/haptics';
 import { getSubtaskProgress } from '@/utils/todoHelpers';
+import { resolveTodoSwipe } from '@/utils/todoSwipe';
 
 const SOFT_SWIPE_LIMIT = 116;
 const MAX_SWIPE_OFFSET = 164;
@@ -47,10 +52,12 @@ const DELETE_EXIT_OFFSET = -440;
 
 interface TodoItemCardProps {
   item: TodoItem;
+  motionActive?: boolean;
+  isFocusLinked?: boolean;
   onToggle: (id: string) => void;
   onEdit: (item: TodoItem) => void;
   onDelete: (id: string) => void;
-  onFocus?: (item: TodoItem) => void;
+  onFocus?: (item: TodoItem, source: FlightNode | null) => void;
   onToggleSubtask?: (todoId: string, subtaskId: string) => void;
 }
 
@@ -58,8 +65,10 @@ interface TodoItemCardProps {
  * Grafit Premium / Sıcak Fildişi yüzey hiyerarşisine sahip, ferah ve parmak takipli
  * yatay kaydırmalı (sağa: Tamamla / Geri Al, sola: Sil) Butino görev satırı.
  */
-export function TodoItemCard({
+export const TodoItemCard = memo(function TodoItemCard({
   item,
+  motionActive = true,
+  isFocusLinked = false,
   onToggle,
   onEdit,
   onDelete,
@@ -70,6 +79,7 @@ export function TodoItemCard({
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const [subtasksExpanded, setSubtasksExpanded] = useState(false);
+  const flightSource = useRef<FlightNode>(null);
 
   const subtaskProgress = getSubtaskProgress(item);
   const scheduleBadgeLabel =
@@ -84,37 +94,49 @@ export function TodoItemCard({
 
   const checkScale = useSharedValue(item.completed ? 1 : 0.85);
   const contentOpacity = useSharedValue(item.completed ? 0.62 : 1);
+  const completionFrame = useSharedValue(0);
+  const previousCompletion = useRef({ id: item.id, completed: item.completed });
 
   const translateX = useSharedValue(0);
   const armedDirection = useSharedValue(0); // -1 = sil, 0 = nötr, 1 = tamamla/geri al
+  const settleDirection = useSharedValue(0);
   const isCommittingDelete = useSharedValue(0);
   const didPanActivate = useSharedValue(0);
 
   useEffect(() => {
-    contentOpacity.set(
-      withTiming(item.completed ? 0.62 : 1, {
-        duration: reducedMotion ? MOTION_DURATIONS.instant : MOTION_DURATIONS.fast + 20,
-      })
-    );
-    if (item.completed) {
-      if (reducedMotion) {
-        checkScale.set(1);
-      } else {
-        checkScale.set(
-          withSequence(
-            withSpring(1.16, MOTION_SPRINGS.tactile),
-            withSpring(1, MOTION_SPRINGS.snappy)
-          )
-        );
-      }
+    const before = previousCompletion.current;
+    const changed = before.id === item.id && before.completed !== item.completed;
+    previousCompletion.current = { id: item.id, completed: item.completed };
+
+    cancelAnimation(checkScale);
+    cancelAnimation(contentOpacity);
+    cancelAnimation(completionFrame);
+    const animate = changed && motionActive && !reducedMotion;
+    const bodyTarget = item.completed ? 0.62 : 1;
+    const checkTarget = item.completed ? 1 : 0.85;
+    contentOpacity.set(animate ? withTiming(bodyTarget, { duration: MOTION_DURATIONS.fast + 20 }) : bodyTarget);
+    completionFrame.set(0);
+
+    if (animate && item.completed) {
+      // The item arrives here only after local storage confirms completion.
+      checkScale.set(withSequence(
+        withSpring(1.13, MOTION_SPRINGS.tactile),
+        withSpring(1, MOTION_SPRINGS.snappy)
+      ));
+      completionFrame.set(withSequence(
+        withTiming(0.76, { duration: 95, easing: Easing.out(Easing.quad) }),
+        withTiming(0, { duration: 235, easing: Easing.inOut(Easing.quad) })
+      ));
     } else {
-      checkScale.set(
-        withTiming(0.85, {
-          duration: reducedMotion ? MOTION_DURATIONS.instant : 140,
-        })
-      );
+      checkScale.set(animate ? withTiming(checkTarget, { duration: 140 }) : checkTarget);
     }
-  }, [item.completed, checkScale, contentOpacity, reducedMotion]);
+
+    return () => {
+      cancelAnimation(checkScale);
+      cancelAnimation(contentOpacity);
+      cancelAnimation(completionFrame);
+    };
+  }, [item.id, item.completed, checkScale, contentOpacity, completionFrame, motionActive, reducedMotion]);
 
   const fireThresholdHaptic = useCallback(
     (direction: 'left' | 'right') => {
@@ -145,6 +167,7 @@ export function TodoItemCard({
           if (isCommittingDelete.get() === 1) return;
           didPanActivate.set(1);
           cancelAnimation(translateX);
+          settleDirection.set(0);
           armedDirection.set(0);
         })
         .onUpdate((event) => {
@@ -173,24 +196,19 @@ export function TodoItemCard({
             armedDirection.set(0);
           }
         })
-        .onEnd((event) => {
+        .onEnd((event, success) => {
           'worklet';
-          if (isCommittingDelete.get() === 1) return;
+          // A cancelled pan goes through onFinalize to restore the card.
+          if (!success || isCommittingDelete.get() === 1) return;
 
           const tx = translateX.get();
           const vx = event.velocityX;
-          const threshold = GESTURE_THRESHOLDS.swipeDistance;
-          const velocityThreshold = GESTURE_THRESHOLDS.swipeVelocity;
-
-          const shouldDelete =
-            (tx <= -threshold && vx <= 260) ||
-            (vx <= -velocityThreshold && tx < -36);
-
-          const shouldToggle =
-            (tx >= threshold && vx >= -260) ||
-            (vx >= velocityThreshold && tx > 36);
+          const action = resolveTodoSwipe(success, tx, GESTURE_THRESHOLDS.swipeDistance);
+          const shouldDelete = action === 'delete';
+          const shouldToggle = action === 'complete';
 
           if (shouldDelete) {
+            settleDirection.set(-1);
             isCommittingDelete.set(1);
             if (reducedMotion) {
               translateX.set(
@@ -225,6 +243,7 @@ export function TodoItemCard({
           }
 
           armedDirection.set(0);
+          settleDirection.set(shouldToggle ? 1 : Math.sign(tx));
 
           if (shouldToggle) {
             scheduleOnRN(commitSwipeToggle);
@@ -237,6 +256,7 @@ export function TodoItemCard({
               withSpring(0, {
                 ...MOTION_SPRINGS.cardReturn,
                 velocity: vx,
+                overshootClamping: true,
               })
             );
           }
@@ -247,11 +267,12 @@ export function TodoItemCard({
           didPanActivate.set(0);
           if (success || !wasActive || isCommittingDelete.get() === 1) return;
           if (translateX.get() !== 0) {
+            settleDirection.set(Math.sign(translateX.get()));
             armedDirection.set(0);
             translateX.set(
               reducedMotion
                 ? withTiming(0, { duration: MOTION_DURATIONS.instant })
-                : withSpring(0, MOTION_SPRINGS.cardReturn)
+                : withSpring(0, { ...MOTION_SPRINGS.cardReturn, overshootClamping: true })
             );
           }
         }),
@@ -263,6 +284,7 @@ export function TodoItemCard({
       fireThresholdHaptic,
       isCommittingDelete,
       reducedMotion,
+      settleDirection,
       translateX,
     ]
   );
@@ -289,6 +311,7 @@ export function TodoItemCard({
 
   const rightActionRailStyle = useAnimatedStyle(() => {
     const tx = translateX.get();
+    if (settleDirection.get() < 0 || tx <= 0) return { opacity: 0 };
     const opacity = interpolate(
       tx,
       [6, 36, GESTURE_THRESHOLDS.swipeDistance],
@@ -313,6 +336,7 @@ export function TodoItemCard({
 
   const leftDeleteRailStyle = useAnimatedStyle(() => {
     const tx = translateX.get();
+    if (settleDirection.get() > 0 || tx >= 0) return { opacity: 0 };
     const opacity = interpolate(
       tx,
       [-6, -36, -GESTURE_THRESHOLDS.swipeDistance],
@@ -335,6 +359,8 @@ export function TodoItemCard({
     return { transform: [{ scale }] };
   });
 
+  const completionFrameStyle = useAnimatedStyle(() => ({ opacity: completionFrame.get() }));
+
   const checkAnimStyle = useAnimatedStyle(() => ({
     transform: [{ scale: checkScale.get() }],
   }));
@@ -343,19 +369,32 @@ export function TodoItemCard({
     opacity: contentOpacity.get(),
   }));
 
-  const completeRailBg = item.completed ? palette.brand.primarySoft : palette.successSoft;
-  const completeRailBorder = item.completed ? palette.brand.primaryBorder : palette.success;
-  const completeRailInk = item.completed ? palette.brand.primary : palette.success;
-  const cardShadow = item.completed ? undefined : THEME_SHADOWS[palette.mode].card;
+  // The thin task edge follows the gesture instead of carrying the resting
+  // task-priority color into the completion preview.
+  const restingPriorityColor = item.completed ? palette.success : priorityColor;
+  const priorityEdgeStyle = useAnimatedStyle(() => {
+    const distance = translateX.get();
+    const settled = settleDirection.get();
+    return {
+      backgroundColor: distance > 8 && settled >= 0
+        ? palette.success
+        : distance < -8 && settled <= 0 ? palette.danger : restingPriorityColor,
+    };
+  }, [palette.danger, palette.success, restingPriorityColor, settleDirection, translateX]);
+  const raisedLinked = !settings.liquidGlass && isFocusLinked && !item.completed;
+  const cardShadow = !item.completed && settings.liquidGlass ? THEME_SHADOWS[palette.mode].card : undefined;
+  // A virtualized web row is remounted by scrolling. Do not treat that as a new task.
+  // Keep swipe and completion motion; those are driven by the user, not virtualization.
+  const animateCellLifecycle = Platform.OS !== 'web' && !reducedMotion;
 
   return (
     <Animated.View
-      entering={reducedMotion ? undefined : FadeInDown.duration(MOTION_DURATIONS.fast + 20)}
-      exiting={reducedMotion ? undefined : SlideOutRight.duration(MOTION_DURATIONS.fast)}
+      entering={animateCellLifecycle ? FadeInDown.duration(MOTION_DURATIONS.fast + 20) : undefined}
+      exiting={animateCellLifecycle ? SlideOutRight.duration(MOTION_DURATIONS.fast) : undefined}
       layout={
-        reducedMotion
-          ? undefined
-          : LinearTransition.springify().damping(18).stiffness(240)
+        animateCellLifecycle
+          ? LinearTransition.springify().damping(18).stiffness(240)
+          : undefined
       }
       style={styles.cardMargin}
     >
@@ -363,27 +402,28 @@ export function TodoItemCard({
         {/* Arka eylem rayları: yumuşak anlamsal successSoft / dangerSoft tonları */}
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.railsLayer]}>
           <Animated.View
+            testID="task-complete-rail"
             style={[
               StyleSheet.absoluteFill,
               styles.railBase,
               styles.completeRail,
               {
-                backgroundColor: completeRailBg,
-                borderColor: completeRailBorder,
+                backgroundColor: palette.successSoft,
+                borderColor: palette.success,
               },
               rightActionRailStyle,
             ]}
           >
             <Animated.View style={[styles.railBadge, rightActionBadgeStyle]}>
               {item.completed ? (
-                <UndoPixelIcon size={15} color={completeRailInk} />
+                <UndoPixelIcon size={15} color={palette.success} />
               ) : (
-                <CheckPixelIcon size={16} color={completeRailInk} />
+                <CheckPixelIcon size={16} color={palette.success} />
               )}
               <Text
                 style={[
                   styles.railLabel,
-                  { color: completeRailInk, fontFamily: FONTS.uiBold },
+                  { color: palette.success, fontFamily: FONTS.uiBold },
                 ]}
               >
                 {item.completed ? t('Geri Al', 'Undo') : t('Tamamla', 'Done')}
@@ -392,6 +432,7 @@ export function TodoItemCard({
           </Animated.View>
 
           <Animated.View
+            testID="task-delete-rail"
             style={[
               StyleSheet.absoluteFill,
               styles.railBase,
@@ -421,23 +462,31 @@ export function TodoItemCard({
         <GestureDetector gesture={panGesture} touchAction="pan-y">
           <Animated.View style={[styles.cardShadowWrap, cardShadow, cardSwipeStyle]}>
             <View
+              ref={flightSource}
+              {...ultraSurface(palette.mode, 'row')} testID={raisedLinked ? 'task-linked-material' : 'task-normal-material'}
+              collapsable={false}
               style={[
                 styles.cardSurface,
                 {
-                  backgroundColor: item.completed ? palette.bgSecondary : palette.surface,
-                  borderColor: item.completed ? palette.divider : palette.borderSubtle,
+                  backgroundColor: item.completed ? palette.bgSecondary : raisedLinked ? palette.surfaceElevated : palette.surface,
+                  borderColor: item.completed ? palette.divider : raisedLinked ? palette.brand.primaryBorder : palette.borderSubtle,
                 },
               ]}
             >
+              {raisedLinked && <MaterialEdge light={palette.bevelLight} shade={palette.bevelDark} strength={palette.isDark ? .52 : .66} />}
+              <Animated.View
+                testID="task-completion-frame"
+                pointerEvents="none"
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                aria-hidden
+                style={[styles.completionFrame, { borderColor: palette.success }, completionFrameStyle]}
+              />
               {/* Ölçülü 3px anlamsal öncelik kenar çizgisi */}
-              <View
-                style={[
-                  styles.priorityEdge,
-                  {
-                    backgroundColor: item.completed ? palette.success : priorityColor,
-                    opacity: item.completed ? 0.55 : 0.9,
-                  },
-                ]}
+              <Animated.View
+                testID="task-priority-edge"
+                style={[styles.priorityEdge, { opacity: item.completed ? 0.55 : 0.9 }, priorityEdgeStyle]}
               />
 
               <View style={styles.cardMainColumn}>
@@ -445,11 +494,14 @@ export function TodoItemCard({
                   {/* Ergonomik onay kutusu */}
                   <Pressable
                     accessibilityRole="checkbox"
-                    accessibilityState={{ checked: item.completed }}
+                    accessibilityState={{ checked: item.completed }} aria-checked={item.completed}
                     accessibilityLabel={item.title}
-                    onPress={() => onToggle(item.id)}
+                    onPress={() => {
+                      void triggerSelectHaptic(settings.hapticsEnabled);
+                      onToggle(item.id);
+                    }}
                     hitSlop={8}
-                    style={styles.checkboxHit}
+                    style={({ pressed }) => [styles.checkboxHit, pressed && { backgroundColor: palette.successSoft, borderRadius: RADIUS.sm }]}
                   >
                     <View
                       style={[
@@ -473,7 +525,7 @@ export function TodoItemCard({
                     accessibilityRole="button"
                     accessibilityLabel={t(`Görevi düzenle: ${item.title}`, `Edit task: ${item.title}`)}
                     onPress={() => onEdit(item)}
-                    style={styles.textPressable}
+                    style={({ pressed }) => [styles.textPressable, pressed && { backgroundColor: palette.surfaceInteractive, borderRadius: RADIUS.sm }]}
                   >
                     <Animated.View style={[styles.textBlock, bodyAnimStyle]}>
                       <Text
@@ -618,7 +670,7 @@ export function TodoItemCard({
                           'Bu görevde Pomodoro başlat',
                           'Start Pomodoro for this task'
                         )}
-                        onPress={() => onFocus(item)}
+                        onPress={() => onFocus(item, flightSource.current)}
                         hitSlop={6}
                         style={({ pressed }) => [
                           styles.actionBtn,
@@ -660,7 +712,7 @@ export function TodoItemCard({
                       <Pressable
                         key={sub.id}
                         accessibilityRole="checkbox"
-                        accessibilityState={{ checked: sub.done }}
+                        accessibilityState={{ checked: sub.done }} aria-checked={sub.done}
                         accessibilityLabel={t(`Alt adım: ${sub.title}`, `Subtask: ${sub.title}`)}
                         onPress={() => {
                           void triggerSelectHaptic(settings.hapticsEnabled);
@@ -711,9 +763,16 @@ export function TodoItemCard({
       </View>
     </Animated.View>
   );
-}
+});
 
 const styles = StyleSheet.create({
+  completionFrame: {
+    position: 'absolute',
+    top: 0, right: 0, bottom: 0, left: 0,
+    borderWidth: 2,
+    borderRadius: RADIUS.md,
+    zIndex: 1,
+  },
   cardMargin: {
     marginBottom: 9,
     width: '100%',

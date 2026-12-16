@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import { isUltraTheme } from '@/types/todo';
+import { useTourAnchor } from '@/components/onboarding/tourAnchor';
+import { LIQUID_DOCK_CLEARANCE } from '@/theme/glassTokens';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Platform,
@@ -7,10 +11,13 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { EmailWebCard } from '@/components/auth/EmailWebCard';
+import { emailWebAccounts, emailWebRedirect, isSupabaseConfigured } from '@/lib/supabase';
 import { AuthTerminalCard } from '@/components/auth/AuthTerminalCard';
 import {
   LogoutPixelIcon,
@@ -18,10 +25,10 @@ import {
   MemoryCardIcon,
   SettingsPixelIcon,
   ShieldPixelIcon,
-  SyncPixelIcon,
   ThemeConsoleIcon,
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
+import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { FocusInsightsCard } from '@/components/profile/FocusInsightsCard';
 import { BevelButton } from '@/components/ui/BevelBox';
@@ -35,7 +42,7 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import {
   FONTS,
   NUMERIC_TEXT_STYLE,
-  PALETTES,
+  MIN_TOUCH_TARGET,
   RADIUS,
   SPACING,
   THEME_SHADOWS,
@@ -44,6 +51,7 @@ import {
 import { AVATAR_PRESETS, type AvatarPresetId } from '@/types/auth';
 import { triggerSelectHaptic, triggerSuccessHaptic } from '@/utils/haptics';
 import { playSoundEffect } from '@/utils/soundEffects';
+import { sumRecentFocusMinutes } from '@/utils/focusSummary';
 
 type ProfileField = 'displayName' | 'username';
 
@@ -60,13 +68,15 @@ function renderAvatarIcon(
   presetId: AvatarPresetId,
   size: number,
   selected: boolean,
-  palette: Palette
+  palette: Palette,
+  motionActive: boolean
 ) {
   const iconColor = selected ? palette.brand.primary : palette.inkMuted;
   if (presetId === 'crystal') {
     return (
       <LowPolyCrystal
         size={size}
+        motionActive={motionActive}
         primaryColor={iconColor}
         lightColor={selected ? palette.brand.primaryMuted : palette.inkSubtle}
         darkColor={selected ? palette.brand.primaryPressed : palette.borderSubtle}
@@ -78,34 +88,52 @@ function renderAvatarIcon(
   return <ShieldPixelIcon size={size} color={iconColor} />;
 }
 
-export default function ProfileScreen() {
-  const { palette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+export default function ProfileScreen({ isActive = true }: { isActive?: boolean } = {}) {
+  const { palette, lightPalette, darkPalette, settings, themeProgress, toggleThemeMode } = useAppTheme();
+  const ultra = isUltraTheme(settings.themeMode);
+  const liquidWeb = Platform.OS === 'web' && (settings.liquidGlass || ultra);
+  const profileHeaderAnchor = useTourAnchor('profile-header');
+  const accountAnchor = useTourAnchor('account');
   const { lang, t } = useI18n();
-  const { user, profile, authLoading, signOut, updateProfile } = useAuth();
+  const { user, profile, authLoading, signOut, updateProfile, recoveringPassword } = useAuth();
   const { isPro, tier, activatedAt, openPaywall } = useSubscription();
   const {
     stats,
     dailyStats,
-    totalPomodoroStats,
     focusHistory,
     sessionLog,
     syncStatus,
-    syncNow,
     openSettings,
     showToast,
   } = useAppData();
+  const router = useRouter();
+  const callbackParams = useLocalSearchParams();
+  const hasCallbackCode = !!callbackParams.code;
+  const hasCallbackError = !!(callbackParams.error || callbackParams.error_code);
+  useEffect(() => {
+    if (!emailWebAccounts || authLoading || !(hasCallbackCode || hasCallbackError)) return;
+    // Expo Router also retains its initial query params after the Auth SDK
+    // removes the one-time code from window.history.
+    router.replace('/profile');
+    if (hasCallbackError || (hasCallbackCode && !user)) {
+      showToast(t('Bağlantı kullanılamadı. Aynı tarayıcıda yeni bir bağlantı iste.',
+        'The link could not be used. Request a new link in the same browser.'));
+    }
+  }, [authLoading, hasCallbackCode, hasCallbackError, router, showToast, t, user]);
+
   const shadows = THEME_SHADOWS[palette.mode];
 
-  const activeDarkBg = palette.isDark ? palette.bg : PALETTES.bios.bg;
+  const lightBg = lightPalette.bg;
+  const darkBg = darkPalette.bg;
   const screenBgStyle = useAnimatedStyle(
     () => ({
       backgroundColor: interpolateColor(
         themeProgress.value,
         [0, 1],
-        [PALETTES.klasik.bg, activeDarkBg]
+        [lightBg, darkBg]
       ),
     }),
-    [activeDarkBg]
+    [darkBg, lightBg, themeProgress]
   );
 
   const [draftDisplayName, setDraftDisplayName] = useState<string | null>(null);
@@ -114,12 +142,13 @@ export default function ProfileScreen() {
   const [draftGoal, setDraftGoal] = useState<number | null>(null);
   const [focusedField, setFocusedField] = useState<ProfileField | null>(null);
   const [saving, setSaving] = useState(false);
-  const [syncingManual, setSyncingManual] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
 
   const displayName = draftDisplayName ?? profile?.display_name ?? '';
   const username = draftUsername ?? profile?.username ?? '';
   const avatarPreset = draftAvatar ?? profile?.avatar_preset ?? 'crystal';
+  const { width, fontScale } = useWindowDimensions();
+  const stackIdentity = width / Math.max(1, fontScale) <= 360;
   const dailyGoal = draftGoal ?? profile?.daily_goal_sessions ?? 4;
 
   const hasChanges =
@@ -163,27 +192,16 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleManualSync = async () => {
-    void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
-    setSyncingManual(true);
-    try {
-      await syncNow();
-      showToast(t('Bulut eşitlendi', 'Cloud synced'));
-    } finally {
-      setSyncingManual(false);
-    }
-  };
-
   const handleSignOut = async () => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     setDraftDisplayName(null);
     setDraftUsername(null);
     setDraftAvatar(null);
     setDraftGoal(null);
-    await signOut();
-    showToast(t('Çıkış yapıldı', 'Signed out'));
+    const didSignOut = await signOut();
+    showToast(didSignOut
+      ? t('Çıkış yapıldı', 'Signed out')
+      : t('Çıkış yapılamadı. Tekrar dene.', 'Could not sign out. Please try again.'));
   };
 
   const goalProgressBlocks = Math.min(
@@ -210,6 +228,7 @@ export default function ProfileScreen() {
       ? t('Hata', 'Error')
       : t('Yerel', 'Local');
 
+  const recordedMinutes = sumRecentFocusMinutes(focusHistory, new Date());
   const statRows: [StatCardSpec, StatCardSpec][] = [
     [
       {
@@ -247,13 +266,13 @@ export default function ProfileScreen() {
       },
       {
         id: 'total',
-        label: t('Toplam Süre', 'Total Focus'),
-        numberText: String(totalPomodoroStats.totalMinutes),
+        label: t('Son 14 Gün', 'Last 14 Days'),
+        numberText: String(recordedMinutes),
         unitText: t('dk', 'min'),
         dotColor: palette.violet,
         accessibilityLabel: t(
-          `Toplam odak süresi: ${totalPomodoroStats.totalMinutes} dakika`,
-          `Total focus time: ${totalPomodoroStats.totalMinutes} minutes`
+          `Son 14 günde cihazda kayıtlı odak süresi: ${recordedMinutes} dakika`,
+          `Focus time recorded on this device in the last 14 days: ${recordedMinutes} minutes`
         ),
       },
     ],
@@ -296,7 +315,6 @@ export default function ProfileScreen() {
                 accessibilityLabel="Butino Pro planını yönet"
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
-                  void playSoundEffect('click', settings.soundEnabled);
                   openPaywall('profile');
                 }}
                 style={({ pressed }) => [
@@ -376,7 +394,6 @@ export default function ProfileScreen() {
               accessibilityLabel="Butino Pro planlarını incele"
               onPress={() => {
                 void triggerSelectHaptic(settings.hapticsEnabled);
-                void playSoundEffect('click', settings.soundEnabled);
                 openPaywall('profile');
               }}
               backgroundColor={palette.brand.primary}
@@ -481,16 +498,18 @@ export default function ProfileScreen() {
   );
 
   return (
-    <Animated.View style={[styles.safeArea, screenBgStyle]}>
+    <Animated.View style={[styles.safeArea, !liquidWeb && !ultra && screenBgStyle]}>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, liquidWeb && { paddingBottom: SPACING.xxl + LIQUID_DOCK_CLEARANCE }]}
         >
           {/* Asimetrik Editoryal Profil Üst Bandı */}
           <View style={styles.editorialMasthead}>
-            <View style={styles.mastheadLeft}>
+            <View style={styles.mastheadBrand}>
+              <ModuleBadge kind="profile" palette={palette} />
+              <View ref={profileHeaderAnchor} collapsable={false} style={styles.mastheadLeft}>
               <Text
                 style={[
                   styles.mastheadEyebrow,
@@ -507,6 +526,7 @@ export default function ProfileScreen() {
                   {t('Profil', 'Profile')}
                 </Text>
                 {isPro ? <ProBadge active size="sm" /> : null}
+              </View>
               </View>
             </View>
 
@@ -543,6 +563,44 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+
+
+        {!authLoading && recoveringPassword ? <EmailWebCard recovery /> : null}
+        {!authLoading && !recoveringPassword && !user && !emailWebAccounts && Platform.OS === 'web' &&
+          process.env.EXPO_PUBLIC_BUTINO_PRIVATE_PREVIEW === 'true' ? (
+          <View ref={accountAnchor} collapsable={false} style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+            <View aria-hidden style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
+              <ShieldPixelIcon size={17} color={palette.brand.primary} />
+            </View>
+            <View style={styles.storageCopy}>
+              <Text accessibilityRole="header" style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+                {t('E-posta hesabı', 'Email account')}
+              </Text>
+              <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
+                {t('Bu özel sürüm misafir modunda. E-posta ile kayıt ve giriş canlı demoda. İki sürümün cihaz kayıtları ayrı.',
+                  'This private preview uses guest mode. Sign-up and sign-in are on the live demo. Local data stays separate.')}
+              </Text>
+              <Link href={emailWebRedirect} target="_blank" rel="noopener noreferrer"
+                style={{
+                  display: 'flex', minHeight: MIN_TOUCH_TARGET, paddingHorizontal: 10, paddingVertical: 10,
+                  alignItems: 'center', marginTop: 5, borderStyle: 'solid', borderWidth: 1, borderRadius: RADIUS.md,
+                  borderColor: palette.brand.primaryBorder, backgroundColor: palette.brand.primarySoft,
+                  color: palette.ink, fontFamily: FONTS.uiSemiBold,
+                }}>
+                {t('Canlı demoda giriş / kayıt', 'Sign in / register on live demo')}
+              </Link>
+            </View>
+          </View>
+        ) : null}
+
+        <FocusInsightsCard
+          isActive={isActive}
+          history={focusHistory}
+          entries={sessionLog}
+          dailyGoalMinutes={dailyGoal * 25}
+          onOpenFocus={() => router.navigate('/pomodoro')}
+        />
+
         {authLoading ? (
           <View
             accessibilityRole="progressbar"
@@ -551,19 +609,51 @@ export default function ProfileScreen() {
           >
             <ActivityIndicator size="small" color={palette.brand.primary} />
           </View>
-        ) : !user ? (
+        ) : recoveringPassword ? null : !user ? (
           <View style={styles.signedOutStack}>
+        <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+          <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+            style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
+            <ShieldPixelIcon size={17} color={palette.brand.primary} />
+          </View>
+          <View style={styles.storageCopy}>
+            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+              {t('Bu cihazda saklanıyor', 'Stored on this device')}
+            </Text>
+            <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
+              {user
+                ? t('Görevlerin ve odak geçmişin bu cihazda kalır. Hesabın giriş ve profil içindir.',
+                    'Your tasks and focus history stay on this device. Your account is for sign-in and profile.')
+                : t('Hesap açmadan kullanabilirsin. Görevler, geri sayımlar ve odak geçmişi bu cihazda kalır.',
+                    'No account needed. Tasks, countdowns and focus history stay on this device.')}
+            </Text>
+          </View>
+        </View>
+            {emailWebAccounts ? <EmailWebCard /> : null}
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
             {renderTonalMetrics()}
-            <FocusInsightsCard
-              history={focusHistory}
-              entries={sessionLog}
-              dailyGoalMinutes={dailyGoal * 25}
-            />
-            <AuthTerminalCard />
+            {!emailWebAccounts && (Platform.OS !== 'web' || isSupabaseConfigured) ? <AuthTerminalCard /> : null}
           </View>
         ) : (
           <View style={styles.dashboard}>
+        <View style={[styles.storageNote, { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+          <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+            style={[styles.storageGlyph, { backgroundColor: palette.brand.primarySoft }]}>
+            <ShieldPixelIcon size={17} color={palette.brand.primary} />
+          </View>
+          <View style={styles.storageCopy}>
+            <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold, fontSize: 14 }}>
+              {t('Bu cihazda saklanıyor', 'Stored on this device')}
+            </Text>
+            <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
+              {user
+                ? t('Görevlerin ve odak geçmişin bu cihazda kalır. Hesabın giriş ve profil içindir.',
+                    'Your tasks and focus history stay on this device. Your account is for sign-in and profile.')
+                : t('Hesap açmadan kullanabilirsin. Görevler, geri sayımlar ve odak geçmişi bu cihazda kalır.',
+                    'No account needed. Tasks, countdowns and focus history stay on this device.')}
+            </Text>
+          </View>
+        </View>
             {SHOW_SUBSCRIPTIONS ? renderProFlagshipCard() : null}
             {/* Asimetrik Kimlik & Tercih Kartı */}
             <View style={shadows.card}>
@@ -576,7 +666,7 @@ export default function ProfileScreen() {
                   },
                 ]}
               >
-                <View style={[styles.identityHeader, { borderBottomColor: palette.divider }]}>
+                <View style={[styles.identityHeader, stackIdentity && styles.identityStacked, { borderBottomColor: palette.divider }]}>
                   <View
                     style={[
                       styles.avatarHeroFrame,
@@ -586,12 +676,12 @@ export default function ProfileScreen() {
                       },
                     ]}
                   >
-                    {renderAvatarIcon(avatarPreset, 26, true, palette)}
+                    {renderAvatarIcon(avatarPreset, 26, true, palette, isActive)}
                   </View>
 
-                  <View style={styles.identityText}>
+                  <View style={[styles.identityText, stackIdentity && styles.identityTextStacked]}>
                     <Text
-                      numberOfLines={1}
+                      numberOfLines={stackIdentity ? 2 : 1}
                       style={[
                         styles.userTitle,
                         { color: palette.ink, fontFamily: FONTS.uiBold },
@@ -600,7 +690,7 @@ export default function ProfileScreen() {
                       {displayName || t('Butino Kullanıcısı', 'Butino User')}
                     </Text>
                     <Text
-                      numberOfLines={1}
+                      numberOfLines={stackIdentity ? 2 : 1}
                       style={[
                         styles.userEmail,
                         NUMERIC_TEXT_STYLE,
@@ -616,6 +706,7 @@ export default function ProfileScreen() {
                     accessibilityLabel={t(`Eşitleme durumu: ${syncLabel}`, `Sync status: ${syncLabel}`)}
                     style={[
                       styles.syncBadge,
+                      stackIdentity && styles.syncStacked,
                       {
                         backgroundColor: palette.bgSecondary,
                         borderColor: palette.borderSubtle,
@@ -667,7 +758,6 @@ export default function ProfileScreen() {
                           accessibilityLabel={t(`${badgeLabel} rozetini seç`, `Select ${badgeLabel} badge`)}
                           onPress={() => {
                             void triggerSelectHaptic(settings.hapticsEnabled);
-                            void playSoundEffect('click', settings.soundEnabled);
                             setDraftAvatar(item.id);
                           }}
                           style={({ pressed }) => [
@@ -684,7 +774,7 @@ export default function ProfileScreen() {
                             },
                           ]}
                         >
-                          {renderAvatarIcon(item.id, 20, selected, palette)}
+                          {renderAvatarIcon(item.id, 20, selected, palette, false)}
                           <Text
                             style={[
                               styles.avatarLabel,
@@ -836,7 +926,6 @@ export default function ProfileScreen() {
                         accessibilityLabel={t('Günlük hedefi azalt', 'Decrease daily goal')}
                         accessibilityState={{ disabled: dailyGoal <= 1 }}
                         disabled={dailyGoal <= 1}
-                        hitSlop={6}
                         onPress={() => {
                           void triggerSelectHaptic(settings.hapticsEnabled);
                           setDraftGoal(Math.max(1, dailyGoal - 1));
@@ -865,7 +954,7 @@ export default function ProfileScreen() {
 
                       <View
                         accessible
-                        accessibilityLabel={`Günlük hedef: ${dailyStats.completedSessions} bölü ${dailyGoal} oturum`}
+                        accessibilityLabel={t(`Günlük hedef: ${dailyStats.completedSessions} / ${dailyGoal} oturum`, `Daily goal: ${dailyStats.completedSessions} of ${dailyGoal} sessions`)}
                         style={[
                           styles.goalValuePill,
                           {
@@ -910,7 +999,6 @@ export default function ProfileScreen() {
                         accessibilityLabel={t('Günlük hedefi artır', 'Increase daily goal')}
                         accessibilityState={{ disabled: dailyGoal >= 12 }}
                         disabled={dailyGoal >= 12}
-                        hitSlop={6}
                         onPress={() => {
                           void triggerSelectHaptic(settings.hapticsEnabled);
                           setDraftGoal(Math.min(12, dailyGoal + 1));
@@ -942,7 +1030,7 @@ export default function ProfileScreen() {
                   <View
                     accessible
                     accessibilityRole="progressbar"
-                    accessibilityLabel={`Günlük hedef ilerlemesi: ${dailyStats.completedSessions} / ${dailyGoal} oturum`}
+                    accessibilityLabel={t(`Günlük hedef ilerlemesi: ${dailyStats.completedSessions} / ${dailyGoal} oturum`, `Daily goal progress: ${dailyStats.completedSessions} of ${dailyGoal} sessions`)}
                     accessibilityValue={{
                       min: 0,
                       max: dailyGoal,
@@ -1031,39 +1119,9 @@ export default function ProfileScreen() {
             {/* Tonal 2x2 İstatistik Karoları */}
             {renderTonalMetrics()}
 
-            {/* Birleşik Odak Analizi (7 Günlük Ritim + Son Oturumlar) */}
-            <FocusInsightsCard
-              history={focusHistory}
-              entries={sessionLog}
-              dailyGoalMinutes={dailyGoal * 25}
-            />
 
             {/* Hesap Eylemleri */}
             <View style={styles.footerActions}>
-              <View style={[styles.flexBtn, shadows.card]}>
-                <BevelButton
-                  accessibilityRole="button"
-                  accessibilityLabel={t('Verileri bulutla eşitle', 'Sync data with cloud')}
-                  accessibilityState={{ disabled: syncingManual, busy: syncingManual }}
-                  disabled={syncingManual}
-                  onPress={() => void handleManualSync()}
-                  backgroundColor={palette.surface}
-                  pressedBackgroundColor={palette.surfaceInteractive}
-                  style={{ borderColor: palette.borderSubtle }}
-                  contentStyle={styles.footerBtnContent}
-                >
-                  <SyncPixelIcon size={15} color={palette.brand.primary} />
-                  <Text
-                    style={[
-                      styles.footerBtnText,
-                      { color: palette.ink, fontFamily: FONTS.uiBold },
-                    ]}
-                  >
-                    {syncingManual ? t('Eşitleniyor...', 'Syncing...') : t('Bulutu Eşitle', 'Sync Cloud')}
-                  </Text>
-                </BevelButton>
-              </View>
-
               <View style={[styles.flexBtn, shadows.card]}>
                 <BevelButton
                   accessibilityRole="button"
@@ -1114,7 +1172,10 @@ const styles = StyleSheet.create({
     gap: SPACING.md,
     paddingHorizontal: 2,
   },
+  mastheadBrand: { flexDirection: 'row', alignItems: 'center', gap: 9, minWidth: 0, flexShrink: 1 },
   mastheadLeft: {
+    minWidth: 0,
+    flexShrink: 1,
     gap: 2,
   },
   mastheadEyebrow: {
@@ -1188,18 +1249,22 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   headerActions: {
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
   utilityBtn: {
-    width: 38,
-    height: 38,
+    width: MIN_TOUCH_TARGET,
+    height: MIN_TOUCH_TARGET,
     borderWidth: 1,
     borderRadius: RADIUS.md,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  storageNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1, borderRadius: RADIUS.md, padding: 12 },
+  storageGlyph: { width: 31, height: 31, borderRadius: RADIUS.sm, alignItems: 'center', justifyContent: 'center' },
+  storageCopy: { flex: 1, minWidth: 0, gap: 3 },
   loadingState: {
     paddingVertical: 48,
     alignItems: 'center',
@@ -1223,6 +1288,9 @@ const styles = StyleSheet.create({
     paddingBottom: 14,
     borderBottomWidth: 1,
   },
+  identityStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  identityTextStacked: { flex: 0, alignSelf: 'stretch' },
+  syncStacked: { alignSelf: 'flex-start' },
   avatarHeroFrame: {
     width: 48,
     height: 48,
@@ -1322,12 +1390,16 @@ const styles = StyleSheet.create({
   },
   goalHeader: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
   goalTitleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
     alignItems: 'center',
     gap: 8,
   },
@@ -1343,12 +1415,15 @@ const styles = StyleSheet.create({
   },
   goalControls: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    maxWidth: '100%',
     alignItems: 'center',
     gap: 6,
   },
   stepBtn: {
-    width: 32,
-    height: 30,
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingVertical: 4,
     borderWidth: 1,
     borderRadius: RADIUS.sm,
     alignItems: 'center',
@@ -1360,10 +1435,11 @@ const styles = StyleSheet.create({
   },
   goalValuePill: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'center',
     minWidth: 56,
-    height: 30,
+    minHeight: MIN_TOUCH_TARGET,
+    paddingVertical: 6,
     paddingHorizontal: 8,
     borderWidth: 1,
     borderRadius: RADIUS.sm,

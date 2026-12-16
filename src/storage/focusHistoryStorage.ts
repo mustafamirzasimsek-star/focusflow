@@ -5,6 +5,7 @@ export const FOCUS_HISTORY_STORAGE_KEY = '@ps1_gorev_karti/focus_history_v1';
 const MAX_HISTORY_DAYS = 14;
 
 export interface FocusHistoryEntry {
+  lastPomodoroReceiptId?: string;
   minutes: number;
   sessions: number;
 }
@@ -112,6 +113,7 @@ export function recordFocusHistoryEntry(
   const next: FocusHistoryMap = {
     ...history,
     [dateKey]: {
+      ...existing,
       minutes: existing.minutes + safeMinutes,
       sessions: existing.sessions + safeSessions,
     },
@@ -123,6 +125,7 @@ export function recordFocusHistoryEntry(
   for (const [key, val] of Object.entries(next)) {
     if (key >= cutoffKey && val && (val.minutes > 0 || val.sessions > 0)) {
       pruned[key] = {
+        ...val,
         minutes: Math.max(0, Math.round(val.minutes)),
         sessions: Math.max(0, Math.round(val.sessions)),
       };
@@ -144,7 +147,8 @@ export async function loadFocusHistory(): Promise<FocusHistoryMap> {
         const minutes = typeof val.minutes === 'number' && Number.isFinite(val.minutes) ? Math.max(0, Math.round(val.minutes)) : 0;
         const sessions = typeof val.sessions === 'number' && Number.isFinite(val.sessions) ? Math.max(0, Math.round(val.sessions)) : 0;
         if (minutes > 0 || sessions > 0) {
-          clean[key] = { minutes, sessions };
+          clean[key] = { minutes, sessions,
+            ...(typeof val.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: val.lastPomodoroReceiptId } : {}) };
         }
       }
     }

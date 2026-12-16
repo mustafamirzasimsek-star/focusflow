@@ -1,6 +1,7 @@
+import { useMascotName, withMascotName } from '@/context/MascotContext';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ButiMascot } from '@/components/onboarding/ButiMascot';
+import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import type { OnboardingSceneId } from '@/components/onboarding/onboardingData';
 import { BevelButton } from '@/components/ui/BevelBox';
 import type { AppLanguage } from '@/i18n/core';
@@ -86,6 +87,7 @@ const VARIANT_CONTENT: Record<
 export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCardProps) {
   const { palette } = useAppTheme();
   const { lang } = useI18n();
+  const mascotName = useMascotName();
   const shadows = THEME_SHADOWS[palette.mode];
   const content = VARIANT_CONTENT[lang][variant];
   const isPrimaryCta = variant === 'empty';
@@ -105,7 +107,7 @@ export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCar
       >
         <View
           accessibilityRole="image"
-          accessibilityLabel={content.mascotLabel}
+          accessibilityLabel={withMascotName(content.mascotLabel, mascotName)}
           style={[
             styles.mascotWell,
             {
@@ -114,7 +116,7 @@ export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCar
             },
           ]}
         >
-          <ButiMascot scene={content.scene} size={86} />
+          <MascotAvatar scene={content.scene} size={86} />
         </View>
 
         <View style={styles.copyStack}>
@@ -144,6 +146,7 @@ export function EmptyStateCard({ variant, onAction, actionLabel }: EmptyStateCar
 
         {onAction && actionLabel ? (
           <BevelButton
+            tourAnchor={isPrimaryCta ? "task-add" : undefined}
             accessibilityRole="button"
             accessibilityLabel={actionLabel}
             onPress={onAction}

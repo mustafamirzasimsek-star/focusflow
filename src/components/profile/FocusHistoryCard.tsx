@@ -11,7 +11,6 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
-import { playSoundEffect } from '@/utils/soundEffects';
 
 interface FocusHistoryCardProps {
   history: FocusHistoryMap;
@@ -40,7 +39,6 @@ export function FocusHistoryCard({ history, dailyGoalMinutes = 60 }: FocusHistor
 
   const handleUnlockPress = () => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     openPaywall('analytics');
   };
 

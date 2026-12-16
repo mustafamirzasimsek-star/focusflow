@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   cancelAnimation,
@@ -21,7 +21,9 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
+import { getToastLayout } from '@/utils/toastLayout';
+import { playNativeUiTap } from '@/utils/soundEffects';
+import { FONTS, MIN_TOUCH_TARGET, RADIUS, THEME_SHADOWS } from '@/theme/tokens';
 
 export interface ToastState {
   id: number;
@@ -45,7 +47,8 @@ export function SaveToast({
   onDismiss,
   hasFab = false,
 }: SaveToastProps) {
-  const { palette } = useAppTheme();
+  const { palette, settings } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
   const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
 
@@ -145,8 +148,8 @@ export function SaveToast({
             dragY.set(event.translationY * GESTURE_THRESHOLDS.rubberBandFactor);
           }
         })
-        .onEnd((event) => {
-          if (isSwipingOut.get()) return;
+        .onEnd((event, success) => {
+          if (!success || isSwipingOut.get()) return;
 
           const shouldDismiss =
             event.translationY >= TOAST_DISMISS_DISTANCE ||
@@ -246,11 +249,13 @@ export function SaveToast({
   if (!displayedToast) return null;
 
   const toastShadow = THEME_SHADOWS[palette.mode].floating;
+  const hasUndo = !!(displayedToast.canUndo && onUndo);
+  const { right, bottom, stacked } = getToastLayout(width, fontScale, hasFab, hasUndo);
 
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.wrapper, { right: hasFab ? 88 : 16 }]}
+      style={[styles.wrapper, { right, bottom }]}
     >
       <GestureDetector gesture={panGesture}>
         <Animated.View
@@ -262,17 +267,17 @@ export function SaveToast({
             variant="elevated"
             backgroundColor={palette.surfaceElevated}
             style={{ borderColor: palette.borderSubtle }}
-            innerStyle={styles.inner}
+            innerStyle={[styles.inner, stacked && styles.innerStacked]}
           >
             <View
               pointerEvents="none"
               style={[styles.dragPip, { backgroundColor: palette.inkSubtle }]}
             />
 
-            <View style={styles.left}>
+            <View style={[styles.left, stacked && styles.leftStacked]}>
               <MemoryCardIcon size={16} color={palette.brand.primary} />
               <Text
-                numberOfLines={1}
+                numberOfLines={hasUndo ? undefined : 2}
                 style={[
                   styles.message,
                   { color: palette.ink, fontFamily: FONTS.uiSemiBold },
@@ -286,9 +291,10 @@ export function SaveToast({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('Son silme işlemini geri al', 'Undo last deletion')}
-                onPress={onUndo}
+                onPress={() => { playNativeUiTap(settings.soundEnabled); onUndo(); }}
                 style={({ pressed }) => [
                   styles.undoBtn,
+                  stacked && { alignSelf: 'flex-end' },
                   {
                     backgroundColor: palette.brand.primarySoft,
                     borderColor: palette.brand.primaryBorder,
@@ -318,7 +324,6 @@ const styles = StyleSheet.create({
   wrapper: {
     position: 'absolute',
     left: 16,
-    bottom: 16,
     zIndex: 40,
   },
   toastFrame: {
@@ -335,6 +340,8 @@ const styles = StyleSheet.create({
     paddingBottom: 9,
     gap: 8,
   },
+  innerStacked: { flexDirection: 'column', alignItems: 'stretch' },
+  leftStacked: { flex: 0 },
   dragPip: {
     position: 'absolute',
     top: 3,
@@ -357,6 +364,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   undoBtn: {
+    minHeight: MIN_TOUCH_TARGET,
+    minWidth: MIN_TOUCH_TARGET,
+    justifyContent: 'center',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,

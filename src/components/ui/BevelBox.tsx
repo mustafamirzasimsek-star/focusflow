@@ -1,5 +1,10 @@
+import { isUltraTheme } from '@/types/todo';
+import { ultraSurface } from '@/theme/ultraMaterial';
+import { useTourAnchor } from '@/components/onboarding/tourAnchor';
+import { playNativeUiTap } from '@/utils/soundEffects';
 import React, { useEffect } from 'react';
 import {
+  Platform,
   Pressable,
   StyleSheet,
   type PressableProps,
@@ -7,16 +12,15 @@ import {
   type ViewStyle,
 } from 'react-native';
 import Animated, {
-  interpolate,
+  Easing,
   interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { MOTION_DURATIONS, MOTION_SPRINGS, useMotionPreference } from '@/theme/motion';
+import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { PALETTES, type Palette, RADIUS } from '@/theme/tokens';
+import { type Palette, RADIUS } from '@/theme/tokens';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -45,6 +49,7 @@ const SURFACE_TOKEN_KEYS = [
 function resolveAnimatedColorPair(
   explicitColor: string | undefined,
   currentPalette: Palette,
+  lightPalette: Palette,
   darkPalette: Palette,
   fallbackLight: string,
   fallbackDark: string
@@ -54,7 +59,7 @@ function resolveAnimatedColorPair(
   }
   for (const key of SURFACE_TOKEN_KEYS) {
     if (explicitColor === currentPalette[key]) {
-      return [PALETTES.klasik[key], darkPalette[key]];
+      return [lightPalette[key], darkPalette[key]];
     }
   }
   return null;
@@ -71,15 +76,14 @@ export function BevelBox({
   style,
   innerStyle,
 }: BevelBoxProps) {
-  const { palette, themeProgress } = useAppTheme();
-  const darkPalette = palette.isDark ? palette : PALETTES.bios;
+  const { palette, lightPalette, darkPalette, themeProgress } = useAppTheme();
 
   const defaultLightBg =
     variant === 'elevated'
-      ? PALETTES.klasik.surfaceElevated
+      ? lightPalette.surfaceElevated
       : variant === 'inset'
-      ? PALETTES.klasik.bgSecondary
-      : PALETTES.klasik.surface;
+      ? lightPalette.bgSecondary
+      : lightPalette.surface;
   const defaultDarkBg =
     variant === 'elevated'
       ? darkPalette.surfaceElevated
@@ -90,6 +94,7 @@ export function BevelBox({
   const bgPair = resolveAnimatedColorPair(
     backgroundColor,
     palette,
+    lightPalette,
     darkPalette,
     defaultLightBg,
     defaultDarkBg
@@ -98,6 +103,9 @@ export function BevelBox({
   const bgDark = bgPair ? bgPair[1] : (backgroundColor ?? defaultDarkBg);
   const animateBg = bgPair !== null;
 
+  const lightBorderSubtle = lightPalette.borderSubtle;
+  const lightBevelLight = lightPalette.bevelLight;
+  const lightBevelDark = lightPalette.bevelDark;
   const darkBorderSubtle = darkPalette.borderSubtle;
   const darkBevelLight = darkPalette.bevelLight;
   const darkBevelDark = darkPalette.bevelDark;
@@ -108,13 +116,13 @@ export function BevelBox({
       borderColor: interpolateColor(
         t,
         [0, 1],
-        [PALETTES.klasik.borderSubtle, darkBorderSubtle]
+        [lightBorderSubtle, darkBorderSubtle]
       ),
       backgroundColor: animateBg
         ? interpolateColor(t, [0, 1], [bgLight, bgDark])
         : bgLight,
     };
-  }, [animateBg, bgDark, bgLight, darkBorderSubtle, themeProgress]);
+  }, [animateBg, bgDark, bgLight, darkBorderSubtle, lightBorderSubtle, themeProgress]);
 
   const innerAnimatedStyle = useAnimatedStyle(() => {
     if (variant === 'flat') {
@@ -125,7 +133,7 @@ export function BevelBox({
     const lightEdge = interpolateColor(
       t,
       [0, 1],
-      [PALETTES.klasik.bevelLight, darkBevelLight]
+      [lightBevelLight, darkBevelLight]
     );
 
     if (variant === 'elevated') {
@@ -137,7 +145,7 @@ export function BevelBox({
     const darkEdge = interpolateColor(
       t,
       [0, 1],
-      [PALETTES.klasik.bevelDark, darkBevelDark]
+      [lightBevelDark, darkBevelDark]
     );
 
     return variant === 'inset'
@@ -149,7 +157,7 @@ export function BevelBox({
           borderTopColor: lightEdge,
           borderBottomColor: darkEdge,
         };
-  }, [darkBevelDark, darkBevelLight, themeProgress, variant]);
+  }, [darkBevelDark, darkBevelLight, lightBevelDark, lightBevelLight, themeProgress, variant]);
 
   const innerVariantStyle =
     variant === 'flat'
@@ -159,7 +167,7 @@ export function BevelBox({
       : styles.innerSubtleBevel;
 
   return (
-    <Animated.View style={[styles.outer, outerAnimatedStyle, style]}>
+    <Animated.View {...ultraSurface(palette.mode, variant === 'inset' ? 'recessed' : 'card')} style={[styles.outer, outerAnimatedStyle, style]}>
       <Animated.View style={[innerVariantStyle, innerAnimatedStyle, innerStyle]}>
         {children}
       </Animated.View>
@@ -175,6 +183,7 @@ export interface BevelButtonProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
   active?: boolean;
+  tourAnchor?: import('@/components/onboarding/guidedTour').TourAnchorId;
 }
 
 /**
@@ -189,15 +198,21 @@ export function BevelButton({
   style,
   contentStyle,
   active = false,
+  tourAnchor,
   disabled,
   onPressIn,
   onPressOut,
+  onPress,
   ...rest
 }: BevelButtonProps) {
-  const { palette, themeProgress } = useAppTheme();
+  const { palette, lightPalette, darkPalette, themeProgress, settings } = useAppTheme();
   const { reducedMotion } = useMotionPreference();
+  const tourRef = useTourAnchor(tourAnchor);
   const pressProgress = useSharedValue(0);
-  const darkPalette = palette.isDark ? palette : PALETTES.bios;
+  const down = useSharedValue(false);
+  const lightBorderSubtle = lightPalette.borderSubtle;
+  const lightBevelLight = lightPalette.bevelLight;
+  const lightBevelDark = lightPalette.bevelDark;
   const darkBorderSubtle = darkPalette.borderSubtle;
   const darkBevelLight = darkPalette.bevelLight;
   const darkBevelDark = darkPalette.bevelDark;
@@ -205,8 +220,9 @@ export function BevelButton({
   useEffect(() => {
     if (disabled) {
       pressProgress.set(0);
+      down.set(false);
     }
-  }, [disabled, pressProgress]);
+  }, [disabled, down, pressProgress]);
 
   const isBrandPrimaryFill =
     backgroundColor === palette.brand.primary || backgroundColor === palette.primary;
@@ -228,59 +244,47 @@ export function BevelButton({
       (variant === 'elevated' ? palette.surfaceElevated : palette.surface));
   const activeBg = pressedBackgroundColor ?? defaultPressedBg;
 
-  const canInterpolateBg =
-    restBg !== activeBg && restBg !== 'transparent' && activeBg !== 'transparent';
-
   const brandBorderColor = palette.brand.primaryPressed;
   const brandTopEdge = palette.brand.primaryHover;
   const brandBottomEdge = palette.brand.primaryPressed;
 
   const outerAnimatedStyle = useAnimatedStyle(() => {
-    const progress = pressProgress.get();
     const t = themeProgress.get();
-    const scale = reducedMotion ? 1 : interpolate(progress, [0, 1], [1, 0.972]);
-    const translateY = reducedMotion
-      ? interpolate(progress, [0, 1], [0, 0.5])
-      : interpolate(progress, [0, 1], [0, 1.25]);
-
-    const resolvedBg = canInterpolateBg
-      ? interpolateColor(progress, [0, 1], [restBg, activeBg])
-      : progress > 0.35
-      ? activeBg
-      : restBg;
-
     const borderColor = isBrandPrimaryFill
       ? brandBorderColor
       : interpolateColor(
           t,
           [0, 1],
-          [PALETTES.klasik.borderSubtle, darkBorderSubtle]
+          [lightBorderSubtle, darkBorderSubtle]
         );
 
     return {
       borderColor,
-      backgroundColor: resolvedBg,
-      opacity: reducedMotion ? interpolate(progress, [0, 1], [1, 0.86]) : 1,
-      transform: [{ translateY }, { scale }],
+      backgroundColor: down.get() ? activeBg : restBg,
     };
   }, [
     activeBg,
     brandBorderColor,
-    canInterpolateBg,
+    down,
     darkBorderSubtle,
     isBrandPrimaryFill,
-    pressProgress,
-    reducedMotion,
+    lightBorderSubtle,
     restBg,
     themeProgress,
   ]);
 
+  const pressFace = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: reducedMotion ? 0 : pressProgress.get() },
+      { scale: reducedMotion ? 1 : 1 - 0.012 * pressProgress.get() },
+    ],
+  }));
   const innerAnimatedStyle = useAnimatedStyle(() => {
     if (variant === 'flat' || (!isNeutralSurfaceFill && !isBrandPrimaryFill)) {
       return {};
     }
 
-    const isSunken = active || pressProgress.get() > 0.35;
+    const isSunken = active || down.get();
 
     if (isBrandPrimaryFill) {
       return isSunken
@@ -298,7 +302,7 @@ export function BevelButton({
     const lightEdge = interpolateColor(
       t,
       [0, 1],
-      [PALETTES.klasik.bevelLight, darkBevelLight]
+      [lightBevelLight, darkBevelLight]
     );
 
     if (variant === 'elevated') {
@@ -310,7 +314,7 @@ export function BevelButton({
     const darkEdge = interpolateColor(
       t,
       [0, 1],
-      [PALETTES.klasik.bevelDark, darkBevelDark]
+      [lightBevelDark, darkBevelDark]
     );
 
     return isSunken
@@ -330,28 +334,24 @@ export function BevelButton({
     darkBevelLight,
     isBrandPrimaryFill,
     isNeutralSurfaceFill,
-    pressProgress,
+    lightBevelDark,
+    lightBevelLight,
+    down,
     themeProgress,
     variant,
   ]);
 
   const handlePressIn: PressableProps['onPressIn'] = (event) => {
     if (!disabled) {
-      pressProgress.set(
-        reducedMotion
-          ? withTiming(1, { duration: MOTION_DURATIONS.instant })
-          : withSpring(1, MOTION_SPRINGS.tactile)
-      );
+      down.set(true);
+      if (!reducedMotion) pressProgress.set(withTiming(1, { duration: MOTION_DURATIONS.pressIn, easing: Easing.out(Easing.cubic) }));
     }
     onPressIn?.(event);
   };
 
   const handlePressOut: PressableProps['onPressOut'] = (event) => {
-    pressProgress.set(
-      reducedMotion
-        ? withTiming(0, { duration: MOTION_DURATIONS.instant })
-        : withSpring(0, MOTION_SPRINGS.tactile)
-    );
+    down.set(false);
+    pressProgress.set(reducedMotion ? 0 : withTiming(0, { duration: MOTION_DURATIONS.pressOut, easing: Easing.out(Easing.cubic) }));
     onPressOut?.(event);
   };
 
@@ -364,13 +364,19 @@ export function BevelButton({
 
   return (
     <AnimatedPressable
+      accessibilityRole="button"
       {...rest}
+      {...(isNeutralSurfaceFill || isBrandPrimaryFill
+        ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', isBrandPrimaryFill)
+        : {})}
+      ref={tourAnchor ? tourRef : undefined}
       disabled={disabled}
+      onPress={onPress ? (event) => { playNativeUiTap(settings.soundEnabled); onPress(event); } : undefined}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={[styles.outer, outerAnimatedStyle, style]}
     >
-      <Animated.View style={[innerVariantStyle, innerAnimatedStyle, contentStyle]}>
+      <Animated.View {...(isUltraTheme(palette.mode) && Platform.OS === 'web' ? { dataSet: { ultraFace: 'true' } } : {})} style={[innerVariantStyle, innerAnimatedStyle, contentStyle, pressFace]}>
         {children}
       </Animated.View>
     </AnimatedPressable>

@@ -12,7 +12,6 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING } from '@/theme/tokens';
 import { CATEGORY_MAP, type TodoItem } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
 
 interface TaskPickerModalProps {
   visible: boolean;
@@ -78,7 +77,6 @@ export function TaskPickerModal({
                 accessibilityLabel={t(`Görev seç: ${item.title}`, `Select task: ${item.title}`)}
                 onPress={() => {
                   void triggerSelectHaptic(settings.hapticsEnabled);
-                  void playSoundEffect('click', settings.soundEnabled);
                   onSelect(item.id);
                   onClose();
                 }}
@@ -159,7 +157,6 @@ export function TaskPickerModal({
             accessibilityLabel={t('Görev bağlantısını kaldır', 'Unlink task')}
             onPress={() => {
               void triggerSelectHaptic(settings.hapticsEnabled);
-              void playSoundEffect('click', settings.soundEnabled);
               onSelect(null);
               onClose();
             }}

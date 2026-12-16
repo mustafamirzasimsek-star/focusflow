@@ -9,7 +9,6 @@ import {
 import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
 
 interface SessionLogCardProps {
   entries: FocusSessionLogEntry[];
@@ -30,7 +29,6 @@ export function SessionLogCard({ entries }: SessionLogCardProps) {
 
   const handleUnlockPress = () => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     openPaywall('analytics');
   };
 

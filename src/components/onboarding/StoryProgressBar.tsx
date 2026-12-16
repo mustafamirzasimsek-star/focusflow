@@ -9,7 +9,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import { MOTION_DURATIONS, useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { PALETTES } from '@/theme/tokens';
 
 export interface StoryProgressBarProps {
   total: number;
@@ -27,7 +26,13 @@ function StoryProgressSegment({
   isCurrent,
   reducedMotion,
 }: StoryProgressSegmentProps) {
-  const { themeProgress } = useAppTheme();
+  const { lightPalette, darkPalette, themeProgress } = useAppTheme();
+  const lightTrack = lightPalette.bgSecondary;
+  const darkTrack = darkPalette.bgSecondary;
+  const lightBorder = lightPalette.borderSubtle;
+  const darkBorder = darkPalette.borderSubtle;
+  const lightFill = lightPalette.brand.primary;
+  const darkFill = darkPalette.brand.primary;
   const fillProgress = useSharedValue(isFilled ? 1 : 0);
   const segmentWidthSV = useSharedValue(0);
 
@@ -59,15 +64,15 @@ function StoryProgressSegment({
       backgroundColor: interpolateColor(
         t,
         [0, 1],
-        [PALETTES.klasik.bgSecondary, PALETTES.bios.bgSecondary]
+        [lightTrack, darkTrack]
       ),
       borderColor: interpolateColor(
         t,
         [0, 1],
-        [PALETTES.klasik.borderSubtle, PALETTES.bios.borderSubtle]
+        [lightBorder, darkBorder]
       ),
     };
-  }, [themeProgress]);
+  }, [darkBorder, darkTrack, lightBorder, lightTrack, themeProgress]);
 
   const fillStyle = useAnimatedStyle(() => {
     const t = themeProgress.get();
@@ -76,7 +81,7 @@ function StoryProgressSegment({
     const backgroundColor = interpolateColor(
       t,
       [0, 1],
-      [PALETTES.klasik.brand.primary, PALETTES.bios.brand.primary]
+      [lightFill, darkFill]
     );
     const activeOpacity = isCurrent ? 1 : 0.78;
 
@@ -93,7 +98,7 @@ function StoryProgressSegment({
       opacity: progress > 0.01 ? activeOpacity : 0,
       transform: [{ translateX: (progress - 1) * width }],
     };
-  }, [fillProgress, isCurrent, segmentWidthSV, themeProgress]);
+  }, [darkFill, fillProgress, isCurrent, lightFill, segmentWidthSV, themeProgress]);
 
   return (
     <Animated.View

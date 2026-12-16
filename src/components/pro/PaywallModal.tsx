@@ -25,7 +25,7 @@ import {
   ThemeConsoleIcon,
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
-import { ButiMascot } from '@/components/onboarding/ButiMascot';
+import { MascotAvatar } from '@/components/onboarding/MascotAvatar';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
 import { useSubscription } from '@/context/SubscriptionContext';
@@ -314,11 +314,10 @@ function PaywallContent() {
     (planId: SubscriptionPlanId) => {
       if (isBusy || planId === selectedPlanId) return;
       void triggerSelectHaptic(settings.hapticsEnabled);
-      void playSoundEffect('click', settings.soundEnabled);
       setRestoreNote(null);
       setSelectedPlanId(planId);
     },
-    [isBusy, selectedPlanId, settings.hapticsEnabled, settings.soundEnabled]
+    [isBusy, selectedPlanId, settings.hapticsEnabled]
   );
 
   const handlePurchase = useCallback(async () => {
@@ -437,7 +436,7 @@ function PaywallContent() {
         {showSuccess ? (
           <View style={styles.successWrap}>
             <View style={styles.successHero}>
-              <ButiMascot scene="finish" size={compact ? 92 : 108} proCrown celebrating />
+              <MascotAvatar scene="finish" size={compact ? 92 : 108} proCrown celebrating />
 
               <Text
                 accessibilityRole="header"
@@ -514,7 +513,7 @@ function PaywallContent() {
           >
             {/* Hero */}
             <View style={[styles.heroBlock, compact && styles.heroBlockCompact]}>
-              <ButiMascot
+              <MascotAvatar
                 scene="finish"
                 size={compact ? 74 : 88}
                 proCrown

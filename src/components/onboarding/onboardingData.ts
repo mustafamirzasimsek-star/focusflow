@@ -6,7 +6,9 @@ export type OnboardingSceneId =
   | 'focus'
   | 'breaks'
   | 'progress'
-  | 'finish';
+  | 'finish'
+  | 'dates'
+  | 'launch';
 
 export interface OnboardingScene {
   id: OnboardingSceneId;
@@ -19,112 +21,70 @@ export interface OnboardingScene {
 
 export const ONBOARDING_SCENES_TR: OnboardingScene[] = [
   {
-    id: 'welcome',
-    eyebrow: 'BUTINO',
-    title: 'Merhaba! Birlikte başlayalım.',
-    description:
-      'Planlarını düzenlemek ve hedeflerine odaklanmak için ihtiyacın olan her şey burada.',
-    primaryLabel: 'Başlayalım',
-    mascotAccessibilityLabel: 'Buti maskotu el sallayarak karşılıyor',
-  },
-  {
     id: 'tasks',
-    eyebrow: 'GÖREVLER',
-    title: 'Planlarını düzenle.',
-    description:
-      'Görevlerini kategorilere ayır, öncelik belirle ve tek kaydırmayla tamamla.',
+    eyebrow: '01 / LİSTE',
+    title: 'Merhaba, ben Buti!',
+    description: 'Aklındaki işleri Liste’ye ekle. Hazır olduğunda ilk işini seç.',
     primaryLabel: 'Devam et',
-    mascotAccessibilityLabel: 'Buti maskotu görev kartını işaret ediyor',
+    mascotAccessibilityLabel: 'Buti maskotu görev kartını gösteriyor',
   },
   {
     id: 'focus',
-    eyebrow: 'ODAK SAYACI',
-    title: 'Şimdi odağını topla.',
-    description:
-      '15, 25, 50 dk ya da kendi belirlediğin özel süreyle dikkatini işine ver.',
+    eyebrow: '02 / ODAK',
+    title: 'Bir işe zaman ayır.',
+    description: 'Bir görev seç ve Pomodoro’yu başlat. Molaya ne zaman geçeceğine sen karar ver.',
     primaryLabel: 'Devam et',
-    mascotAccessibilityLabel: 'Buti maskotu sakin ve odaklanmış ifadeyle bekliyor',
+    mascotAccessibilityLabel: 'Buti maskotu odak sayacını gösteriyor',
   },
   {
-    id: 'breaks',
-    eyebrow: 'MOLA RİTMİ',
-    title: 'Mola vermeyi unutma.',
-    description:
-      'Kısa ve uzun molalarla zihnini dinlendir, hazır olduğunda kaldığın yerden devam et.',
+    id: 'dates',
+    eyebrow: '03 / GERİ SAYIM',
+    title: 'Önemli tarihleri takip et.',
+    description: 'Sınav, teslim veya etkinlik ekle. Kalan süreyi Geri Sayım’da gör.',
     primaryLabel: 'Devam et',
-    mascotAccessibilityLabel: 'Buti maskotu gözlerini dinlendirerek mola veriyor',
+    mascotAccessibilityLabel: 'Buti maskotu geri sayım kartını gösteriyor',
   },
   {
-    id: 'progress',
-    eyebrow: 'İLERLEME',
-    title: 'Küçük adımlar, büyük ilerlemeler.',
-    description:
-      'Tamamlanan görevlerini, günlük odak turlarını ve toplam süreni tek ekranda takip et.',
-    primaryLabel: 'Devam et',
-    mascotAccessibilityLabel: 'Buti maskotu günlük ilerlemeyi gülümseyerek kutluyor',
-  },
-  {
-    id: 'finish',
-    eyebrow: 'BAŞLANGIÇ',
-    title: 'Hazırsın!',
-    description: 'Şimdi kendi düzenini oluşturmaya başlayabilirsin.',
-    primaryLabel: 'Uygulamaya geç',
-    mascotAccessibilityLabel: 'Buti maskotu başlamaya hazır olduğunu gösteriyor',
+    id: 'launch',
+    eyebrow: 'HAZIR',
+    title: 'İlk adımını seç.',
+    description: 'Liste’ye ilk görevini ekle ya da Odak’ı aç. Hesap oluşturmadan başlayabilirsin.',
+    primaryLabel: 'Başlayalım',
+    mascotAccessibilityLabel: 'Buti maskotu başlamaya hazır',
   },
 ];
 
 export const ONBOARDING_SCENES_EN: OnboardingScene[] = [
   {
-    id: 'welcome',
-    eyebrow: 'BUTINO',
-    title: "Hi! Let's get started.",
-    description:
-      'Everything you need to organize your plans and stay deeply focused is right here.',
-    primaryLabel: "Let's Start",
-    mascotAccessibilityLabel: 'Buti mascot waving hello',
-  },
-  {
     id: 'tasks',
-    eyebrow: 'TASKS',
-    title: 'Organize your plans.',
-    description:
-      'Sort tasks by category, set clear priorities, and complete them with a single swipe.',
+    eyebrow: '01 / TASKS',
+    title: 'Hi, I’m Buti!',
+    description: 'Add what’s on your mind to Tasks. Pick your first task when you’re ready.',
     primaryLabel: 'Continue',
     mascotAccessibilityLabel: 'Buti mascot pointing to a task card',
   },
   {
     id: 'focus',
-    eyebrow: 'FOCUS TIMER',
-    title: 'Find your focus.',
-    description:
-      'Pick 15, 25, 50 min or enter any custom duration to lock into your work.',
+    eyebrow: '02 / FOCUS',
+    title: 'Make time for one thing.',
+    description: 'Pick a task and start a Pomodoro. Take your break when you’re ready.',
     primaryLabel: 'Continue',
-    mascotAccessibilityLabel: 'Buti mascot calmly focused',
+    mascotAccessibilityLabel: 'Buti mascot showing the focus timer',
   },
   {
-    id: 'breaks',
-    eyebrow: 'BREAK RHYTHM',
-    title: "Don't forget to rest.",
-    description:
-      'Recharge with short and long breaks, then jump right back in whenever you are ready.',
+    id: 'dates',
+    eyebrow: '03 / COUNTDOWNS',
+    title: 'Keep important dates in sight.',
+    description: 'Add an exam, deadline, or event. See how much time is left in Countdowns.',
     primaryLabel: 'Continue',
-    mascotAccessibilityLabel: 'Buti mascot resting eyes on a break',
+    mascotAccessibilityLabel: 'Buti mascot showing the countdown card',
   },
   {
-    id: 'progress',
-    eyebrow: 'PROGRESS',
-    title: 'Small steps, real momentum.',
-    description:
-      'Track completed tasks, daily focus cycles, and total focus time in one calm view.',
-    primaryLabel: 'Continue',
-    mascotAccessibilityLabel: 'Buti mascot smiling at daily progress',
-  },
-  {
-    id: 'finish',
+    id: 'launch',
     eyebrow: 'READY',
-    title: "You're all set!",
-    description: 'Start building your own calm, focused rhythm now.',
-    primaryLabel: 'Open Butino',
+    title: 'Pick your first step.',
+    description: 'Add a task or open Focus. You can start without an account.',
+    primaryLabel: "Let's get started",
     mascotAccessibilityLabel: 'Buti mascot ready to begin',
   },
 ];

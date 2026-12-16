@@ -53,6 +53,30 @@ export const BRAND_ACCENT = {
     primaryBorder: '#2D614B',
     primaryMuted: '#86D6B5',
   } satisfies BrandAccentTokens,
+  lilac: {
+    primary: '#684398', primaryHover: '#593587', primaryPressed: '#492873',
+    primarySoft: '#EBE0F7', onPrimary: '#FFFBFF', primaryBorder: '#9B7DB9', primaryMuted: '#75549C',
+  } satisfies BrandAccentTokens,
+  peach: {
+    primary: '#944638', primaryHover: '#823A2D', primaryPressed: '#713025',
+    primarySoft: '#F7DFD4', onPrimary: '#FFF9F5', primaryBorder: '#BC786A', primaryMuted: '#995447',
+  } satisfies BrandAccentTokens,
+  ultraLight: {
+    primary: '#2E508E', primaryHover: '#264579', primaryPressed: '#203968',
+    primarySoft: '#E4EDFF', onPrimary: '#FFFFFF', primaryBorder: '#9CB2D4', primaryMuted: '#426197',
+  } satisfies BrandAccentTokens,
+  ultra: {
+    primary: '#A3E3FA', primaryHover: '#C5F4FF', primaryPressed: '#80C8E4',
+    primarySoft: '#172B44', onPrimary: '#071321', primaryBorder: '#78A9C1', primaryMuted: '#BBE9FA',
+  } satisfies BrandAccentTokens,
+  liquid: {
+    primary: '#244B8F', primaryHover: '#1B3D7E', primaryPressed: '#153267',
+    primarySoft: '#DFEAFC', onPrimary: '#FFFFFF', primaryBorder: '#829FCA', primaryMuted: '#355D99',
+  } satisfies BrandAccentTokens,
+  rose: {
+    primary: '#943F60', primaryHover: '#82334F', primaryPressed: '#702A44',
+    primarySoft: '#F5DCE6', onPrimary: '#FFF9FA', primaryBorder: '#B77E93', primaryMuted: '#91506A',
+  } satisfies BrandAccentTokens,
 } as const;
 
 export interface Palette {
@@ -99,7 +123,7 @@ export interface Palette {
   scrim: string;
 }
 
-export const PALETTES: Record<ThemeMode, Palette> = {
+const HARDWARE_PALETTES = {
   klasik: {
     mode: 'klasik',
     label: 'Fildişi Açık',
@@ -179,23 +203,23 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     label: 'Obsidyen Kehribar',
     shortTag: 'KEHRİBAR',
     isDark: true,
-    bg: '#121110',
-    bgSecondary: '#181614',
-    surface: '#1E1C1A',
-    surfaceAlt: '#181614',
-    surfaceSecondary: '#25221F',
-    surfaceElevated: '#2C2824',
-    surfaceInteractive: '#342F2A',
-    surfacePressed: '#342F2A',
-    borderSubtle: '#38322C',
-    divider: '#2C2824',
-    bevelLight: '#423B34',
-    bevelDark: '#0B0A09',
-    bevelOutline: '#332E28',
+    bg: '#15110F',
+    bgSecondary: '#1D1713',
+    surface: '#261D17',
+    surfaceAlt: '#211913',
+    surfaceSecondary: '#2C211A',
+    surfaceElevated: '#35291F',
+    surfaceInteractive: '#3F3024',
+    surfacePressed: '#3B2B1E',
+    borderSubtle: '#4E3A2B',
+    divider: '#3C2D23',
+    bevelLight: '#5A4637',
+    bevelDark: '#0D0A08',
+    bevelOutline: '#493729',
     glowSoft: 'rgba(229, 169, 59, 0.10)',
-    ink: '#F2EFE9',
-    inkMuted: '#B5AFA6',
-    inkSubtle: '#958E85',
+    ink: '#FAF0E5',
+    inkMuted: '#C9B8A6',
+    inkSubtle: '#A99A88',
     brand: BRAND_ACCENT.amber,
     primary: BRAND_ACCENT.amber.primary,
     primarySoft: BRAND_ACCENT.amber.primarySoft,
@@ -216,23 +240,23 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     label: 'Stüdyo Adaçayı',
     shortTag: 'ADAÇAYI',
     isDark: true,
-    bg: '#111614',
-    bgSecondary: '#161C19',
-    surface: '#1C2420',
-    surfaceAlt: '#161C19',
-    surfaceSecondary: '#222C27',
-    surfaceElevated: '#29342F',
-    surfaceInteractive: '#313E38',
-    surfacePressed: '#313E38',
-    borderSubtle: '#33413B',
-    divider: '#29342F',
-    bevelLight: '#3C4D45',
-    bevelDark: '#0A0D0C',
-    bevelOutline: '#2E3B35',
+    bg: '#101815',
+    bgSecondary: '#15201B',
+    surface: '#1D2A23',
+    surfaceAlt: '#18231D',
+    surfaceSecondary: '#24332B',
+    surfaceElevated: '#2B3D33',
+    surfaceInteractive: '#35483D',
+    surfacePressed: '#304235',
+    borderSubtle: '#43584A',
+    divider: '#35453B',
+    bevelLight: '#506659',
+    bevelDark: '#0B100D',
+    bevelOutline: '#3B5144',
     glowSoft: 'rgba(92, 196, 154, 0.10)',
-    ink: '#EEF2F0',
-    inkMuted: '#A8B6AF',
-    inkSubtle: '#8C9E95',
+    ink: '#EBF5EE',
+    inkMuted: '#B5C9BD',
+    inkSubtle: '#9AAF9F',
     brand: BRAND_ACCENT.sage,
     primary: BRAND_ACCENT.sage.primary,
     primarySoft: BRAND_ACCENT.sage.primarySoft,
@@ -247,6 +271,84 @@ export const PALETTES: Record<ThemeMode, Palette> = {
     violetSoft: '#23233A',
     crtLine: 'rgba(238, 242, 240, 0.014)',
     scrim: 'rgba(6, 9, 8, 0.74)',
+  },
+} satisfies Record<'klasik' | 'bios' | 'amber' | 'sage', Palette>;
+
+export const PALETTES: Record<ThemeMode, Palette> = {
+  ...HARDWARE_PALETTES,
+  lilac: {
+    ...HARDWARE_PALETTES.klasik,
+    mode: 'lilac', label: 'Leylak Bulutu', shortTag: 'LEYLAK',
+    bg: '#F1ECF9', bgSecondary: '#E9E1F4', surface: '#FAF7FE', surfaceAlt: '#EEE7F8',
+    surfaceSecondary: '#F4EEFA', surfaceElevated: '#FFFDFE', surfaceInteractive: '#E7DBF3',
+    surfacePressed: '#E7DBF3', borderSubtle: '#D6C7E7', divider: '#E2D5ED',
+    bevelLight: '#FFFCFF', bevelDark: '#CCB8E2', bevelOutline: '#C2ABD9',
+    glowSoft: 'rgba(104, 67, 152, 0.10)', ink: '#271C34', inkMuted: '#544163', inkSubtle: '#60516D',
+    brand: BRAND_ACCENT.lilac, primary: BRAND_ACCENT.lilac.primary,
+    primarySoft: BRAND_ACCENT.lilac.primarySoft, primaryText: BRAND_ACCENT.lilac.onPrimary,
+    crtLine: 'rgba(39, 28, 52, 0.015)', scrim: 'rgba(39, 28, 52, 0.44)',
+  },
+  peach: {
+    ...HARDWARE_PALETTES.klasik,
+    mode: 'peach', label: 'Şeftali Kremi', shortTag: 'ŞEFTALİ',
+    bg: '#FCF0E8', bgSecondary: '#F5E3DA', surface: '#FFFAF5', surfaceAlt: '#F8E9E0',
+    surfaceSecondary: '#FBEFE7', surfaceElevated: '#FFFDFA', surfaceInteractive: '#F3E0D5',
+    surfacePressed: '#F3E0D5', borderSubtle: '#E4C7BA', divider: '#ECD5CA',
+    bevelLight: '#FFFCF7', bevelDark: '#DDBEB2', bevelOutline: '#D2ABA0',
+    glowSoft: 'rgba(148, 70, 56, 0.09)', ink: '#31211C', inkMuted: '#654C44', inkSubtle: '#6A5249',
+    brand: BRAND_ACCENT.peach, primary: BRAND_ACCENT.peach.primary,
+    primarySoft: BRAND_ACCENT.peach.primarySoft, primaryText: BRAND_ACCENT.peach.onPrimary,
+    crtLine: 'rgba(49, 33, 28, 0.012)', scrim: 'rgba(49, 33, 28, 0.43)',
+  },
+  rose: {
+    ...HARDWARE_PALETTES.klasik,
+    mode: 'rose', label: 'Pudra Pembe', shortTag: 'PUDRA',
+    bg: '#F9EEF2', bgSecondary: '#F1E0E7', surface: '#FFF9FB', surfaceAlt: '#F8E9EF',
+    surfaceSecondary: '#FCF1F5', surfaceElevated: '#FFFDF8', surfaceInteractive: '#F1DDE6',
+    surfacePressed: '#EFD9E3', borderSubtle: '#E7C8D5', divider: '#EED5DF',
+    bevelLight: '#FFFCF8', bevelDark: '#D9B5C5', bevelOutline: '#CDA5B8',
+    glowSoft: 'rgba(148, 63, 96, 0.09)', ink: '#402A34', inkMuted: '#65505A', inkSubtle: '#6C5360',
+    brand: BRAND_ACCENT.rose, primary: BRAND_ACCENT.rose.primary,
+    primarySoft: BRAND_ACCENT.rose.primarySoft, primaryText: BRAND_ACCENT.rose.onPrimary,
+    crtLine: 'rgba(64, 42, 52, 0.012)', scrim: 'rgba(64, 42, 52, 0.43)',
+  },
+  liquid: {
+    ...HARDWARE_PALETTES.klasik,
+    mode: 'liquid', label: 'Kristal', shortTag: 'KRİSTAL',
+    bg: '#EAF1FA', bgSecondary: '#DEEBF8', surface: '#F8FBFF', surfaceAlt: '#EAF1FA',
+    surfaceSecondary: '#EBF4FF', surfaceElevated: '#F7FBFF', surfaceInteractive: '#DDEBF9',
+    surfacePressed: '#D7E6F8', borderSubtle: '#ACBFD9', divider: '#D2E0F3',
+    bevelLight: '#FFFFFF', bevelDark: '#AAC5E5', bevelOutline: '#8DAACF',
+    glowSoft: 'rgba(69, 119, 192, 0.12)', ink: '#101F36', inkMuted: '#21344D', inkSubtle: '#25364D',
+    brand: BRAND_ACCENT.liquid, primary: BRAND_ACCENT.liquid.primary,
+    primarySoft: BRAND_ACCENT.liquid.primarySoft, primaryText: BRAND_ACCENT.liquid.onPrimary,
+    crtLine: 'transparent', scrim: 'rgba(23, 40, 68, 0.29)',
+  },
+  'ultra-liquid': {
+    ...HARDWARE_PALETTES.bios,
+    mode: 'ultra-liquid', label: 'Ultra Liquid Glass · Koyu', shortTag: 'ULTRA CAM', isDark: true,
+    bg: '#05060A', bgSecondary: '#0F192B', surface: '#172337', surfaceAlt: '#182438',
+    surfaceSecondary: '#1C2A42', surfaceElevated: '#23314A', surfaceInteractive: '#273E56',
+    surfacePressed: '#294861', borderSubtle: '#607B96', divider: '#48627D',
+    bevelLight: '#ACC5DA', bevelDark: '#13263C', bevelOutline: '#7496B5',
+    glowSoft: 'rgba(140,208,252,.18)', ink: '#F5FAFF', inkMuted: '#E0ECFC', inkSubtle: '#C6D8F1',
+    brand: BRAND_ACCENT.ultra, primary: BRAND_ACCENT.ultra.primary,
+    primarySoft: BRAND_ACCENT.ultra.primarySoft, primaryText: BRAND_ACCENT.ultra.onPrimary,
+    success: '#99F1CE', successSoft: '#153A34', warning: '#FFDB98', warningSoft: '#3A2C20',
+    danger: '#FFB7C7', dangerSoft: '#432438', violet: '#D7BEFF', violetSoft: '#30254A',
+    crtLine: 'transparent', scrim: 'rgba(3,6,15,.78)',
+  },
+  'ultra-liquid-light': {
+    ...HARDWARE_PALETTES.klasik,
+    mode: 'ultra-liquid-light', label: 'Ultra Liquid Glass · Açık', shortTag: 'ULTRA CAM', isDark: false,
+    bg: '#EDF4FC', bgSecondary: '#DFEAF8', surface: '#F6FAFF', surfaceAlt: '#E8F0FB',
+    surfaceSecondary: '#EAF2FE', surfaceElevated: '#F8FBFF', surfaceInteractive: '#DEEAF9',
+    surfacePressed: '#D8E5F7', borderSubtle: '#AABEDB', divider: '#C9D8ED',
+    bevelLight: '#FFFFFF', bevelDark: '#A7BBD7', bevelOutline: '#8BA6CD',
+    glowSoft: 'rgba(90,139,211,.16)', ink: '#14233D', inkMuted: '#364764', inkSubtle: '#394A67',
+    brand: BRAND_ACCENT.ultraLight, primary: BRAND_ACCENT.ultraLight.primary,
+    primarySoft: BRAND_ACCENT.ultraLight.primarySoft, primaryText: BRAND_ACCENT.ultraLight.onPrimary,
+    crtLine: 'transparent', scrim: 'rgba(32,49,82,.38)',
   },
 };
 
@@ -293,6 +395,9 @@ export const TYPE_SCALE = {
   stat: { fontSize: 24, lineHeight: 28 },
   clock: { fontSize: 48, lineHeight: 54 },
 } as const;
+
+/** Minimum interactive target; glyphs remain intentionally smaller. */
+export const MIN_TOUCH_TARGET = 44;
 
 export const SPACING = {
   xs: 4,
@@ -372,7 +477,7 @@ export const SHADOWS: ShadowPresets = {
   ),
 };
 
-export const THEME_SHADOWS: Record<ThemeMode, ShadowPresets> = {
+const HARDWARE_SHADOWS = {
   klasik: {
     card: createShadow(
       {
@@ -501,4 +606,7 @@ export const THEME_SHADOWS: Record<ThemeMode, ShadowPresets> = {
       '0px 14px 32px rgba(2, 4, 3, 0.62)'
     ),
   },
+};
+export const THEME_SHADOWS: Record<ThemeMode, ShadowPresets> = {
+  ...HARDWARE_SHADOWS, lilac: HARDWARE_SHADOWS.klasik, peach: HARDWARE_SHADOWS.klasik, rose: HARDWARE_SHADOWS.klasik, liquid: HARDWARE_SHADOWS.klasik, 'ultra-liquid': HARDWARE_SHADOWS.bios, 'ultra-liquid-light': HARDWARE_SHADOWS.klasik,
 };

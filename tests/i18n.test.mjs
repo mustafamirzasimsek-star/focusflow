@@ -25,8 +25,8 @@ test('i18n core resolves locales and translates domain labels cleanly', () => {
 
 test('helpers support both English and Turkish output', () => {
   const enStarter = createStarterTodos(1_700_000_000_000, 'en');
-  assert.equal(enStarter.length, 3);
-  assert.match(enStarter[0].title, /Explore memory card/i);
+  assert.equal(enStarter.length, 2);
+  assert.equal(enStarter[0].title, 'Review class notes.');
   assert.equal(getGreetingTr(9, 'en'), 'Good morning');
   assert.equal(formatRelativeTimeTr(1_700_000_000_000, 1_700_000_300_000, 'en'), '5m');
   assert.match(translateAuthErrorTr('Invalid login credentials', 'en'), /Incorrect email/i);

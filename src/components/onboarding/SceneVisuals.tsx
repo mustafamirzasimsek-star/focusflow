@@ -16,6 +16,7 @@ import {
   Ps2SegmentDial,
   TimerPixelIcon,
 } from '@/components/icons/RetroIcons';
+import { ModuleBadge } from '@/components/icons/ModuleBadge';
 import { getThemeDisplay } from '@/i18n/core';
 import { useI18n } from '@/i18n/useI18n';
 import { useMotionPreference } from '@/theme/motion';
@@ -637,16 +638,41 @@ function FinishVisual({ compact }: { compact: boolean }) {
   );
 }
 
+function DatesVisual({ compact }: { compact: boolean }) {
+  const { palette } = useAppTheme();
+  const { t } = useI18n();
+  return (
+    <View testID="onboarding-countdown-example" style={[styles.stageCard, compact && styles.stageCardCompact,
+      { backgroundColor: palette.surface, borderColor: palette.borderSubtle }]}>
+      <View style={styles.dateDemoRow}>
+        <ModuleBadge kind="countdown" palette={palette} />
+        <View style={styles.dateDemoCopy}>
+          <Text style={{ color: palette.ink, fontFamily: FONTS.uiBold }}>{t('Örnek: Sınav', 'Example: Exam')}</Text>
+          <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui }}>{t('24 Haziran · 09.00', 'Jun 24 · 9:00 AM')}</Text>
+        </View>
+      </View>
+      <View style={[styles.dateDemoCounter, { backgroundColor: palette.bgSecondary, borderColor: palette.borderSubtle }]}>
+        <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui }}>{t('Kalan süre', 'Time left')}</Text>
+        <Text style={{ color: palette.brand.primary, fontFamily: FONTS.numericBold }}>{t('12 gün · 4 sa', '12 days · 4 h')}</Text>
+      </View>
+    </View>
+  );
+}
+
 export function SceneVisuals({ scene, compact = false }: SceneVisualsProps) {
   if (scene === 'welcome') return <WelcomeVisual compact={compact} />;
   if (scene === 'tasks') return <TasksVisual compact={compact} />;
   if (scene === 'focus') return <FocusVisual compact={compact} />;
+  if (scene === 'dates') return <DatesVisual compact={compact} />;
   if (scene === 'breaks') return <BreaksVisual compact={compact} />;
   if (scene === 'progress') return <ProgressVisual compact={compact} />;
   return <FinishVisual compact={compact} />;
 }
 
 const styles = StyleSheet.create({
+  dateDemoRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  dateDemoCopy: { flex: 1, minWidth: 0, gap: 3 },
+  dateDemoCounter: { borderWidth: 1, borderRadius: RADIUS.md, padding: 9, gap: 3 },
   stageCard: {
     width: '100%',
     borderWidth: 1,

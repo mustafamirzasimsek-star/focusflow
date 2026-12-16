@@ -1,64 +1,146 @@
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
+import { AppState, Platform } from 'react-native';
+import { Asset } from 'expo-asset';
+import { isAudibleUiControl, soundPriority } from './uiTapPolicy';
+import { createWebSoundPlayer } from './webSoundPlayer';
+import { createSoundPlaybackGate } from './soundPlaybackGate';
 
-export type SoundEffectKey = 'click' | 'complete' | 'pomodoroDone';
+export type SoundEffectKey = 'complete' | 'pomodoroDone' | 'breakDone' | 'countdownDone' | 'countdownSaved' | 'lapMarked' | 'uiTap';
 
-const SOUND_SOURCES: Record<SoundEffectKey, number> = {
-  click: require('../../assets/sounds/click.wav'),
-  complete: require('../../assets/sounds/complete.wav'),
-  pomodoroDone: require('../../assets/sounds/pomodoro_done.wav'),
+const SOUNDS: Record<SoundEffectKey, { source: number; lengthMs: number }> = {
+  uiTap: { source: require('../../assets/sounds/ui_tap.wav'), lengthMs: 78 },
+  complete: { source: require('../../assets/sounds/complete.wav'), lengthMs: 145 },
+  pomodoroDone: { source: require('../../assets/sounds/pomodoro_done.wav'), lengthMs: 465 },
+  breakDone: { source: require('../../assets/sounds/break_done.wav'), lengthMs: 324 },
+  countdownSaved: { source: require('../../assets/sounds/countdown_saved.wav'), lengthMs: 182 },
+  lapMarked: { source: require('../../assets/sounds/lap_marked.wav'), lengthMs: 112 },
+  countdownDone: { source: require('../../assets/sounds/countdown_done.wav'), lengthMs: 445 },
 };
 
-const playerPool: Partial<Record<SoundEffectKey, AudioPlayer>> = {};
-let audioConfigured = false;
+const players: Partial<Record<SoundEffectKey, AudioPlayer>> = {};
+const gate = createSoundPlaybackGate();
+let audioMode: Promise<unknown> | undefined;
+let active: AudioPlayer | undefined;
 
-async function ensureAudioConfigured() {
-  if (audioConfigured) return;
-  audioConfigured = true;
+const webPlayer = createWebSoundPlayer(
+  () => {
+    if (typeof window === 'undefined') return undefined;
+    const ctor = window.AudioContext ??
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!ctor) return undefined;
+    try { return new ctor(); } catch { return undefined; }
+  },
+  async (source) => {
+    const asset = Asset.fromModule(source);
+    const response = await fetch(asset.localUri ?? asset.uri);
+    if (!response.ok) throw new Error('Cue unavailable');
+    return response.arrayBuffer();
+  },
+);
+const webSources = Object.values(SOUNDS).map((item) => item.source);
+
+/** Listen only while sounds are enabled; never start a cue during unlocking. */
+export function listenForWebAudioGesture() {
+  if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+  const unlock = () => {
+    if (document.hidden) return;
+    void webPlayer.unlock();
+    webPlayer.prepare(webSources);
+  };
+  const playButton = (event: MouseEvent) => {
+    if (isAudibleUiControl(event)) void playSoundEffect('uiTap', true);
+  };
+  const events = ['pointerup', 'click', 'keydown'] as const;
+  for (const event of events) document.addEventListener(event, unlock, { capture: true, passive: true });
+  document.addEventListener('click', playButton, true);
+  const hidden = () => { if (document.hidden) { gate.invalidate(); webPlayer.stop(); } };
+  document.addEventListener('visibilitychange', hidden);
+  return () => {
+    for (const event of events) document.removeEventListener(event, unlock, true);
+    document.removeEventListener('visibilitychange', hidden);
+    document.removeEventListener('click', playButton, true);
+  };
+}
+
+async function previewUnlock() {
+  // A blocked browser can leave resume() pending; the preview button must give a result.
+  let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    await setAudioModeAsync({
+    await Promise.race([webPlayer.unlock(), new Promise<void>((resolve) => {
+      timeout = setTimeout(resolve, 440);
+    })]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function inForeground(): boolean {
+  if (Platform.OS === 'web') return typeof document !== 'undefined' && !document.hidden;
+  return AppState.currentState == null || AppState.currentState === 'active';
+}
+
+function pauseActive(): void {
+  try { active?.pause(); } catch { /* Sound is optional. */ }
+  active = undefined;
+}
+
+export function setSoundPlaybackEnabled(enabled: boolean): void {
+  gate.setEnabled(enabled);
+  if (!enabled) { pauseActive(); webPlayer.stop(); }
+}
+
+export async function playSoundEffect(key: SoundEffectKey, enabled: boolean, preview = false): Promise<boolean> {
+  if (!enabled || !inForeground()) return false;
+  const { source, lengthMs } = SOUNDS[key];
+  const isAlert = key === 'pomodoroDone' || key === 'breakDone' || key === 'countdownDone';
+  const ticket = gate.request(soundPriority(isAlert, key === 'uiTap', preview), lengthMs);
+  if (!ticket) return false;
+  if (Platform.OS === 'web') {
+    if (preview) await previewUnlock();
+    const played = await webPlayer.play(source, () => ticket.canPlay() && inForeground());
+    if (played) ticket.played(); else ticket.failed();
+    return played;
+  }
+  pauseActive();
+  try {
+    audioMode ??= setAudioModeAsync({
       playsInSilentMode: false,
       interruptionMode: 'mixWithOthers',
-    });
-  } catch {
-    // Web veya ses modu desteklemeyen ortamlarda sessizce devam et
-  }
-}
-
-function getOrCreatePlayer(key: SoundEffectKey): AudioPlayer | null {
-  try {
-    const existing = playerPool[key];
-    if (existing) return existing;
-    const created = createAudioPlayer(SOUND_SOURCES[key]);
-    playerPool[key] = created;
-    return created;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Ayar açıksa seçilen retro ses efektini sıfırdan çalar; web/cihaz hatalarında akışı kesmez.
- */
-export async function playSoundEffect(key: SoundEffectKey, enabled: boolean): Promise<void> {
-  if (!enabled) return;
-  try {
-    await ensureAudioConfigured();
-    const player = getOrCreatePlayer(key);
-    if (!player) return;
-    await player.seekTo(0);
+    }).catch(() => undefined);
+    await audioMode;
+    if (!ticket.canPlay() || !inForeground()) {
+      ticket.failed();
+      return false;
+    }
+    const existing = players[key];
+    const player = existing ?? (players[key] = createAudioPlayer(source));
+    if (existing) await player.seekTo(0);
+    if (!ticket.canPlay() || !inForeground()) {
+      ticket.failed();
+      return false;
+    }
+    active = player;
+    ticket.played();
     player.play();
+    return true;
   } catch {
-    // Tarayıcı autoplay kısıtı veya cihaz ses hatasında sessizce geç
+    ticket.failed();
+    // Native audio routes and silent mode are controlled by the device.
+    return false;
   }
+}
+
+/** Web uses trusted DOM activation; shared native controls call this directly. */
+export function playNativeUiTap(enabled: boolean) {
+  if (Platform.OS !== 'web') void playSoundEffect('uiTap', enabled);
 }
 
 export function releaseSoundEffects(): void {
-  for (const key of Object.keys(playerPool) as SoundEffectKey[]) {
-    try {
-      playerPool[key]?.release();
-    } catch {
-      // Yoksay
-    }
-    delete playerPool[key];
+  gate.invalidate();
+  webPlayer.stop();
+  pauseActive();
+  for (const key of Object.keys(players) as SoundEffectKey[]) {
+    try { players[key]?.release(); } catch { /* Already released. */ }
+    delete players[key];
   }
 }

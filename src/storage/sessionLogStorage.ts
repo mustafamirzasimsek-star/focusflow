@@ -19,6 +19,7 @@ export function appendSessionLogEntry(
   maxItems: number = 30
 ): FocusSessionLogEntry[] {
   const limit = Math.max(1, Math.floor(maxItems));
+  if (entries.some(({ id }) => id === entry.id)) return entries;
   return [entry, ...entries].slice(0, limit);
 }
 

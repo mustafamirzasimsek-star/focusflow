@@ -1,5 +1,7 @@
+import { ultraSurface } from '@/theme/ultraMaterial';
+import { useTourAnchor } from '@/components/onboarding/tourAnchor';
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, {
   FadeIn,
   useAnimatedStyle,
@@ -15,7 +17,6 @@ import { useAppTheme } from '@/theme/ThemeContext';
 import { FONTS, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { CATEGORY_LIST, type CategoryId, type SortOrder, type StatusFilter } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
 
 interface SlotFilterBarProps {
   searchOpen: boolean;
@@ -60,6 +61,10 @@ export function SlotFilterBar({
   const { lang, t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const [searchFocused, setSearchFocused] = useState(false);
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+  const { width, fontScale } = useWindowDimensions();
+  const compactCategories = width < 480 || fontScale > 1.2;
+  const categoryLabel = selectedCategory === 'hepsi' ? '' : getCategoryLabel(selectedCategory, lang);
   const indicatorIndex = useSharedValue(0);
 
   useEffect(() => {
@@ -78,33 +83,31 @@ export function SlotFilterBar({
 
   const handleTodayPress = () => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     onToggleTodaySchedule();
   };
 
   const handleCategoryPress = (category: CategoryId | 'hepsi') => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     onSelectCategory(category);
+    if (compactCategories) setCategoriesExpanded(false);
   };
 
   const handleStatusPress = (status: StatusFilter) => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     onSelectStatus(status);
   };
 
   const handleSortPress = () => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     onToggleSortOrder();
   };
 
   const showSearchRow = searchOpen || query.length > 0;
   const cardShadow = THEME_SHADOWS[palette.mode].card;
 
+  const filtersAnchor = useTourAnchor('filters');
   return (
-    <View style={styles.wrapper}>
+    <View ref={filtersAnchor} collapsable={false} style={styles.wrapper}>
       {/* İhtiyaç halinde açılan arama ve sıralama satırı */}
       {showSearchRow ? (
         <Animated.View
@@ -112,6 +115,7 @@ export function SlotFilterBar({
           style={styles.topSearchRow}
         >
           <View
+            {...ultraSurface(palette.mode, 'recessed')} testID={settings.liquidGlass ? 'crystal-search' : undefined}
             style={[
               styles.searchRow,
               {
@@ -129,6 +133,7 @@ export function SlotFilterBar({
               onChangeText={onChangeQuery}
               onFocus={() => setSearchFocused(true)}
               onBlur={() => setSearchFocused(false)}
+              accessibilityLabel={t('Görevlerde ara', 'Search tasks')}
               placeholder={t('Ara...', 'Search...')}
               placeholderTextColor={palette.inkSubtle}
               autoFocus={searchOpen}
@@ -140,7 +145,6 @@ export function SlotFilterBar({
                 accessibilityRole="button"
                 accessibilityLabel={t('Aramayı temizle', 'Clear search')}
                 onPress={() => onChangeQuery('')}
-                hitSlop={8}
                 style={styles.clearBtn}
               >
                 <ClosePixelIcon size={12} color={palette.inkMuted} />
@@ -150,7 +154,9 @@ export function SlotFilterBar({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('Sıralamayı değiştir', 'Change sort order')}
+            accessibilityLabel={sortOrder === 'oncelik'
+              ? t('Sıralamayı değiştir. Şu an: Öncelik', 'Change sort order. Current: Priority')
+              : t('Sıralamayı değiştir. Şu an: Yeni', 'Change sort order. Current: Newest')}
             onPress={handleSortPress}
             style={({ pressed }) => [
               styles.sortBtn,
@@ -169,6 +175,7 @@ export function SlotFilterBar({
 
       {/* Durum sekmeleri (mat zemin + yükseltilmiş aktif kapsül + tabular sayılar) */}
       <View
+        testID={settings.liquidGlass ? 'crystal-task-filters' : undefined}
         style={[
           styles.tabsOuter,
           {
@@ -200,14 +207,13 @@ export function SlotFilterBar({
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
                 accessibilityLabel={
-                  count > 0 ? t(`${tabLabel}, ${count} görev`, `${tabLabel}, ${count} tasks`) : tabLabel
+                  count > 0 ? t(`${tabLabel}, ${count} görev`, `${tabLabel}, ${count} ${count === 1 ? 'task' : 'tasks'}`) : tabLabel
                 }
                 onPress={() => handleStatusPress(tab.id)}
                 style={styles.tabItem}
               >
                 <View style={styles.tabLabelRow}>
                   <Text
-                    numberOfLines={1}
                     style={[
                       styles.tabLabel,
                       {
@@ -221,8 +227,7 @@ export function SlotFilterBar({
                   </Text>
                   {count > 0 ? (
                     <Text
-                      numberOfLines={1}
-                      style={[
+                        style={[
                         styles.tabCount,
                         NUMERIC_TEXT_STYLE,
                         {
@@ -241,12 +246,8 @@ export function SlotFilterBar({
         </View>
       </View>
 
-      {/* Bugün hızlı filtresi + dengeli kategori çipleri */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.categoryScroll}
-      >
+      {/* Keep Today and the current category visible rather than clipping the choices. */}
+      <View style={styles.filterLine}>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: selectedSchedule === 'today' }}
@@ -285,8 +286,39 @@ export function SlotFilterBar({
           </Text>
         </Pressable>
 
-        <View style={[styles.chipDivider, { backgroundColor: palette.divider }]} />
+        {compactCategories ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: categoriesExpanded }}
+            onPress={() => {
+              void triggerSelectHaptic(settings.hapticsEnabled);
+              setCategoriesExpanded((expanded) => !expanded);
+            }}
+            style={({ pressed }) => [styles.categoryChip, styles.categoryDisclosure, {
+              backgroundColor: categoryLabel ? palette.brand.primarySoft : pressed ? palette.surfaceInteractive : 'transparent',
+              borderColor: categoryLabel ? palette.brand.primaryBorder : 'transparent',
+            }]}
+          >
+            <Text style={[styles.categoryText, styles.disclosureText, {
+              color: categoryLabel ? palette.brand.primary : palette.inkMuted,
+              fontFamily: FONTS.uiSemiBold,
+            }]}>
+              {categoryLabel ? t(`Kategori: ${categoryLabel}`, `Category: ${categoryLabel}`) : t('Kategoriler', 'Categories')}
+            </Text>
+            <Text accessibilityElementsHidden importantForAccessibility="no" aria-hidden style={{ color: palette.inkMuted }}>
+              {categoriesExpanded ? '▴' : '▾'}
+            </Text>
+          </Pressable>
+        ) : null}
+        {!compactCategories ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.inlineCategories}
+          contentContainerStyle={styles.categoryScroll}>{renderCategories()}</ScrollView> : null}
+      </View>
+      {compactCategories && categoriesExpanded ? <View style={styles.wrappedCategories}>{renderCategories()}</View> : null}
+    </View>
+  );
 
+  function renderCategories() {
+    return <>
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: selectedCategory === 'hepsi' }}
@@ -360,9 +392,8 @@ export function SlotFilterBar({
             </Pressable>
           );
         })}
-      </ScrollView>
-    </View>
-  );
+    </>;
+  }
 }
 
 const styles = StyleSheet.create({
@@ -376,7 +407,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sortBtn: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
+    minWidth: 44,
+    minHeight: 44,
+    maxWidth: '38%',
     borderWidth: 1,
     borderRadius: RADIUS.md,
     alignItems: 'center',
@@ -389,23 +423,28 @@ const styles = StyleSheet.create({
   },
   searchRow: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderRadius: RADIUS.md,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
+    paddingHorizontal: 8,
     gap: 8,
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: 13,
     paddingVertical: 2,
     outlineWidth: 0,
     outlineColor: 'transparent',
   },
   clearBtn: {
-    padding: 4,
+    minHeight: 44,
+    minWidth: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tabsOuter: {
     borderWidth: 1,
@@ -415,7 +454,7 @@ const styles = StyleSheet.create({
   tabsTrack: {
     flexDirection: 'row',
     position: 'relative',
-    height: 34,
+    minHeight: 44,
     overflow: 'hidden',
   },
   activeIndicator: {
@@ -429,17 +468,24 @@ const styles = StyleSheet.create({
   },
   tabItem: {
     flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    paddingHorizontal: 3,
+    paddingVertical: 5,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1,
   },
   tabLabelRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 3,
   },
   tabLabel: {
+    flexShrink: 1,
+    textAlign: 'center',
     fontSize: 13,
     letterSpacing: 0.1,
   },
@@ -452,17 +498,19 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
     alignItems: 'center',
   },
-  chipDivider: {
-    width: 1,
-    height: 16,
-    marginHorizontal: 2,
-  },
+  filterLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  categoryDisclosure: { minWidth: 0, flex: 1, justifyContent: 'space-between' },
+  disclosureText: { flexShrink: 1 },
+  inlineCategories: { flex: 1, minWidth: 0 },
+  wrappedCategories: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   todayDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
   },
   categoryChip: {
+    minHeight: 44,
+    minWidth: 44,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,

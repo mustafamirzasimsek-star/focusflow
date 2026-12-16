@@ -18,6 +18,9 @@ export interface OnboardingContextValue {
   isHydrated: boolean;
   isVisible: boolean;
   isPreviewMode: boolean;
+  isReplay: boolean;
+  flow: 'story' | 'tour';
+  guidedInitialStage: -1 | -2;
   completed: boolean;
   devForceShow: boolean;
   isDevToolsEnabled: boolean;
@@ -26,6 +29,9 @@ export interface OnboardingContextValue {
   completeOnboarding: () => void;
   skipOnboarding: () => void;
   openPreview: (startIndex?: number) => void;
+  openReplay: () => void;
+  openGuidedTour: () => void;
+  startGuidedTour: () => void;
   restartPreview: () => void;
   closePreview: () => void;
   resetCompletion: () => void;
@@ -40,6 +46,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   const [isHydrated, setIsHydrated] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [isReplay, setIsReplay] = useState(false);
+  const [flow, setFlow] = useState<'story' | 'tour'>('story');
+  const [guidedInitialStage, setGuidedInitialStage] = useState<-1 | -2>(-2);
   const [completed, setCompleted] = useState(false);
   const [devForceShow, setDevForceShow] = useState(false);
   const [previewNonce, setPreviewNonce] = useState(0);
@@ -80,48 +89,82 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     };
   }, [isDevToolsEnabled]);
 
-  const markCompletedAndClose = useCallback(() => {
-    if (stateRef.current.isPreviewMode) {
+  const completionPending = useRef(false);
+  const markCompletedAndClose = useCallback(async () => {
+    if (completionPending.current) return;
+    if (stateRef.current.isPreviewMode || stateRef.current.completed) {
       setIsVisible(false);
       setIsPreviewMode(false);
       return;
     }
 
+    completionPending.current = true;
     const nextState = {
       completed: true,
       devForceShow: stateRef.current.devForceShow,
     };
     stateRef.current.completed = true;
     setCompleted(true);
-    setIsVisible(false);
-    setIsPreviewMode(false);
-    void saveOnboardingState(nextState);
+    try {
+      // Commit completion before removing the guide so an immediate reload
+      // after dismissal restores the same first-run state.
+      await saveOnboardingState(nextState);
+    } finally {
+      setIsVisible(false);
+      setIsPreviewMode(false);
+      completionPending.current = false;
+    }
   }, []);
 
   const completeOnboarding = useCallback(() => {
-    markCompletedAndClose();
+    void markCompletedAndClose();
   }, [markCompletedAndClose]);
 
   const skipOnboarding = useCallback(() => {
-    markCompletedAndClose();
+    void markCompletedAndClose();
   }, [markCompletedAndClose]);
 
-  const openPreview = useCallback((startIndex = 0) => {
+  const openStoryPreview = useCallback((startIndex: number, replay: boolean) => {
     const safeIndex = Number.isFinite(startIndex) ? Math.max(0, Math.floor(startIndex)) : 0;
     stateRef.current.isPreviewMode = true;
+    setFlow('story');
+    setIsReplay(replay);
     setInitialSceneIndex(safeIndex);
     setIsPreviewMode(true);
     setPreviewNonce((prev) => prev + 1);
     setIsVisible(true);
   }, []);
 
-  const restartPreview = useCallback(() => {
+  const openPreview = useCallback((startIndex = 0) => openStoryPreview(startIndex, false), [openStoryPreview]);
+  const openReplay = useCallback(() => openStoryPreview(0, true), [openStoryPreview]);
+  const openGuidedTour = useCallback(() => {
     stateRef.current.isPreviewMode = true;
-    setInitialSceneIndex(0);
     setIsPreviewMode(true);
+    setIsReplay(true);
+    setGuidedInitialStage(-2);
+    setFlow('tour');
     setPreviewNonce((prev) => prev + 1);
     setIsVisible(true);
   }, []);
+
+  const startGuidedTour = useCallback(async () => {
+    if (completionPending.current) return;
+    completionPending.current = true;
+    try {
+      if (!stateRef.current.isPreviewMode && !stateRef.current.completed) {
+        const nextState = { completed: true, devForceShow: stateRef.current.devForceShow };
+        stateRef.current.completed = true;
+        setCompleted(true);
+        await saveOnboardingState(nextState);
+      }
+      setGuidedInitialStage(-1);
+      setFlow('tour');
+    } finally {
+      completionPending.current = false;
+    }
+  }, []);
+
+  const restartPreview = useCallback(() => openStoryPreview(0, isReplay), [isReplay, openStoryPreview]);
 
   const closePreview = useCallback(() => {
     stateRef.current.isPreviewMode = false;
@@ -155,6 +198,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       isHydrated,
       isVisible,
       isPreviewMode,
+      isReplay,
+      flow,
+      guidedInitialStage,
       completed,
       devForceShow,
       isDevToolsEnabled,
@@ -163,6 +209,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       completeOnboarding,
       skipOnboarding,
       openPreview,
+      openReplay,
+      openGuidedTour,
+      startGuidedTour,
       restartPreview,
       closePreview,
       resetCompletion,
@@ -172,6 +221,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       isHydrated,
       isVisible,
       isPreviewMode,
+      isReplay,
+      flow,
+      guidedInitialStage,
       completed,
       devForceShow,
       isDevToolsEnabled,
@@ -180,6 +232,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       completeOnboarding,
       skipOnboarding,
       openPreview,
+      openReplay,
+      openGuidedTour,
+      startGuidedTour,
       restartPreview,
       closePreview,
       resetCompletion,

@@ -150,3 +150,18 @@ export function restorePomodoroTimer(
     return null;
   }
 }
+
+/** Produce the durable, idle phase that replaces a completed deadline. */
+export function advancePomodoroCheckpoint(
+  snapshot: PomodoroTimerSnapshot,
+  preset: PomodoroPreset
+): PomodoroTimerSnapshot {
+  const { nextPhase, nextCycleCount } = getNextPomodoroPhase(snapshot.phase, snapshot.cycleCount);
+  return {
+    ...snapshot,
+    phase: nextPhase,
+    cycleCount: nextCycleCount,
+    endTimestamp: null,
+    pausedSeconds: getPhaseDurationSeconds(nextPhase, preset, snapshot.customDurations[nextPhase]),
+  };
+}

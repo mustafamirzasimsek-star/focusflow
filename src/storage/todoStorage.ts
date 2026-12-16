@@ -1,6 +1,16 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isValidLanguage, type AppLanguage } from '@/i18n/core';
-import type { PomodoroDailyStats, SystemSettings, ThemeMode, TodoItem } from '@/types/todo';
+import {
+  CATEGORY_MAP,
+  PRIORITY_MAP,
+  THEME_MODES,
+  normalizeMotionMode,
+  normalizeGlassFinish,
+  type PomodoroDailyStats,
+  type SystemSettings,
+  type ThemeMode,
+  type TodoItem,
+} from '@/types/todo';
 import { getLocalDateKey } from '@/utils/pomodoroHelpers';
 import { createStarterTodos } from '@/utils/todoHelpers';
 
@@ -11,53 +21,76 @@ const POMODORO_STATS_KEY = '@ps1_gorev_karti/pomodoro_stats_v1';
 
 export const DEFAULT_SETTINGS: SystemSettings = {
   themeMode: 'klasik',
+  liquidGlass: false,
   crtEnabled: true,
   hapticsEnabled: true,
   soundEnabled: true,
+  motionMode: 'smooth',
   language: 'en',
 };
 
-/**
- * Görevleri AsyncStorage'dan yükler; ilk açılışta örnek görevleri oluşturur.
- */
-export async function loadTodos(lang?: AppLanguage): Promise<TodoItem[]> {
-  try {
-    const [rawTodos, seeded] = await Promise.all([
-      AsyncStorage.getItem(TODOS_STORAGE_KEY),
-      AsyncStorage.getItem(SEEDED_STORAGE_KEY),
-    ]);
+function isStoredTodo(value: unknown): value is TodoItem {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const todo = value as Partial<TodoItem>;
+  return (
+    typeof todo.id === 'string' &&
+    todo.id.length > 0 &&
+    typeof todo.title === 'string' &&
+    typeof todo.completed === 'boolean' &&
+    typeof todo.createdAt === 'number' &&
+    Number.isFinite(todo.createdAt) &&
+    typeof todo.category === 'string' &&
+    Object.prototype.hasOwnProperty.call(CATEGORY_MAP, todo.category) &&
+    typeof todo.priority === 'string' &&
+    Object.prototype.hasOwnProperty.call(PRIORITY_MAP, todo.priority) &&
+    (todo.note == null || typeof todo.note === 'string') &&
+    (todo.subtasks == null || (Array.isArray(todo.subtasks) && todo.subtasks.every((item) =>
+      item != null && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.done === 'boolean'
+    )))
+  );
+}
 
-    if (rawTodos !== null) {
-      const parsed = JSON.parse(rawTodos);
-      if (Array.isArray(parsed)) {
-        return parsed;
-      }
+async function readStoredTodos(lang?: AppLanguage): Promise<TodoItem[]> {
+  const raw = await AsyncStorage.getItem(TODOS_STORAGE_KEY);
+  if (raw !== null) {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed) || !parsed.every(isStoredTodo)) {
+      throw new Error('Local tasks could not be read');
     }
-
-    if (!seeded) {
-      const starter = createStarterTodos(Date.now(), lang ?? 'en');
-      await Promise.all([
-        AsyncStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify(starter)),
-        AsyncStorage.setItem(SEEDED_STORAGE_KEY, '1'),
-      ]);
-      return starter;
-    }
-
-    return [];
-  } catch {
-    return [];
+    // Existing snapshot is authoritative, including an intentionally empty list.
+    return parsed;
   }
+
+  const seeded = await AsyncStorage.getItem(SEEDED_STORAGE_KEY);
+  if (seeded !== null) return [];
+
+  const starter = createStarterTodos(Date.now(), lang ?? 'en');
+  await saveTodos(starter);
+  // The task snapshot is already durable; a marker failure cannot undo it.
+  try {
+    await AsyncStorage.setItem(SEEDED_STORAGE_KEY, '1');
+  } catch {
+    // Next load will still use the saved snapshot instead of reseeding.
+  }
+  return starter;
+}
+
+let todosLoadInFlight: Promise<TodoItem[]> | null = null;
+
+/** Absence permits initial seeding; unreadable data is never treated as empty. */
+export function loadTodos(lang?: AppLanguage): Promise<TodoItem[]> {
+  if (!todosLoadInFlight) {
+    todosLoadInFlight = readStoredTodos(lang).finally(() => {
+      todosLoadInFlight = null;
+    });
+  }
+  return todosLoadInFlight;
 }
 
 export async function saveTodos(todos: TodoItem[]): Promise<void> {
-  try {
-    await AsyncStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify(todos));
-  } catch {
-    // Depolama hatası durumunda uygulama akışını kesme
-  }
+  await AsyncStorage.setItem(TODOS_STORAGE_KEY, JSON.stringify(todos));
 }
 
-const VALID_THEME_MODES: readonly ThemeMode[] = ['klasik', 'bios', 'amber', 'sage'];
 
 export async function loadSettings(): Promise<SystemSettings> {
   try {
@@ -66,14 +99,16 @@ export async function loadSettings(): Promise<SystemSettings> {
     const parsed = JSON.parse(raw) as Partial<SystemSettings>;
     const themeMode =
       typeof parsed.themeMode === 'string' &&
-      VALID_THEME_MODES.includes(parsed.themeMode as ThemeMode)
+      THEME_MODES.includes(parsed.themeMode as ThemeMode)
         ? (parsed.themeMode as ThemeMode)
         : 'klasik';
     return {
       themeMode,
+      liquidGlass: normalizeGlassFinish(parsed.liquidGlass, themeMode),
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,
+      motionMode: normalizeMotionMode(parsed.motionMode),
       language: isValidLanguage(parsed.language) ? parsed.language : 'en',
     };
   } catch {
@@ -109,6 +144,7 @@ export async function loadPomodoroStats(): Promise<PomodoroDailyStats> {
     }
     return {
       dateKey: todayKey,
+      ...(typeof parsed.lastPomodoroReceiptId === 'string' ? { lastPomodoroReceiptId: parsed.lastPomodoroReceiptId } : {}),
       completedSessions:
         typeof parsed.completedSessions === 'number' ? parsed.completedSessions : 0,
       totalFocusMinutes:

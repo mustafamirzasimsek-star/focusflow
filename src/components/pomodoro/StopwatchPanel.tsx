@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   CheckPixelIcon,
   PausePixelIcon,
@@ -10,6 +10,8 @@ import {
 } from '@/components/icons/RetroIcons';
 import { ProBadge } from '@/components/pro/ProBadge';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import { MotionReveal } from '@/components/ui/MotionReveal';
+import { playSoundEffect } from '@/utils/soundEffects';
 import { useSubscription } from '@/context/SubscriptionContext';
 import { useI18n } from '@/i18n/useI18n';
 import { useAppTheme } from '@/theme/ThemeContext';
@@ -21,9 +23,7 @@ import {
 import {
   triggerImpactHaptic,
   triggerSelectHaptic,
-  triggerSuccessHaptic,
 } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
 import {
   elapsedMsToFocusMinutes,
   findExtremeLapIds,
@@ -32,9 +32,10 @@ import {
 } from '@/utils/stopwatchHelpers';
 
 export interface StopwatchPanelProps {
+  displayActive: boolean;
   focusedTodoTitle?: string | null;
   onOpenTaskPicker: () => void;
-  onSaveFocusMinutes: (minutes: number) => void;
+  onSaveFocusMinutes: (minutes: number) => boolean;
 }
 
 const STOPWATCH_TICK_MS = 50;
@@ -44,6 +45,7 @@ const DIAL_SWEEP_MS = 60_000;
  * Butino Pro için Apple Watch Ultra hassasiyetinde mat kronometre ve tur kaydı enstrümanı.
  */
 export function StopwatchPanel({
+  displayActive,
   focusedTodoTitle,
   onOpenTaskPicker,
   onSaveFocusMinutes,
@@ -61,17 +63,58 @@ export function StopwatchPanel({
   const lastLapTotalMsRef = useRef(0);
 
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning || !displayActive) return;
 
-    const tick = () => {
-      if (startedAtRef.current === null) return;
-      const nowTotal = accumulatedMsRef.current + (Date.now() - startedAtRef.current);
+    const isWeb = Platform.OS === 'web' && typeof document !== 'undefined';
+    let appState = AppState.currentState;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    function stopDisplay() {
+      if (timer === undefined) return;
+      clearInterval(timer);
+      timer = undefined;
+    }
+
+    function tick() {
+      const startedAt = startedAtRef.current;
+      if (startedAt === null) return;
+      const nowTotal = accumulatedMsRef.current + (Date.now() - startedAt);
       setElapsedMs(nowTotal);
-    };
+    }
 
-    const timer = setInterval(tick, STOPWATCH_TICK_MS);
-    return () => clearInterval(timer);
-  }, [isRunning]);
+    function syncDisplay() {
+      const foreground = isWeb
+        ? document.visibilityState === 'visible'
+        : appState !== 'background' && appState !== 'inactive';
+      if (!foreground) {
+        stopDisplay();
+        return;
+      }
+      // Resume the display from the same start instant, not an accumulated tick count.
+      tick();
+      timer ??= setInterval(tick, STOPWATCH_TICK_MS);
+    }
+
+    if (isWeb) {
+      document.addEventListener('visibilitychange', syncDisplay);
+      window.addEventListener('pagehide', stopDisplay);
+      window.addEventListener('pageshow', syncDisplay);
+    }
+    const subscription = isWeb ? null : AppState.addEventListener('change', (state) => {
+      appState = state;
+      syncDisplay();
+    });
+    syncDisplay();
+
+    return () => {
+      stopDisplay();
+      subscription?.remove();
+      if (isWeb) {
+        document.removeEventListener('visibilitychange', syncDisplay);
+        window.removeEventListener('pagehide', stopDisplay);
+        window.removeEventListener('pageshow', syncDisplay);
+      }
+    };
+  }, [displayActive, isRunning]);
 
   const getCurrentElapsedMs = useCallback(() => {
     if (isRunning && startedAtRef.current !== null) {
@@ -82,7 +125,6 @@ export function StopwatchPanel({
 
   const handleToggleRun = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
 
     if (isRunning) {
       const currentTotal = getCurrentElapsedMs();
@@ -94,12 +136,12 @@ export function StopwatchPanel({
       startedAtRef.current = Date.now();
       setIsRunning(true);
     }
-  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
+  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled]);
 
   const handleRecordLap = useCallback(() => {
     if (!isRunning) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
+    if (displayActive) void playSoundEffect('lapMarked', settings.soundEnabled);
 
     const currentTotal = getCurrentElapsedMs();
     const splitMs = Math.max(0, currentTotal - lastLapTotalMsRef.current);
@@ -114,18 +156,17 @@ export function StopwatchPanel({
       },
       ...prev,
     ]);
-  }, [getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
+  }, [displayActive, getCurrentElapsedMs, isRunning, settings.hapticsEnabled, settings.soundEnabled]);
 
   const handleReset = useCallback(() => {
     void triggerImpactHaptic(settings.hapticsEnabled);
-    void playSoundEffect('click', settings.soundEnabled);
     startedAtRef.current = null;
     accumulatedMsRef.current = 0;
     lastLapTotalMsRef.current = 0;
     setIsRunning(false);
     setElapsedMs(0);
     setLaps([]);
-  }, [settings.hapticsEnabled, settings.soundEnabled]);
+  }, [settings.hapticsEnabled]);
 
   const saveableMinutes = elapsedMsToFocusMinutes(elapsedMs);
 
@@ -134,9 +175,7 @@ export function StopwatchPanel({
     const minutes = elapsedMsToFocusMinutes(currentTotal);
     if (minutes <= 0) return;
 
-    void triggerSuccessHaptic(settings.hapticsEnabled);
-    void playSoundEffect('complete', settings.soundEnabled);
-    onSaveFocusMinutes(minutes);
+    if (!onSaveFocusMinutes(minutes)) return;
 
     startedAtRef.current = null;
     accumulatedMsRef.current = 0;
@@ -147,8 +186,6 @@ export function StopwatchPanel({
   }, [
     getCurrentElapsedMs,
     onSaveFocusMinutes,
-    settings.hapticsEnabled,
-    settings.soundEnabled,
   ]);
 
   const extremeLaps = useMemo(() => findExtremeLapIds(laps), [laps]);
@@ -513,8 +550,9 @@ export function StopwatchPanel({
               ? palette.danger
               : palette.ink;
 
+            const Row = idx === 0 ? MotionReveal : View;
             return (
-              <View
+              <Row
                 key={lap.id}
                 style={[
                   styles.lapRow,
@@ -577,7 +615,7 @@ export function StopwatchPanel({
                 >
                   {formatStopwatchMs(lap.totalMs)}
                 </Text>
-              </View>
+              </Row>
             );
           })}
         </BevelBox>

@@ -1,19 +1,13 @@
-import React, { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { CheckPixelIcon } from '@/components/icons/RetroIcons';
-import { ButiMascot } from '@/components/onboarding/ButiMascot';
 import { BevelBox, BevelButton } from '@/components/ui/BevelBox';
+import { MotionReveal } from '@/components/ui/MotionReveal';
+import { SuccessSignal } from '@/components/ui/SuccessSignal';
 import { useI18n } from '@/i18n/useI18n';
+import { useMotionPreference } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import {
-  FONTS,
-  NUMERIC_TEXT_STYLE,
-  RADIUS,
-  SPACING,
-  THEME_SHADOWS,
-} from '@/theme/tokens';
-import { triggerSuccessHaptic } from '@/utils/haptics';
-import { playSoundEffect } from '@/utils/soundEffects';
+import { FONTS, MIN_TOUCH_TARGET, NUMERIC_TEXT_STYLE, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 
 export interface CompletedSessionSummary {
   minutes: number;
@@ -30,241 +24,130 @@ export interface FocusCompleteModalProps {
   summary: CompletedSessionSummary | null;
   onDismiss: () => void;
   onStartBreak: () => void;
-  onCompleteLinkedTodo: (todoId: string) => void;
+  onCompleteLinkedTodo: (todoId: string) => Promise<boolean>;
 }
 
 function FocusCompleteContent({
-  summary,
-  onDismiss,
-  onStartBreak,
-  onCompleteLinkedTodo,
-}: {
-  summary: CompletedSessionSummary;
-  onDismiss: () => void;
-  onStartBreak: () => void;
-  onCompleteLinkedTodo: (todoId: string) => void;
-}) {
-  const { palette, settings } = useAppTheme();
+  summary, onDismiss, onStartBreak, onCompleteLinkedTodo,
+}: Omit<FocusCompleteModalProps, 'summary'> & { summary: CompletedSessionSummary }) {
+  const { palette: p } = useAppTheme();
   const { t } = useI18n();
-  const [linkedCompletedNow, setLinkedCompletedNow] = useState(false);
+  const { reducedMotion } = useMotionPreference();
+  const { height } = useWindowDimensions();
+  const [completed, setCompleted] = useState(summary.todoAlreadyCompleted);
+  const [taskStatus, setTaskStatus] = useState<'idle' | 'saving' | 'error'>('idle');
+  const submitting = useRef(false);
+  const starting = useRef(false);
+  const longBreak = summary.nextPhase === 'uzun_mola';
+  const duration = t(`${summary.minutes} dk`, `${summary.minutes} min`);
+  const breakLabel = longBreak
+    ? t(`Uzun molayı başlat (${summary.nextBreakMinutes} dk)`, `Start long break (${summary.nextBreakMinutes} min)`)
+    : t(`Molayı başlat (${summary.nextBreakMinutes} dk)`, `Start break (${summary.nextBreakMinutes} min)`);
+  const saving = taskStatus === 'saving';
 
-  const canCompleteTodo =
-    Boolean(summary.todoId) && !summary.todoAlreadyCompleted && !linkedCompletedNow;
-
-  const breakCtaLabel =
-    summary.nextPhase === 'uzun_mola'
-      ? t(
-          `Uzun Molaya Geç (${summary.nextBreakMinutes} dk)`,
-          `Start Long Break (${summary.nextBreakMinutes} min)`
-        )
-      : t(
-          `Molaya Geç (${summary.nextBreakMinutes} dk)`,
-          `Start Break (${summary.nextBreakMinutes} min)`
-        );
-
-  const handleCompleteTodo = () => {
-    if (!summary.todoId || linkedCompletedNow) return;
-    void triggerSuccessHaptic(settings.hapticsEnabled);
-    void playSoundEffect('complete', settings.soundEnabled);
-    setLinkedCompletedNow(true);
-    onCompleteLinkedTodo(summary.todoId);
+  const completeTask = async () => {
+    if (!summary.todoId || completed || submitting.current) return;
+    submitting.current = true;
+    setTaskStatus('saving');
+    try {
+      const ok = await onCompleteLinkedTodo(summary.todoId);
+      if (ok) setCompleted(true);
+      setTaskStatus(ok ? 'idle' : 'error');
+    } catch {
+      setTaskStatus('error');
+    } finally {
+      submitting.current = false;
+    }
   };
 
   return (
-    <Modal
-      visible
-      transparent
-      animationType="fade"
-      onRequestClose={onDismiss}
-    >
-      <View
-        style={[
-          styles.backdrop,
-          { backgroundColor: palette.scrim },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
+    <Modal visible transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onDismiss}>
+      <View style={[styles.backdrop, { backgroundColor: p.scrim }]}>
+        <Pressable accessibilityRole="button" focusable={false} accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
           accessibilityLabel={t('Kapanış penceresini kapat', 'Close completion modal')}
-          onPress={onDismiss}
-          style={StyleSheet.absoluteFill}
-        />
+          onPress={onDismiss} style={StyleSheet.absoluteFill} />
 
-        <View style={[styles.dialogWrap, THEME_SHADOWS[palette.mode].floating]}>
-          <BevelBox
-            variant="elevated"
-            backgroundColor={palette.surfaceElevated}
-            style={{ borderColor: palette.borderSubtle }}
-            innerStyle={styles.dialogInner}
-          >
-            <View style={styles.hero}>
-              <ButiMascot scene="finish" size={88} celebrating />
-
-              <Text
-                style={[
-                  styles.eyebrow,
-                  { color: palette.success, fontFamily: FONTS.uiSemiBold },
-                ]}
-              >
-                {t('ODAK TAMAMLANDI', 'FOCUS COMPLETE')}
-              </Text>
-
-              <Text
-                accessibilityRole="header"
-                style={[
-                  styles.title,
-                  { color: palette.ink, fontFamily: FONTS.uiBold },
-                ]}
-              >
-                {linkedCompletedNow
-                  ? t('Görevini tamamladın.', 'Task completed.')
-                  : t('Odak turunu tamamladın.', 'Focus session complete.')}
-              </Text>
-            </View>
-
-            {/* İstatistik Rozetleri */}
-            <View style={styles.pillsRow}>
-              <View
-                style={[
-                  styles.statPill,
-                  {
-                    backgroundColor: palette.brand.primarySoft,
-                    borderColor: palette.brand.primaryBorder,
-                  },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.statPillText,
-                    NUMERIC_TEXT_STYLE,
-                    { color: palette.brand.primary, fontFamily: FONTS.numericBold },
-                  ]}
-                >
-                  {t(`+${summary.minutes} dk eklendi`, `+${summary.minutes} min logged`)}
-                </Text>
-              </View>
-
-              {summary.streakDays > 0 ? (
-                <View
-                  style={[
-                    styles.statPill,
-                    {
-                      backgroundColor: palette.successSoft,
-                      borderColor: palette.success,
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statPillText,
-                      NUMERIC_TEXT_STYLE,
-                      { color: palette.success, fontFamily: FONTS.numericBold },
-                    ]}
-                  >
-                    {t(`${summary.streakDays} gün seri`, `${summary.streakDays}-day streak`)}
+        <View accessibilityViewIsModal style={[styles.dialogWrap, THEME_SHADOWS[p.mode].floating]}>
+          <BevelBox variant="elevated" backgroundColor={p.surfaceElevated} style={{ borderColor: p.borderSubtle }}>
+            <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: Math.max(230, height * 0.87) }}
+              contentContainerStyle={styles.inner}>
+              <View style={styles.header}>
+                <SuccessSignal tint={p.success}>
+                  <View style={[styles.medallion, { backgroundColor: p.successSoft, borderColor: p.success }]}>
+                    <CheckPixelIcon size={21} color={p.success} />
+                  </View>
+                </SuccessSignal>
+                <View style={styles.headerCopy}>
+                  <Text style={[styles.eyebrow, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+                    POMODORO
+                  </Text>
+                  <Text accessibilityRole="header" style={[styles.title, { color: p.ink, fontFamily: FONTS.uiBold }]}>
+                    {t('Odak turu tamamlandı', 'Focus session complete')}
                   </Text>
                 </View>
-              ) : null}
-            </View>
-
-            {/* Bağlı Görev Tamamlama Seçeneği */}
-            {summary.todoId && summary.todoTitle ? (
-              <View
-                style={[
-                  styles.linkedCard,
-                  {
-                    backgroundColor: palette.bgSecondary,
-                    borderColor: palette.borderSubtle,
-                  },
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.linkedTitle,
-                    { color: palette.ink, fontFamily: FONTS.uiSemiBold },
-                  ]}
-                >
-                  {summary.todoTitle}
-                </Text>
-
-                {canCompleteTodo ? (
-                  <BevelButton
-                    accessibilityRole="button"
-                    accessibilityLabel={t('Bağlı Görevi Tamamla', 'Complete Linked Task')}
-                    onPress={handleCompleteTodo}
-                    backgroundColor={palette.successSoft}
-                    pressedBackgroundColor={palette.surfaceInteractive}
-                    style={{ borderColor: palette.success }}
-                    contentStyle={styles.completeTodoContent}
-                  >
-                    <CheckPixelIcon size={13} color={palette.success} />
-                    <Text
-                      style={[
-                        styles.completeTodoText,
-                        { color: palette.success, fontFamily: FONTS.uiBold },
-                      ]}
-                    >
-                      {t('Bağlı Görevi Tamamla', 'Complete Linked Task')}
-                    </Text>
-                  </BevelButton>
-                ) : (
-                  <View style={styles.doneBadgeRow}>
-                    <CheckPixelIcon size={13} color={palette.success} />
-                    <Text
-                      style={[
-                        styles.doneBadgeText,
-                        { color: palette.success, fontFamily: FONTS.uiMedium },
-                      ]}
-                    >
-                      {t('Görev tamamlandı', 'Task completed')}
-                    </Text>
-                  </View>
-                )}
               </View>
-            ) : null}
 
-            {/* Eylemler */}
-            <View style={styles.actions}>
-              <BevelButton
-                accessibilityRole="button"
-                accessibilityLabel={breakCtaLabel}
-                onPress={onStartBreak}
-                backgroundColor={palette.brand.primary}
-                pressedBackgroundColor={palette.brand.primaryPressed}
-                style={styles.fullBtn}
-                contentStyle={styles.primaryCtaContent}
-              >
-                <Text
-                  style={[
-                    styles.primaryCtaText,
-                    NUMERIC_TEXT_STYLE,
-                    { color: palette.brand.onPrimary, fontFamily: FONTS.uiBold },
-                  ]}
-                >
-                  {breakCtaLabel}
-                </Text>
-              </BevelButton>
+              <MotionReveal delay={55} duration={185} travel={7} style={[styles.summary, { backgroundColor: p.bgSecondary, borderColor: p.borderSubtle }]}>
+                <View style={styles.metrics}>
+                  <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+                    {t('Odak süresi', 'Focus time')}
+                  </Text>
+                  <Text testID="completed-focus-duration" style={[styles.duration, NUMERIC_TEXT_STYLE, { color: p.ink, fontFamily: FONTS.numericBold }]}>
+                    {duration}
+                  </Text>
+                </View>
+                {summary.todoId && summary.todoTitle ? (
+                  <View style={[styles.linked, { borderTopColor: p.divider }]}>
+                    <View style={styles.metrics}>
+                      <Text style={[styles.caption, { color: p.inkMuted, fontFamily: FONTS.uiSemiBold }]}>
+                        {t('Bağlı görev', 'Linked task')}
+                      </Text>
+                      <Text numberOfLines={3} style={[styles.task, { color: p.ink, fontFamily: FONTS.uiSemiBold }]}>
+                        {summary.todoTitle}
+                      </Text>
+                    </View>
+                    {completed ? (
+                      <Text accessibilityRole="status" accessibilityLiveRegion="polite"
+                        style={[styles.caption, { color: p.success, fontFamily: FONTS.uiBold }]}>
+                        {t('Görev tamamlandı', 'Task completed')}
+                      </Text>
+                    ) : (
+                      <BevelButton accessibilityRole="button" accessibilityLabel={t('Görevi tamamla', 'Complete task')}
+                        accessibilityState={{ busy: saving }} disabled={saving} onPress={() => void completeTask()}
+                        backgroundColor={p.surface} pressedBackgroundColor={p.surfaceInteractive}
+                        style={styles.linkedButton} contentStyle={styles.smallButton}>
+                        <CheckPixelIcon size={14} color={p.success} />
+                        <Text style={{ color: p.ink, fontFamily: FONTS.uiSemiBold }}>
+                          {saving ? t('Kaydediliyor…', 'Saving…') : t('Görevi tamamla', 'Complete task')}
+                        </Text>
+                      </BevelButton>
+                    )}
+                    {taskStatus === 'error' ? (
+                      <Text accessibilityRole="alert" accessibilityLiveRegion="polite"
+                        style={{ color: p.danger, fontFamily: FONTS.ui }}>
+                        {t('Görev kaydedilemedi. Tekrar dene.', 'Could not save the task. Try again.')}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </MotionReveal>
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('Şimdilik Kapat', 'Dismiss for Now')}
-                onPress={onDismiss}
-                style={({ pressed }) => [
-                  styles.dismissBtn,
-                  { opacity: pressed ? 0.7 : 1 },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.dismissText,
-                    { color: palette.inkMuted, fontFamily: FONTS.uiMedium },
-                  ]}
-                >
-                  {t('Şimdilik Kapat', 'Dismiss for Now')}
+              <MotionReveal delay={110} duration={170} travel={5} style={styles.actions}>
+                <Text style={[styles.breakHint, { color: p.inkMuted, fontFamily: FONTS.ui }]}>
+                  {t('Mola sen başlatınca başlar.', 'Your break starts when you choose.')}
                 </Text>
-              </Pressable>
-            </View>
+                <BevelButton accessibilityRole="button" accessibilityLabel={breakLabel}
+                  onPress={() => { if (!starting.current) { starting.current = true; onStartBreak(); } }}
+                  backgroundColor={p.brand.primary} pressedBackgroundColor={p.brand.primaryPressed}
+                  contentStyle={styles.breakButton}>
+                  <Text style={{ color: p.brand.onPrimary, fontFamily: FONTS.uiBold, fontSize: 15 }}>{breakLabel}</Text>
+                </BevelButton>
+                <Pressable accessibilityRole="button" onPress={onDismiss} style={({ pressed }) => [styles.dismiss, { opacity: pressed ? 0.7 : 1 }]}>
+                  <Text style={{ color: p.inkMuted, fontFamily: FONTS.uiSemiBold }}>{t('Şimdilik kapat', 'Dismiss for now')}</Text>
+                </Pressable>
+              </MotionReveal>
+            </ScrollView>
           </BevelBox>
         </View>
       </View>
@@ -272,131 +155,30 @@ function FocusCompleteContent({
   );
 }
 
-/**
- * Bir Pomodoro odak oturumu doğal biçimde tamamlandığında açılan kutlama ve mola geçiş ritüeli.
- */
-export function FocusCompleteModal({
-  summary,
-  onDismiss,
-  onStartBreak,
-  onCompleteLinkedTodo,
-}: FocusCompleteModalProps) {
+export function FocusCompleteModal({ summary, ...props }: FocusCompleteModalProps) {
   if (!summary) return null;
-
-  return (
-    <FocusCompleteContent
-      key={`focus-complete-${summary.minutes}-${summary.todoId ?? 'none'}`}
-      summary={summary}
-      onDismiss={onDismiss}
-      onStartBreak={onStartBreak}
-      onCompleteLinkedTodo={onCompleteLinkedTodo}
-    />
-  );
+  return <FocusCompleteContent summary={summary} {...props} />;
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: SPACING.lg,
-  },
-  dialogWrap: {
-    width: '100%',
-    maxWidth: 380,
-    borderRadius: RADIUS.md,
-  },
-  dialogInner: {
-    padding: SPACING.xl,
-    gap: 16,
-    alignItems: 'center',
-  },
-  hero: {
-    alignItems: 'center',
-    gap: 8,
-  },
-  eyebrow: {
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.8,
-  },
-  title: {
-    fontSize: 21,
-    fontWeight: '700',
-    lineHeight: 27,
-    textAlign: 'center',
-  },
-  pillsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  statPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderWidth: 1,
-    borderRadius: RADIUS.sm,
-  },
-  statPillText: {
-    fontSize: 12,
-  },
-  linkedCard: {
-    width: '100%',
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
-    padding: 12,
-    gap: 10,
-  },
-  linkedTitle: {
-    fontSize: 13.5,
-    fontWeight: '600',
-  },
-  completeTodoContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  completeTodoText: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  doneBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  doneBadgeText: {
-    fontSize: 12.5,
-    fontWeight: '500',
-  },
-  actions: {
-    width: '100%',
-    gap: 10,
-    alignItems: 'center',
-  },
-  fullBtn: {
-    width: '100%',
-  },
-  primaryCtaContent: {
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  primaryCtaText: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  dismissBtn: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  dismissText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: SPACING.lg },
+  dialogWrap: { width: '100%', maxWidth: 430 },
+  inner: { padding: SPACING.xl, gap: SPACING.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerCopy: { flex: 1, minWidth: 0, gap: 4 },
+  medallion: { width: 43, height: 43, borderRadius: RADIUS.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  eyebrow: { fontSize: 10, letterSpacing: 1.1 },
+  title: { fontSize: 21, lineHeight: 27 },
+  summary: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md, gap: SPACING.md },
+  metrics: { gap: 3 },
+  caption: { fontSize: 12, lineHeight: 17 },
+  duration: { fontSize: 27, lineHeight: 33 },
+  linked: { borderTopWidth: 1, paddingTop: SPACING.sm, gap: SPACING.sm },
+  task: { fontSize: 15, lineHeight: 20 },
+  linkedButton: { alignSelf: 'flex-start' },
+  smallButton: { minHeight: MIN_TOUCH_TARGET, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 7 },
+  actions: { gap: SPACING.xs },
+  breakHint: { fontSize: 13, lineHeight: 18, marginBottom: SPACING.xs },
+  breakButton: { minHeight: 48, paddingHorizontal: 12, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
+  dismiss: { minHeight: MIN_TOUCH_TARGET, alignItems: 'center', justifyContent: 'center', paddingHorizontal: SPACING.sm },
 });

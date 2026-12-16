@@ -1,3 +1,6 @@
+import { ultraSurface } from '@/theme/ultraMaterial';
+import { LIQUID_GLASS_FILL } from '@/theme/glassTokens';
+import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -28,6 +31,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { ClosePixelIcon } from '@/components/icons/RetroIcons';
+import { useI18n } from '@/i18n/useI18n';
 import {
   GESTURE_THRESHOLDS,
   MOTION_DURATIONS,
@@ -35,7 +39,7 @@ import {
   useMotionPreference,
 } from '@/theme/motion';
 import { useAppTheme } from '@/theme/ThemeContext';
-import { FONTS, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
+import { FONTS, MIN_TOUCH_TARGET, RADIUS, SPACING, THEME_SHADOWS } from '@/theme/tokens';
 import { triggerSelectHaptic } from '@/utils/haptics';
 
 const UPWARD_RUBBER_BAND = 0.25;
@@ -69,7 +73,11 @@ export function InteractiveBottomSheet({
   accessibilityLabel,
   children,
 }: InteractiveBottomSheetProps) {
+  const supportsGlass = useGlassSurface();
   const { palette, settings } = useAppTheme();
+  const crystal = settings.liquidGlass;
+  const glass = crystal && supportsGlass;
+  const { t } = useI18n();
   const { reducedMotion } = useMotionPreference();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
@@ -390,6 +398,7 @@ export function InteractiveBottomSheet({
       animationType="none"
       statusBarTranslucent
       onRequestClose={requestClose}
+      {...(Platform.OS === 'web' ? { accessibilityLabel: accessibilityLabel ?? title } : {})}
     >
       <GestureHandlerRootView style={styles.root}>
         <Animated.View
@@ -402,8 +411,10 @@ export function InteractiveBottomSheet({
         />
 
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Pencereyi kapat"
+          accessible={false}
+          focusable={false}
+          aria-hidden
+          importantForAccessibility="no-hide-descendants"
           onPress={requestClose}
           style={StyleSheet.absoluteFill}
         />
@@ -425,11 +436,12 @@ export function InteractiveBottomSheet({
               sheetAnimatedStyle,
             ]}
           >
-            <View
+            <View {...ultraSurface(palette.mode, 'modal')} testID={crystal ? (glass ? 'crystal-sheet' : 'crystal-sheet-solid') : (glass ? 'glass-sheet' : 'opaque-sheet')}
               style={[
                 styles.sheetSurface,
                 {
-                  backgroundColor: palette.surfaceElevated,
+                  backgroundColor: crystal && glass ? LIQUID_GLASS_FILL : glassTint(palette.surfaceElevated, palette.isDark, glass),
+                  ...(crystal && { borderTopLeftRadius: 30, borderTopRightRadius: 30 }),
                   borderColor: palette.borderSubtle,
                   paddingBottom: bottomPadding,
                 },
@@ -441,7 +453,7 @@ export function InteractiveBottomSheet({
                   style={[
                     styles.dragZone,
                     {
-                      backgroundColor: palette.surfaceElevated,
+                      backgroundColor: glass ? 'transparent' : palette.surfaceElevated,
                       borderBottomColor: palette.borderSubtle,
                     },
                   ]}
@@ -471,7 +483,7 @@ export function InteractiveBottomSheet({
                         </View>
                       ) : null}
                       <Text
-                        numberOfLines={1}
+                        accessibilityRole="header"
                         style={[
                           styles.headerTitle,
                           {
@@ -486,7 +498,7 @@ export function InteractiveBottomSheet({
 
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Kapat"
+                      accessibilityLabel={t('Kapat', 'Close')}
                       onPress={requestClose}
                       hitSlop={10}
                       style={({ pressed }) => [
@@ -563,6 +575,7 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -576,12 +589,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   headerTitle: {
+    flexShrink: 1,
     fontSize: 17,
     letterSpacing: 0.3,
   },
   closeBtn: {
-    width: 30,
-    height: 30,
+    minWidth: MIN_TOUCH_TARGET,
+    minHeight: MIN_TOUCH_TARGET,
     borderRadius: RADIUS.sm,
     borderWidth: 1,
     alignItems: 'center',
