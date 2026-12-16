@@ -1,4 +1,3 @@
-import { OnboardingLanguageButton } from './OnboardingLanguageButton';
 import { useMascotName, withMascotName } from '@/context/MascotContext';
 import { GuidedTour } from './GuidedTour';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -472,7 +471,6 @@ function OnboardingStoryContent({ initialSceneIndex }: OnboardingStoryContentPro
             </View>
 
             <View style={styles.topRightGroup}>
-              <OnboardingLanguageButton palette={palette} />
               {!isReplay && (
               <Pressable
                 accessibilityRole="button"

@@ -1,4 +1,4 @@
-import { isUltraTheme, ULTRA_THEME_MODES, type ThemeMode } from '@/types/todo';
+import { isUltraTheme, type ThemeMode } from '@/types/todo';
 import { UltraJewel } from '@/theme/ultraMaterial';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -26,12 +26,6 @@ export function ThemeStudio({ modes, mode, glass, onMode, onGlass }: Props) {
     setDirection(delta);
     onMode(modes[(index + delta + modes.length) % modes.length]);
   }, [index, modes, onMode]);
-  const ultraOptions = ULTRA_THEME_MODES.filter(candidate => modes.includes(candidate));
-  const chooseUltra = (candidate: ThemeMode) => {
-    if (candidate === mode) return;
-    setDirection(modes.indexOf(candidate) > index ? 1 : -1);
-    onMode(candidate);
-  };
   const lastMode = useRef(mode);
   useEffect(() => {
     const changed = lastMode.current !== mode;
@@ -87,7 +81,7 @@ export function ThemeStudio({ modes, mode, glass, onMode, onGlass }: Props) {
     if (!node) return;
     const handle = (e: KeyboardEvent) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      if ((e.target as HTMLElement | null)?.closest('[data-testid=buti-finish-controls],[data-testid=buti-ultra-controls]')) return;
+      if ((e.target as HTMLElement | null)?.closest('[data-testid=buti-finish-controls]')) return;
       e.preventDefault();
       step(e.key === 'ArrowLeft' ? -1 : 1);
     };
@@ -162,30 +156,6 @@ export function ThemeStudio({ modes, mode, glass, onMode, onGlass }: Props) {
         <Text style={[styles.choiceLabel, { color: p.ink }]}>{glass === value ? '✓  ' : ''}{value ? t('Cam', 'Glass') : t('Mat', 'Matte')}</Text>
       </Pressable>)}
     </View>}
-    {ultraOptions.length > 0 && <View testID="buti-ultra-controls" accessibilityRole="group" accessibilityLabel="Ultra Liquid Glass"
-      style={[styles.ultraRow, { backgroundColor: p.surfaceSecondary, borderColor: p.borderSubtle }]}>
-      <View style={styles.ultraLabel}>
-        <UltraJewel size={19} light={!p.isDark} />
-        <Text style={[styles.ultraTitle, {color: p.ink}]}>Ultra Liquid Glass</Text>
-      </View>
-      <View style={styles.ultraChoices}>
-        {ultraOptions.map(option => {
-          const day = option === 'ultra-liquid-light';
-          const active = mode === option;
-          const label = day ? t('Açık', 'Light') : t('Koyu', 'Dark');
-          return <Pressable key={option} testID={`buti-preview-${option}`} accessibilityRole="button"
-            aria-pressed={active} accessibilityState={{selected:active}} accessibilityLabel={`Ultra Liquid Glass · ${label}`}
-            onPress={() => chooseUltra(option)}
-            style={({ pressed }) => [styles.choice, styles.ultraChoice, {
-              borderColor: active ? p.primary : p.borderSubtle,
-              backgroundColor: active ? p.primarySoft : pressed ? p.surfacePressed : p.surfaceElevated,
-            }]}>
-            <View aria-hidden style={[styles.ultraSwatch, { backgroundColor: day ? '#E3EDFF' : '#192C4B', borderColor: day ? '#9CB2D4' : '#6886B3' }]} />
-            <Text style={[styles.choiceLabel, { color: p.ink }]}>{active ? '✓ ' : ''}{label}</Text>
-          </Pressable>;
-        })}
-      </View>
-    </View>}
     <Text style={[styles.materialHint, { color: p.inkMuted }]}>
       {ultra ? (p.isDark
         ? t('Obsidyen üzerinde prizmatik kristal.', 'Prismatic crystal over obsidian.')
@@ -220,11 +190,5 @@ const styles = StyleSheet.create({
   finishes: { flexDirection: 'row', borderRadius: 13, borderWidth: 1, padding: 3, gap: 4 },
   choice: { flex: 1, minHeight: 44, borderWidth: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   choiceLabel: { fontFamily: FONTS.uiSemiBold, fontSize: 13 },
-  ultraRow: { borderRadius: 13, borderWidth: 1, padding: 5, gap: 4 },
-  ultraLabel: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, gap: 5 },
-  ultraTitle: { fontFamily: FONTS.uiSemiBold, fontSize: 12, flexShrink: 1 },
-  ultraChoices: { flexDirection: 'row', gap: 4 },
-  ultraChoice: { flexDirection: 'row', gap: 5 },
-  ultraSwatch: { width: 11, height: 11, borderRadius: 6, borderWidth: 1 },
   materialHint: { fontFamily: FONTS.ui, fontSize: 12, textAlign: 'center', marginBottom: 6 },
 });

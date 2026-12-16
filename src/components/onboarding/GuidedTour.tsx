@@ -1,4 +1,3 @@
-import { OnboardingLanguageButton } from './OnboardingLanguageButton';
 import { usePathname, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -194,7 +193,6 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
                   </View>}
                   <Text style={[styles.label, { color: palette.inkMuted }]}>{step ? `${stage + 1} / ${steps.length} · ${step.tab}` : `BUTINO / ${mascotName.toUpperCase()}`}</Text>
                 </View>
-                <OnboardingLanguageButton palette={palette} />
               </View>
               {welcome && <View style={[styles.mascot, { backgroundColor: palette.primarySoft }]}>
                 <MascotAvatar scene="welcome" size={short ? 48 : small ? 62 : 76} />
@@ -205,7 +203,7 @@ export function GuidedTour({ initialStage = -2 }: { initialStage?: -1 | -2 }) {
               <Text style={[styles.description, { color: palette.inkMuted }]}>
                 {step?.body ?? (welcome
                   ? t('İstersen Butino’yu birlikte gezelim. Önce temanı seçer, sonra dört ekranda neler yapabileceğine bakarız.', 'Want me to show you around Butino? We’ll pick a theme, then see what you can do on each of the four screens.')
-                  : t('Mat ve Cam yüzeyleri karşılaştır veya Ultra Liquid Glass’ın açık ve koyu görünümlerini dene.', 'Compare matte and glass finishes, or try Ultra Liquid Glass in light and dark.'))}
+                  : t('Temaları oklarla veya kaydırarak gez. Mat ve Cam seçeneklerini önizle.', 'Browse themes with the arrows or by swiping. Preview matte and glass finishes.'))}
               </Text>
               {theme && <ThemeStudio modes={themeOptions} mode={checked} glass={glass} onMode={setChosen} onGlass={setFinishDraft} />}
             </MotionReveal>
