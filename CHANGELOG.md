@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Dil geçişi:** EN/TR düğmesi yalnızca ilk maskot seçiminde görünür; dil daha sonra Ayarlar’dan değiştirilebilir.
 - **Tema seçimi:** Tanıtımda Ultra Liquid Glass Açık ve Koyu, diğer temalarla aynı sırada gezilir.
+- **Şifre:** Yeni kayıt ve şifre yenileme için alt sınır sekiz karakter.
 - **Web hesabı:** Profil’den isteğe bağlı e-posta kaydı, giriş ve şifre yenileme. Yerel görev ve odak kayıtları girişte buluta aktarılmaz.
 - **Ayarlar:** Ses önizlemesi ve tanıtım turunu tekrar açma yalnızca geliştirici araçlarında. İlk açılış tanıtımı ve normal tercihler korunuyor.
 - **Belgeler:** Tam Türkçe ve İngilizce README; güncel ekran görüntüleri, kurulum ve gizlilik bağlantıları.
@@ -18,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Language switch:** An EN/TR button appears only on the first-launch mascot picker. The language can also be changed in Settings.
 - **Theme picker:** Ultra Liquid Glass Light and Dark use the same carousel as the other themes.
+- **Password:** Registration and password recovery require at least eight characters.
 - **Web accounts:** Optional email registration, sign-in, and password recovery from Profile. Signing in does not upload local tasks or focus records.
 - **Settings:** Sound previews and tour replay are developer-only. First-launch onboarding and normal preferences are unchanged.
 - **Documentation:** Full Turkish and English READMEs with current screenshots, setup instructions, and privacy links.

@@ -1,3 +1,4 @@
+import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import React, { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -76,8 +77,12 @@ export function AuthTerminalCard() {
       setErrorMsg(t('Geçerli bir e-posta adresi gir.', 'Enter a valid email address.'));
       return;
     }
-    if (password.length < 6) {
-      setErrorMsg(t('Şifre en az 6 karakter olmalı.', 'Password must be at least 6 characters.'));
+    if (mode === 'login' && !password) {
+      setErrorMsg(t('Şifreni gir.', 'Enter your password.'));
+      return;
+    }
+    if (mode === 'register' && !hasMinimumNewPasswordLength(password)) {
+      setErrorMsg(t(`Şifre en az ${MIN_NEW_PASSWORD_LENGTH} karakter olmalı.`, `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters.`));
       return;
     }
     if (mode === 'register' && displayName.trim().length < 2) {

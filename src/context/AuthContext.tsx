@@ -1,3 +1,4 @@
+import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import type { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { translateText } from '@/i18n/core';
@@ -176,6 +177,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ),
         };
       }
+      if (!hasMinimumNewPasswordLength(password)) {
+        return { ok: false, error: translateText(lang, `Şifre en az ${MIN_NEW_PASSWORD_LENGTH} karakter olmalı.`, `Password must be at least ${MIN_NEW_PASSWORD_LENGTH} characters.`) };
+      }
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
@@ -212,7 +216,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [lang]);
 
   const finishPasswordReset = useCallback(async (password: string): Promise<AuthActionResult> => {
-    if (!emailWebAccounts || !supabase || !userId || recoveryUserId !== userId || password.length < 12) {
+    if (!emailWebAccounts || !supabase || !userId || recoveryUserId !== userId || !hasMinimumNewPasswordLength(password)) {
       return { ok: false };
     }
     const client = supabase;

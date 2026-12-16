@@ -1,3 +1,4 @@
+import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MotionReveal } from '@/components/ui/MotionReveal';
@@ -48,8 +49,8 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
       warn(t('Geçerli bir e-posta adresi gir.', 'Enter a valid email address.'));
       return;
     }
-    if (needsPasswordConfirmation && password.length < 12) {
-      warn(t('En az 12 karakterli bir şifre seç.', 'Choose a password with at least 12 characters.'));
+    if (needsPasswordConfirmation && !hasMinimumNewPasswordLength(password)) {
+      warn(t(`En az ${MIN_NEW_PASSWORD_LENGTH} karakterli bir şifre seç.`, `Choose a password with at least ${MIN_NEW_PASSWORD_LENGTH} characters.`));
       return;
     }
     if (needsPasswordConfirmation && password !== passwordConfirmation) {
@@ -113,9 +114,9 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         </View>
         <Text accessibilityRole="header" style={[styles.heading, { color: palette.ink }]}>{label}</Text>
         <Text style={[styles.detail, { color: palette.inkMuted }]}>
-          {recovery ? t('En az 12 karakter kullan.', 'Use at least 12 characters.')
-            : mode === 'register' ? t('E-postanı doğrulayarak hesabını aç. En az 12 karakterli bir şifre seç.',
-              'Verify your email to create your account. Choose a password with at least 12 characters.')
+          {recovery ? t(`En az ${MIN_NEW_PASSWORD_LENGTH} karakter kullan.`, `Use at least ${MIN_NEW_PASSWORD_LENGTH} characters.`)
+            : mode === 'register' ? t(`E-postanı doğrulayarak hesabını aç. En az ${MIN_NEW_PASSWORD_LENGTH} karakterli bir şifre seç.`,
+              `Verify your email to create your account. Choose a password with at least ${MIN_NEW_PASSWORD_LENGTH} characters.`)
             : mode === 'reset' ? t('Bağlantıyı kaydolduğun e-posta adresine gönderelim.',
               'We’ll send a link to the email you registered with.')
             : t('Hesap açmadan da Butino’yu kullanabilirsin.', 'You can use Butino without an account.')}

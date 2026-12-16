@@ -2,7 +2,7 @@
 
 Off by default, including GitHub Pages. Merging the code does not enable accounts. For GitHub Pages, set the repository Actions variable `BUTINO_EMAIL_AUTH_ENABLED` to `true` only after verification. The workflow uses `BUTINO_SUPABASE_URL` and `BUTINO_SUPABASE_PUBLISHABLE_KEY` as public browser configuration. Set the flag to `false` or remove it, then redeploy to roll back to guest mode.
 
-- Enable the Email provider and require email confirmation in the Butino Supabase project. Use a minimum 12-character password in the provider settings as well as the UI.
+- Enable the Email provider and require email confirmation in the Butino Supabase project. Use a minimum 8-character password in the provider settings as well as the UI.
 - In **Auth → Emails → SMTP Settings**, configure a verified sender and SMTP credentials. Leave the Supabase defaults only for project-team testing. Disable click tracking on confirmation and recovery emails. Never store SMTP credentials in the repository or in browser code.
 - Set the site URL to `https://mustafamirzasimsek.github.io/focusflow/`. Use `https://mustafamirzasimsek.github.io/focusflow/profile` as the only public account callback (no wildcard). If an owner-only QA build is needed, add its exact HTTPS profile URL temporarily and remove it before launch. Use the normal Supabase confirmation and recovery links. The flow uses PKCE; testers must open the link in the same browser they used to start it. No Google provider is required.
 - The first-party browser build accepts the exact Butino Supabase URL, an `sb_publishable_` key, and `EXPO_PUBLIC_BUTINO_EMAIL_AUTH=true`. Pass only the publishable client configuration when producing an account-enabled build. Never supply an admin/secret/legacy service key.
