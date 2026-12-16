@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Tanıtım turu:** Tur, artık yalnızca geliştirici araçlarında olan “turu yeniden aç” seçeneğini vaat etmiyor.
 - **Hız:** Kısa bildirimler artık tüm ekranları yeniden çizdirmiyor.
 - **Yedek dışa aktarma:** Görev listesi okunamazken yedek almak çökme yerine hata mesajı gösterir.
+- **Aydınlatma Metni:** Veri sorumlusu (Mirza) ve iletişim e-postası (Butinnooo@gmail.com) eklendi; talepler artık GitHub yerine e-postayla iletilir.
 
 ### English
 
@@ -35,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Guided tour:** The tour no longer promises a replay that is only in developer tools.
 - **Speed:** Short notices no longer re-render every screen.
 - **Backup export:** Exporting while the task list is unreadable shows an error instead of crashing.
+- **Privacy Notice:** Added the data controller (Mirza) and contact email (Butinnooo@gmail.com); requests now go by email instead of GitHub.
 
 ## [2.0.1] - 2026-12-16
 

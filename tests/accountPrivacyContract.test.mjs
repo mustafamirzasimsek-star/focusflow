@@ -78,6 +78,11 @@ test('a KVKK privacy notice exists and is reachable where data is collected and 
     assert.ok(notice.includes(part), part);
   }
   assert.match(read('src/utils/legalLinks.ts'), /docs\/aydinlatma-metni\.md/);
+  // The controller and contact address come from the owner; keep them in both languages.
+  assert.match(notice, /geliştiricisi Mirza'dır/);
+  assert.match(notice, /The data controller is Mirza/);
+  assert.ok(notice.split('mailto:Butinnooo@gmail.com').length - 1 >= 4);
+  assert.match(read('docs/web-account-privacy.md'), /mailto:Butinnooo@gmail\.com/);
   for (const path of ['src/components/auth/AuthTerminalCard.tsx', 'src/components/auth/EmailWebCard.tsx', 'src/components/hud/SettingsModal.tsx']) {
     assert.match(read(path), /onPress=\{openPrivacyNotice\}/, path);
   }

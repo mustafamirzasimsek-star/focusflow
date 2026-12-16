@@ -8,7 +8,7 @@ Görevlerin ve odak geçmişin bu tarayıcıda kalır; giriş yapmak bunları bu
 
 Hesabını uygulamanın içinden silebilirsin: Profil ekranının altındaki **Hesabı sil** bağlantısına dokun ve onayla. Bu, hesabını, profilini ve sunucudaki hesap kayıtlarını kalıcı olarak siler. Bu cihazdaki görevlerin, geri sayımların ve odak geçmişin silinmez.
 
-Uygulamaya erişemiyorsan ya da hesabınla ilgili başka bir sorun varsa [Butino deposu](https://github.com/mustafamirzasimsek/focusflow/issues/new) üzerinden proje sahibinden özel bir iletişim kanalı iste. Herkese açık bildirime hesap e-postanı, şifreni veya doğrulama bağlantını yazma.
+Uygulamaya erişemiyorsan ya da hesabınla ilgili başka bir sorun varsa [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com) adresine e-posta gönder. Şifreni veya doğrulama bağlantını e-postayla gönderme.
 
 ## Butino web accounts and privacy
 
@@ -20,4 +20,4 @@ Tasks and focus history stay in your browser and are not uploaded when you sign 
 
 You can delete your account inside the app: open Profile, tap **Delete account** at the bottom and confirm. This permanently deletes your account, profile and account records on the server. Tasks, countdowns and focus history on this device are not removed.
 
-If you can't reach the app, or for any other account question, ask the maintainer for a private contact channel via the [Butino repository](https://github.com/mustafamirzasimsek/focusflow/issues/new). Do not put your account email, password or verification link in a public issue.
+If you can't reach the app, or for any other account question, email [Butinnooo@gmail.com](mailto:Butinnooo@gmail.com). Do not send your password or a verification link by email.
