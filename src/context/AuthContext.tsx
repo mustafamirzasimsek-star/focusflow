@@ -1,3 +1,4 @@
+import { NEW_ACCOUNT_REGISTRATION_ENABLED, REGISTRATION_PAUSED_TITLE } from '@/utils/registrationPolicy';
 import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import type { Session, User } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -169,6 +170,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signUp = useCallback(
     async (email: string, password: string, displayName: string): Promise<AuthActionResult> => {
+      if (!NEW_ACCOUNT_REGISTRATION_ENABLED) {
+        return { ok: false, error: translateText(lang, REGISTRATION_PAUSED_TITLE.tr, REGISTRATION_PAUSED_TITLE.en) };
+      }
       if (!supabase) {
         return {
           ok: false,

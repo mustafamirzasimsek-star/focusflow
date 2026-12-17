@@ -1,3 +1,4 @@
+import { NEW_ACCOUNT_REGISTRATION_ENABLED, REGISTRATION_PAUSED_TITLE, REGISTRATION_PAUSED_DETAIL } from '@/utils/registrationPolicy';
 import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -30,6 +31,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
     : mode === 'reset' ? t('Şifremi yenile', 'Reset password')
     : t('E-posta ile giriş', 'Sign in with email');
   const changeMode = (next: Mode) => {
+    if (next === 'register' && !NEW_ACCOUNT_REGISTRATION_ENABLED) return;
     setMode(next);
     setPassword('');
     setPasswordConfirmation('');
@@ -122,6 +124,16 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
               'We’ll send a link to the email you registered with.')
             : t('Hesap açmadan da Butino’yu kullanabilirsin.', 'You can use Butino without an account.')}
         </Text>
+        {!NEW_ACCOUNT_REGISTRATION_ENABLED && !recovery && mode === 'login' ? (
+          <View testID="registration-paused" style={[styles.notice, { borderColor: palette.borderSubtle, backgroundColor: palette.bgSecondary }]}>
+            <Text style={[styles.detail, { color: palette.ink, fontWeight: '600' }]}>
+              {t(REGISTRATION_PAUSED_TITLE.tr, REGISTRATION_PAUSED_TITLE.en)}
+            </Text>
+            <Text style={[styles.detail, { color: palette.inkMuted }]}>
+              {t(REGISTRATION_PAUSED_DETAIL.tr, REGISTRATION_PAUSED_DETAIL.en)}
+            </Text>
+          </View>
+        ) : null}
       </View>
       {!recovery ? <TextInput accessibilityLabel={emailLabel} placeholder={emailLabel}
         placeholderTextColor={palette.inkMuted} autoCapitalize="none" autoCorrect={false}
@@ -174,9 +186,9 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
         <Text style={{ color: palette.brand.primary }}>{t('Vazgeç ve çıkış yap', 'Cancel and sign out')}</Text>
       </Pressable> : <>
         <View style={styles.secondaryActions}>
-          <Pressable accessibilityRole="button" onPress={() => changeMode(mode === 'login' ? 'register' : 'login')} disabled={busy} style={styles.secondaryButton}>
+          {(mode !== 'login' || NEW_ACCOUNT_REGISTRATION_ENABLED) ? <Pressable accessibilityRole="button" onPress={() => changeMode(mode === 'login' ? 'register' : 'login')} disabled={busy} style={styles.secondaryButton}>
             <Text style={{ color: palette.brand.primary }}>{mode === 'login' ? t('Yeni hesap aç', 'Create an account') : t('Girişe dön', 'Back to sign in')}</Text>
-          </Pressable>
+          </Pressable> : null}
           {mode === 'login' ? <Pressable accessibilityRole="button" onPress={() => changeMode('reset')} disabled={busy} style={styles.secondaryButton}>
             <Text style={{ color: palette.brand.primary }}>{t('Şifremi unuttum', 'Forgot password')}</Text>
           </Pressable> : null}
@@ -186,6 +198,11 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
             {t('Görevlerin ve odak geçmişin bu tarayıcıda kalır.',
               'Your tasks and focus history stay in this browser.')}
           </Text>
+          {mode !== 'register' ? <Pressable accessibilityRole="link" onPress={openPrivacyNotice} style={styles.privacyLink}>
+            <Text style={[styles.detail, { color: palette.brand.primary, textDecorationLine: 'underline' }]}>
+              {t('Aydınlatma Metni', 'Privacy Notice')}
+            </Text>
+          </Pressable> : null}
         </View>
       </>}
     </View>

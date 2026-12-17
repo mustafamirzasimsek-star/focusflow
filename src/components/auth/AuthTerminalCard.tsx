@@ -1,3 +1,4 @@
+import { NEW_ACCOUNT_REGISTRATION_ENABLED, REGISTRATION_PAUSED_TITLE, REGISTRATION_PAUSED_DETAIL } from '@/utils/registrationPolicy';
 import { hasMinimumNewPasswordLength, MIN_NEW_PASSWORD_LENGTH } from '@/utils/passwordPolicy';
 import React, { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
@@ -63,7 +64,7 @@ export function AuthTerminalCard() {
   }));
 
   const switchMode = (nextMode: AuthMode) => {
-    if (nextMode === mode) return;
+    if (nextMode === mode || (nextMode === 'register' && !NEW_ACCOUNT_REGISTRATION_ENABLED)) return;
     void triggerSelectHaptic(settings.hapticsEnabled);
     setMode(nextMode);
     setErrorMsg(null);
@@ -131,7 +132,7 @@ export function AuthTerminalCard() {
   return (
     <View style={styles.wrapper}>
       {/* Segmented Mode Switcher */}
-      <View
+      {NEW_ACCOUNT_REGISTRATION_ENABLED ? <View
         style={[
           styles.tabsShell,
           {
@@ -199,7 +200,14 @@ export function AuthTerminalCard() {
             </Text>
           </Pressable>
         </View>
-      </View>
+      </View> : <View testID="registration-paused">
+        <Text style={[styles.noticeLinkText, { color: palette.ink, fontFamily: FONTS.uiBold }]}>
+          {t(REGISTRATION_PAUSED_TITLE.tr, REGISTRATION_PAUSED_TITLE.en)}
+        </Text>
+        <Text style={[styles.noticeLinkText, { color: palette.inkMuted, fontFamily: FONTS.ui }]}>
+          {t(REGISTRATION_PAUSED_DETAIL.tr, REGISTRATION_PAUSED_DETAIL.en)}
+        </Text>
+      </View>}
 
       {/* Form Yüzeyi */}
       <View style={shadows.card}>
@@ -451,7 +459,7 @@ export function AuthTerminalCard() {
             </Pressable>
           ) : null}
 
-          {mode === 'register' ? (
+          {(mode === 'register' || !NEW_ACCOUNT_REGISTRATION_ENABLED) ? (
             <Pressable
               accessibilityRole="link"
               accessibilityLabel={t('Aydınlatma metnini aç', 'Open the privacy notice')}

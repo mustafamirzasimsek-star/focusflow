@@ -76,7 +76,7 @@ EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_key_here
 ```
 
-Never put a service-role key, secret key, SMTP credentials, or private tokens in an `EXPO_PUBLIC_*` variable or commit them. In the live web app, use Profile to register or sign in by email. For a separate deployment, the first-party email flow requires explicit provider configuration. Signing in does not automatically upload local tasks or focus records. See the [email rollout guide](docs/email-accounts-rollout.md), the [privacy notice](docs/aydinlatma-metni.md#butino-privacy-notice) and [web account notes](docs/web-account-privacy.md).
+Never put a service-role key, secret key, SMTP credentials, or private tokens in an `EXPO_PUBLIC_*` variable or commit them. New account registration is currently closed. You can use Butino as a guest, or use Profile to sign in to your existing account and reset your password. For a separate deployment, the first-party email flow requires explicit provider configuration. Signing in does not automatically upload local tasks or focus records. See the [email rollout guide](docs/email-accounts-rollout.md), the [privacy notice](docs/aydinlatma-metni.md#butino-privacy-notice) and [web account notes](docs/web-account-privacy.md).
 
 ## Stack and project structure
 

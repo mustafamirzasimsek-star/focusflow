@@ -582,8 +582,8 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                 {t('E-posta hesabı', 'Email account')}
               </Text>
               <Text style={{ color: palette.inkMuted, fontFamily: FONTS.ui, fontSize: 13, lineHeight: 19 }}>
-                {t('Bu özel sürüm misafir modunda. E-posta ile kayıt ve giriş canlı demoda. İki sürümün cihaz kayıtları ayrı.',
-                  'This private preview uses guest mode. Sign-up and sign-in are on the live demo. Local data stays separate.')}
+                {t('Bu özel sürüm misafir modunda. Mevcut hesabınla canlı demoda giriş yapabilirsin. İki sürümün cihaz kayıtları ayrı.',
+                  'This private preview uses guest mode. You can sign in to your existing account on the live demo. Local data stays separate.')}
               </Text>
               <Link href={emailWebRedirect} target="_blank" rel="noopener noreferrer"
                 style={{
@@ -592,7 +592,7 @@ export default function ProfileScreen({ isActive = true }: { isActive?: boolean 
                   borderColor: palette.brand.primaryBorder, backgroundColor: palette.brand.primarySoft,
                   color: palette.ink, fontFamily: FONTS.uiSemiBold,
                 }}>
-                {t('Canlı demoda giriş / kayıt', 'Sign in / register on live demo')}
+                {t('Canlı demoda giriş yap', 'Sign in on the live demo')}
               </Link>
             </View>
           </View>
