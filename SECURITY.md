@@ -18,8 +18,13 @@ Please include:
 - Steps to reproduce or a minimal proof of concept.
 - Any affected files, routes, or database policies.
 
-## Security Model Notes
+## Security model
 
-- The live web demo runs strictly in local browser storage (`localStorage`) with zero backend credentials.
-- Self-hosted Supabase deployments rely on `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` only, backed by strict PostgreSQL Row Level Security (`auth.uid() = user_id` / `id`) defined in `supabase/schema.sql`.
-- Never place Supabase `service_role` keys in client code or `EXPO_PUBLIC_*` variables.
+- The GitHub Pages app supports guest use. Tasks, countdowns and focus history stay on the device. Signing in does not upload them.
+- Account-enabled builds use Supabase Auth. Only the project URL and a publishable key belong in public Expo config. Service-role/secret keys, SMTP passwords and database connection strings never belong there.
+- Database access is scoped to the signed-in owner using PostgreSQL Row Level Security and explicit grants in `supabase/schema.sql`. The JS client uses structured Supabase queries instead of concatenating user input into SQL.
+- The current web client persists its session in browser storage and uses PKCE for email recovery. HTTP-only refresh-token storage requires a server-backed session architecture; this static build does not claim it.
+- The production export restricts script and connection origins and suppresses outgoing referrers. HTML policy cannot set HTTP-only protections such as `frame-ancestors`. GitHub Pages manages response headers.
+- This app has no user-upload endpoint or LLM endpoint. Managed authentication limits are enforced by Supabase, not by a client-side counter. Exact live limits, redirect allowlists, and provider settings must be checked separately.
+
+The [release security checklist](docs/release-security.md) separates local build checks from live settings.

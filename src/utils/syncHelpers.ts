@@ -1,4 +1,5 @@
 import type { AppLanguage } from '../i18n/core';
+import { MIN_NEW_PASSWORD_LENGTH } from './passwordPolicy.ts';
 import type { TodoItem } from '../types/todo';
 
 /**
@@ -32,14 +33,18 @@ export function mergeLocalAndRemoteTodos(
 }
 
 /**
- * Supabase Auth hata mesajlarını kullanıcı dostu Türkçe mesajlara çevirir.
+ * Supabase Auth hata mesajlarını kullanıcı dostu Türkçe mesajlara çevirir; sağlayıcının ham mesajı kullanıcıya gösterilmez.
  */
-export function translateAuthErrorTr(message: string, lang: AppLanguage = 'tr'): string {
+export function translateAuthErrorTr(message: string, lang: AppLanguage = 'tr', status?: number): string {
   const lower = message.toLowerCase();
+  if (status === 429 || lower.includes('rate limit') || lower.includes('too many requests')) {
+    return lang === 'en'
+      ? 'Too many attempts. Please wait a moment and try again.'
+      : 'Çok fazla deneme yapıldı. Lütfen biraz bekleyip tekrar dene.';
+  }
   if (lower.includes('different from the old password') || lower.includes('different from the previous password')) {
     return lang === 'en' ? 'Choose a password different from your old one.' : 'Eski şifrenden farklı bir şifre seç.';
   }
-
 
   if (lang === 'en') {
     if (lower.includes('invalid login credentials')) {
@@ -52,18 +57,15 @@ export function translateAuthErrorTr(message: string, lang: AppLanguage = 'tr'):
       return 'An account is already registered with this email.';
     }
     if (lower.includes('password should be at least')) {
-      return 'Password must be at least 6 characters long.';
+      return `Choose a password with at least ${MIN_NEW_PASSWORD_LENGTH} characters.`;
     }
     if (lower.includes('unable to validate email') || lower.includes('invalid email')) {
       return 'Please enter a valid email address.';
     }
-    if (lower.includes('rate limit') || lower.includes('too many requests')) {
-      return 'Too many attempts. Please wait a moment and try again.';
-    }
     if (lower.includes('network') || lower.includes('fetch')) {
       return 'Could not reach the server. Check your internet connection.';
     }
-    return message;
+    return 'Something went wrong. Please try again.';
   }
 
   if (lower.includes('invalid login credentials')) {
@@ -76,17 +78,14 @@ export function translateAuthErrorTr(message: string, lang: AppLanguage = 'tr'):
     return 'Bu e-posta adresiyle zaten bir hesap kayıtlı.';
   }
   if (lower.includes('password should be at least')) {
-    return 'Şifren en az 6 karakter olmalıdır.';
+    return `En az ${MIN_NEW_PASSWORD_LENGTH} karakterli bir şifre seç.`;
   }
   if (lower.includes('unable to validate email') || lower.includes('invalid email')) {
     return 'Geçerli bir e-posta adresi gir.';
-  }
-  if (lower.includes('rate limit') || lower.includes('too many requests')) {
-    return 'Çok fazla deneme yapıldı. Lütfen biraz bekleyip tekrar dene.';
   }
   if (lower.includes('network') || lower.includes('fetch')) {
     return 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.';
   }
 
-  return message;
+  return 'İşlem tamamlanamadı. Lütfen tekrar dene.';
 }

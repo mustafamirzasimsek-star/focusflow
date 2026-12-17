@@ -21,8 +21,8 @@ test('local app-data sync stays disabled until a consent design exists', () => {
 test('guest configuration does not create an auth client when credentials are absent', () => {
   const source = read('src/lib/supabase.ts');
   assert.match(source, /EXPO_PUBLIC_BUTINO_EMAIL_AUTH === 'true'/);
-  assert.match(source, /supabasePublishableKey\.startsWith\('sb_publishable_'\)/);
-  assert.match(source, /const isSupabaseConfigured = wantsFirstPartyEmail\s*\? emailWebAccounts\s*:\s*supabaseUrl\.length > 0 && supabasePublishableKey\.length > 0/);
+  assert.match(source, /const hasPublishableKey = .*sb_publishable_.*\.test\(supabasePublishableKey\)/);
+  assert.match(source, /const isSupabaseConfigured = wantsFirstPartyEmail\s*\? emailWebAccounts\s*:\s*supabaseUrl\.length > 0 && hasPublishableKey/);
   assert.match(source, /const supabase: SupabaseClient \| null = isSupabaseConfigured\s*\? createClient[\s\S]*?\)\s*:\s*null;/);
 });
 

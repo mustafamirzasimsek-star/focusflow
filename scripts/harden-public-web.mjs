@@ -10,9 +10,12 @@ export function hardenPublicHtml(html, emailAuth = false) {
   if (/<meta[^>]+(?:content-security-policy|name=["']referrer["'])/i.test(html)) {
     throw new Error('Public export already defines a browser security policy.');
   }
-  for (const [tag, attrs] of html.matchAll(/<script\b([^>]*)>/gi)) {
-    if (!/\bsrc\s*=\s*["']\//i.test(attrs)) {
-      throw new Error(`Expected the Expo public shell to use external scripts only (${tag.slice(0, 7)}).`);
+  for (const [, attrs] of html.matchAll(/<script\b([^>]*)>/gi)) {
+    const sources = [...attrs.matchAll(/\s+src\s*=\s*(["'])([^"']+)\1/gi)];
+    const src = sources[0]?.[2];
+    if (sources.length !== 1 || !src || !/^\/(?:[A-Za-z0-9_.-]+\/)*[A-Za-z0-9_.-]+\.js$/.test(src) ||
+        src.split('/').some(segment => segment === '.' || segment === '..')) {
+      throw new Error('Expected the Expo public shell to use external scripts from this site only.');
     }
   }
   const policy = [

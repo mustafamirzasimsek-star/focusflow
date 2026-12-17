@@ -7,14 +7,16 @@ const wantsFirstPartyEmail = Platform.OS === 'web' && process.env.EXPO_PUBLIC_BU
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
 const supabasePublishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '';
 
+const hasPublishableKey = /^sb_publishable_[A-Za-z0-9_-]+$/.test(supabasePublishableKey);
+
 export const emailWebAccounts = wantsFirstPartyEmail &&
   supabaseUrl === 'https://cxfccpmgdxycfsgsolti.supabase.co' &&
-  supabasePublishableKey.startsWith('sb_publishable_');
+  hasPublishableKey;
 /** Native builds that talk to the same Supabase project can reset passwords on the web page. */
 export const sharesWebAccountProject = supabaseUrl === 'https://cxfccpmgdxycfsgsolti.supabase.co';
 export const isSupabaseConfigured = wantsFirstPartyEmail
   ? emailWebAccounts
-  : supabaseUrl.length > 0 && supabasePublishableKey.length > 0;
+  : supabaseUrl.length > 0 && hasPublishableKey;
 
 const ExpoStorageAdapter = {
   getItem: (key: string) => {

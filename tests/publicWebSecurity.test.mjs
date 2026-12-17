@@ -23,3 +23,8 @@ test('unexpected inline scripts or a duplicate policy stop the build instead of 
   assert.throws(() => hardenPublicHtml(html.replace('<title>', '<script>0</script><title>')), /external scripts/);
   assert.throws(() => hardenPublicHtml(hardenPublicHtml(html)), /already defines/);
 });
+
+test('public exports only accept same-site JavaScript asset paths', () => {
+  assert.throws(() => hardenPublicHtml(html.replace('/focusflow/entry.js', 'https://example.com/entry.js')), /from this site/);
+  assert.throws(() => hardenPublicHtml(html.replace('/focusflow/entry.js', '/focusflow/entry.txt')), /from this site/);
+});

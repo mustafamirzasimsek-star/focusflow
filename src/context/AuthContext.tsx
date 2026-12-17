@@ -161,7 +161,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password,
       });
       if (error) {
-        return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+        return { ok: false, error: translateAuthErrorTr(error.message, lang, error.status) };
       }
       return { ok: true };
     },
@@ -197,7 +197,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
       });
       if (error) {
-        return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+        return { ok: false, error: translateAuthErrorTr(error.message, lang, error.status) };
       }
       if (data.user && !data.session) {
         return { ok: true, needsEmailConfirmation: true };
@@ -212,7 +212,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: emailWebRedirect });
       // Do not disclose which addresses are registered.
-      if (error && (error.status === 429 || (error.status ?? 0) >= 500)) {
+      if (error?.status === 429) return { ok: false, error: translateAuthErrorTr('', lang, 429) };
+      if (error && (error.status ?? 0) >= 500) {
         return { ok: false, error: translateText(lang, 'Şu anda e-posta gönderilemiyor. Daha sonra tekrar dene.', 'Cannot send email right now. Try again later.') };
       }
       return { ok: true };
@@ -235,7 +236,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const account = data.session?.user;
       if (!account?.email || account.id !== recoveryUserId) return { ok: false };
       const { error } = await client.auth.updateUser({ password });
-      if (error) return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+      if (error) return { ok: false, error: translateAuthErrorTr(error.message, lang, error.status) };
 
       // Do not label recovery successful until the actual new password signs in.
       // Retire the one-time recovery session before creating a regular session.
@@ -354,7 +355,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             ),
           };
         }
-        return { ok: false, error: translateAuthErrorTr(error.message, lang) };
+        return { ok: false, error: translateText(lang, 'Profil kaydedilemedi. Lütfen tekrar dene.', 'Could not save your profile. Please try again.') };
       }
 
       if (stillCurrent() && data?.id === userId) {

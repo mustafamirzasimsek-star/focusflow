@@ -75,6 +75,14 @@ test('translateAuthErrorTr translates common Supabase Auth errors to Turkish', (
   assert.match(translateAuthErrorTr('Invalid login credentials'), /hatalı/i);
   assert.match(translateAuthErrorTr('Email not confirmed'), /doğrulanmamış/i);
   assert.match(translateAuthErrorTr('User already registered'), /zaten/i);
-  assert.match(translateAuthErrorTr('Password should be at least 6 characters'), /6 karakter/i);
+  assert.match(translateAuthErrorTr('Password should be at least 6 characters'), /8 karakter/i);
   assert.match(translateAuthErrorTr('New password should be different from the old password.'), /eski şifrenden farklı/i);
+});
+
+test('authorization messages never expose unrecognized provider details', () => {
+  const internal = 'internal provider failure: diagnostic context';
+  assert.equal(translateAuthErrorTr(internal), 'İşlem tamamlanamadı. Lütfen tekrar dene.');
+  assert.equal(translateAuthErrorTr(internal, 'en'), 'Something went wrong. Please try again.');
+  assert.match(translateAuthErrorTr(internal, 'tr', 429), /bekleyip tekrar dene/);
+  assert.match(translateAuthErrorTr(internal, 'en', 429), /Too many attempts/);
 });
