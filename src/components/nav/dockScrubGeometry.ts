@@ -1,11 +1,16 @@
-const RELEASE_SLOP = 9;
+export const DOCK_DRAG_THRESHOLD = 9;
+
+export function classifyDockMove(dx: number, dy: number, dragging: boolean) {
+  'worklet';
+  if (dragging || Math.abs(dx) >= DOCK_DRAG_THRESHOLD) return 'drag';
+  return Math.abs(dy) >= DOCK_DRAG_THRESHOLD ? 'cancel' : 'tap';
+}
 const EDGE_HYSTERESIS = 6;
 
-/** Vertical bounds guard the drop, not preview tracking after a successful hold. */
+/** Vertical bounds guard the drop, not preview tracking after a drag starts. */
 export function isDockDropInBounds(x: number, y: number, width: number, height: number) {
   'worklet';
-  return width > 0 && height > 0 && x >= -RELEASE_SLOP && x <= width + RELEASE_SLOP &&
-    y >= -RELEASE_SLOP && y <= height + RELEASE_SLOP;
+  return width > 0 && height > 0 && x >= 0 && x <= width && y >= 0 && y <= height;
 }
 
 function rawDockProgress(x: number, tabWidth: number, gap: number) {

@@ -4,11 +4,8 @@ import { Gesture } from 'react-native-gesture-handler';
 import { cancelAnimation, type SharedValue, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { MOTION_SPRINGS } from '@/theme/motion';
-import { dockProgressAtX, dockSelectionAtX, isDockDropInBounds } from './dockScrubGeometry';
+import { classifyDockMove, DOCK_DRAG_THRESHOLD, dockProgressAtX, dockSelectionAtX, isDockDropInBounds } from './dockScrubGeometry';
 
-const HOLD_MS = 240;
-const HOLD_SLOP = 8;
-const ARM_MOVEMENT = 9;
 export function useDockScrub({
   track, width, height, tabWidth, gap, count, enabled, onCommit, onTap,
   pagerProgress, activeIndex, reducedMotion,
@@ -28,8 +25,6 @@ export function useDockScrub({
 }) {
   const previewIndex = useSharedValue(-1);
   const scrubbing = useSharedValue(false);
-  const origin = useSharedValue(0);
-  const moved = useSharedValue(false);
 
   const setPreview = useMemo(() => (x: number) => {
     'worklet';
@@ -64,31 +59,24 @@ export function useDockScrub({
 
   const nativeGesture = useMemo(() => Gesture.Pan()
     .enabled(enabled)
-    .activateAfterLongPress(HOLD_MS)
+    .activeOffsetX([-DOCK_DRAG_THRESHOLD, DOCK_DRAG_THRESHOLD])
+    .failOffsetY([-DOCK_DRAG_THRESHOLD, DOCK_DRAG_THRESHOLD])
     .maxPointers(1)
     .shouldCancelWhenOutside(false)
-    .onStart((event) => {
-      origin.set(event.x);
-      moved.set(false);
-    })
+    .onStart((event) => setPreview(event.x))
     .onTouchesDown((event, manager) => {
       if (event.numberOfTouches > 1) manager.fail();
     })
-    .onUpdate((event) => {
-      if (Math.abs(event.x - origin.get()) >= ARM_MOVEMENT) moved.set(true);
-      if (moved.get()) setPreview(event.x);
-    })
+    .onUpdate((event) => setPreview(event.x))
     .onEnd((event, success) => {
-      if (!success || !moved.get()) return;
+      if (!success) return;
       const validDrop = isDockDropInBounds(event.x, event.y, width.get(), height.get());
       if (validDrop) setPreview(event.x);
       const target = finish(validDrop ? previewIndex.get() : -1);
       if (target >= 0) scheduleOnRN(onCommit, target);
     })
-    .onFinalize(() => {
-      moved.set(false);
-      finish(-1);
-    }), [enabled, finish, height, moved, onCommit, origin, previewIndex, setPreview, width]);
+    .onFinalize(() => { finish(-1); }),
+    [enabled, finish, height, onCommit, previewIndex, setPreview, width]);
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof HTMLElement === 'undefined') return;
@@ -99,21 +87,16 @@ export function useDockScrub({
       id: number;
       startX: number;
       startY: number;
-      x: number;
-      y: number;
       left: number;
       top: number;
       startTab: Element | null;
-      held: boolean;
       moved: boolean;
     } | undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    // The browser may synthesize a pointer click after a long touch. Keyboard
+    // The browser may synthesize a compatibility click after touch. Keyboard
     // and assistive software generate click events with detail === 0.
     let suppressPointerClick = false;
 
     function reset(suppress = false) {
-      clearTimeout(timer);
       finish(-1);
       suppressPointerClick ||= suppress;
       const id = press?.id;
@@ -140,45 +123,39 @@ export function useDockScrub({
 
       press = {
         id: event.pointerId, startX: event.clientX, startY: event.clientY,
-        x: event.clientX, y: event.clientY, left: rect.left, top: rect.top,
-        startTab: tabAt(event.clientX, event.clientY), held: false, moved: false,
+        left: rect.left, top: rect.top,
+        startTab: tabAt(event.clientX, event.clientY), moved: false,
       };
-      timer = setTimeout(() => {
-        if (!press || !(element instanceof HTMLElement)) return;
-        press.held = true;
-        suppressPointerClick = true;
-        element.setPointerCapture(press.id);
-      }, HOLD_MS);
     }
 
     function pointerMove(event: PointerEvent) {
       if (!press || press.id !== event.pointerId || !(element instanceof HTMLElement)) return;
-      press.x = event.clientX;
-      press.y = event.clientY;
-      const dx = Math.abs(press.x - press.startX);
-      const dy = Math.abs(press.y - press.startY);
-      if (!press.held) {
-        if (dx > HOLD_SLOP || dy > HOLD_SLOP) reset(true);
-        return;
+      const mode = classifyDockMove(event.clientX - press.startX, event.clientY - press.startY, press.moved);
+      if (mode === 'cancel') { reset(true); return; }
+      if (mode !== 'drag') return;
+      if (!press.moved) {
+        press.moved = true;
+        suppressPointerClick = true;
+        // Transfer capture once horizontal movement distinguishes this from a tap.
+        // Window listeners also cover browsers without pointer capture.
+        try { element.setPointerCapture(press.id); } catch { /* pointer ended */ }
       }
-      if (dx >= ARM_MOVEMENT) press.moved = true;
-      if (press.moved) setPreview(press.x - press.left);
+      setPreview(event.clientX - press.left);
     }
 
     function pointerUp(event: PointerEvent) {
       if (!press || press.id !== event.pointerId || !(element instanceof HTMLElement)) return;
       let index = -1;
       let target = -1;
-      if (press.held && press.moved) {
+      const mode = classifyDockMove(event.clientX - press.startX, event.clientY - press.startY, press.moved);
+      if (mode === 'drag') {
         const x = event.clientX - press.left;
         const y = event.clientY - press.top;
         const validDrop = isDockDropInBounds(x, y, width.get(), height.get());
         if (validDrop) setPreview(x);
         target = finish(validDrop ? previewIndex.get() : -1);
-      } else if (!press.held && press.startTab &&
-        tabAt(event.clientX, event.clientY) === press.startTab &&
-        Math.abs(event.clientX - press.startX) <= HOLD_SLOP &&
-        Math.abs(event.clientY - press.startY) <= HOLD_SLOP) {
+      } else if (mode === 'tap' && press.startTab &&
+        tabAt(event.clientX, event.clientY) === press.startTab) {
         // Some browsers omit the compatibility click after a preceding swipe.
         // Complete a short, stationary touch here; mouse and keyboard still click.
         index = Array.from(element.querySelectorAll('[role="button"]')).indexOf(press.startTab);
@@ -189,6 +166,7 @@ export function useDockScrub({
     }
 
     function pointerLoss(event: PointerEvent) {
+      if (event.type === 'lostpointercapture' && event.target !== element) return;
       if (press?.id === event.pointerId) reset(true);
     }
 

@@ -1,3 +1,4 @@
+import { OpticalDemoProvider } from './OpticalDemoContext';
 import { isUltraTheme } from '@/types/todo';
 import React, {
   createContext,
@@ -239,7 +240,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (
     <ThemeContext.Provider value={value}>
       <ReducedMotionConfig mode={reducedMotion ? ReduceMotion.Always : ReduceMotion.Never} />
-      {children}
+      <OpticalDemoProvider>{children}</OpticalDemoProvider>
     </ThemeContext.Provider>
   );
 }

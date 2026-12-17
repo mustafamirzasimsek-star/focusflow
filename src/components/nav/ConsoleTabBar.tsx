@@ -1,3 +1,4 @@
+import { OpticalTrial } from '@/theme/OpticalTrial';
 import { isUltraTheme } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { glassTint, useGlassSurface } from '@/theme/useGlassSurface';
@@ -460,6 +461,7 @@ export function ConsoleTabBar({
         testID="dock-selection-pill" {...ultraSurface(palette.mode, 'indicator')}
         style={[styles.slidingPill, crystal && styles.crystalPill, slidingPillStyle]}
       >
+        <OpticalTrial kind="dock" tint={palette.isDark ? palette.surfaceElevated : '#fff5df'} dark={palette.isDark} />
         {!crystal && <Animated.View style={[styles.activeBar, indicatorBarStyle]} />}
       </Animated.View>
       {TAB_ITEMS.map((item, index) => (

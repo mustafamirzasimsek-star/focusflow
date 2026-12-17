@@ -1,3 +1,4 @@
+import { OpticalTrial } from '@/theme/OpticalTrial';
 import { isUltraTheme } from '@/types/todo';
 import { ultraSurface } from '@/theme/ultraMaterial';
 import { useTourAnchor } from '@/components/onboarding/tourAnchor';
@@ -355,6 +356,9 @@ export function BevelButton({
     onPressOut?.(event);
   };
 
+  const opticalKind = rest.testID === 'focus-primary-control' || tourAnchor === 'task-add'
+    ? 'action' : tourAnchor === 'search' || tourAnchor === 'settings' ? 'utility' : null;
+  const opticalId = rest.testID ?? (opticalKind ? `butino-optical-${tourAnchor}` : undefined);
   const innerVariantStyle =
     variant === 'flat' || (!isNeutralSurfaceFill && !isBrandPrimaryFill)
       ? styles.innerFlat
@@ -366,6 +370,7 @@ export function BevelButton({
     <AnimatedPressable
       accessibilityRole="button"
       {...rest}
+      testID={opticalId}
       {...(isNeutralSurfaceFill || isBrandPrimaryFill
         ? ultraSurface(palette.mode, rest.testID === 'focus-primary-control' || rest.testID === 'ultra-add-task' ? 'hero-pill' : 'pill', isBrandPrimaryFill)
         : {})}
@@ -376,6 +381,7 @@ export function BevelButton({
       onPressOut={handlePressOut}
       style={[styles.outer, outerAnimatedStyle, style]}
     >
+      {opticalKind && <OpticalTrial kind={opticalKind} tint={restBg} dark={palette.isDark} triggerId={opticalId} disabled={disabled ?? false} />}
       <Animated.View {...(isUltraTheme(palette.mode) && Platform.OS === 'web' ? { dataSet: { ultraFace: 'true' } } : {})} style={[innerVariantStyle, innerAnimatedStyle, contentStyle, pressFace]}>
         {children}
       </Animated.View>
