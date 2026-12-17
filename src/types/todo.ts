@@ -68,9 +68,40 @@ export function normalizeGlassFinish(value: unknown, mode: ThemeMode): boolean {
   return typeof value === 'boolean' ? value : mode === 'liquid';
 }
 
+export type ThemeFinishHistory = Partial<Record<ThemeMode, boolean>>;
+
+export function normalizeThemeFinishHistory(value: unknown, mode: ThemeMode, finish: boolean): ThemeFinishHistory {
+  const result: ThemeFinishHistory = {};
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const stored = value as Record<string, unknown>;
+    for (const key of THEME_MODES) {
+      if (!isUltraTheme(key) && Object.prototype.hasOwnProperty.call(stored, key) && typeof stored[key] === 'boolean') {
+        result[key] = stored[key];
+      }
+    }
+  }
+  if (!isUltraTheme(mode)) result[mode] = finish;
+  return result;
+}
+
+/** A palette recalls its own finish; an unused palette inherits the last ordinary finish. */
+export function applyThemeFinish(previous: SystemSettings, mode: ThemeMode, requested?: boolean): SystemSettings {
+  const from = previous.themeMode;
+  const existing = previous.themeFinishHistory;
+  const history = isUltraTheme(from) || existing?.[from] === previous.liquidGlass
+    ? existing : { ...existing, [from]: previous.liquidGlass };
+  if (isUltraTheme(mode)) return { ...previous, themeMode: mode, themeFinishHistory: history };
+  const liquidGlass = requested ?? history?.[mode] ?? previous.liquidGlass;
+  return {
+    ...previous, themeMode: mode, liquidGlass,
+    themeFinishHistory: { ...history, [mode]: liquidGlass },
+  };
+}
+
 export interface SystemSettings {
   liquidGlass: boolean;
   themeMode: ThemeMode;
+  themeFinishHistory?: ThemeFinishHistory;
   crtEnabled: boolean;
   hapticsEnabled: boolean;
   soundEnabled: boolean;

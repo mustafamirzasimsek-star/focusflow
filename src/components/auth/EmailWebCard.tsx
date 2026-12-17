@@ -146,6 +146,18 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
       {notice ? <MotionReveal key={notice} duration={155} travel={3} style={[styles.notice, { borderColor: failed ? palette.danger : palette.borderSubtle, backgroundColor: failed ? palette.dangerSoft : palette.bgSecondary }]}>
         <Text accessibilityRole={failed ? 'alert' : 'status'} accessibilityLiveRegion="polite" style={[styles.detail, { color: failed ? palette.danger : palette.ink }]}>{notice}</Text>
       </MotionReveal> : null}
+      {!recovery && mode === 'register' ? (
+        <Pressable
+          accessibilityRole="link"
+          testID="register-privacy-notice"
+          onPress={openPrivacyNotice}
+          style={styles.privacyLink}
+        >
+          <Text style={[styles.detail, { color: palette.brand.primary, textDecorationLine: 'underline' }]}>
+            {t('Hesap verilerin nasıl işlenir? Aydınlatma Metni', 'How is your account data used? Privacy Notice')}
+          </Text>
+        </Pressable>
+      ) : null}
       <BevelButton accessibilityRole="button" accessibilityLabel={label}
         disabled={busy} accessibilityState={{ disabled: busy, busy }} aria-busy={busy} onPress={() => void submit()}
         backgroundColor={palette.brand.primary} pressedBackgroundColor={palette.brand.primaryPressed}
@@ -169,10 +181,6 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
             <Text style={{ color: palette.brand.primary }}>{t('Şifremi unuttum', 'Forgot password')}</Text>
           </Pressable> : null}
         </View>
-        {mode === 'register' ? <Pressable accessibilityRole="link"
-          onPress={openPrivacyNotice}>
-          <Text style={[styles.detail, { color: palette.brand.primary }]}>{t('Aydınlatma Metni ve gizlilik', 'Privacy Notice')}</Text>
-        </Pressable> : null}
         <View style={[styles.privacyFooter, { borderColor: palette.borderSubtle }]}>
           <Text style={[styles.detail, { color: palette.inkMuted }]}>
             {t('Görevlerin ve odak geçmişin bu tarayıcıda kalır.',
@@ -196,6 +204,7 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
   secondaryActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10 },
   secondaryButton: { justifyContent: 'center', minHeight: 44, paddingHorizontal: 3 },
+  privacyLink: { minHeight: 44, justifyContent: 'center' },
   privacyFooter: { paddingTop: 9, borderTopWidth: StyleSheet.hairlineWidth },
   passwordRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   passwordField: { flex: 1, minWidth: 0 },

@@ -204,7 +204,7 @@ export function SettingsModal({
     { id: 'lifetime', label: t('Ömür Boyu', 'Lifetime') },
   ];
 
-  const handleSelectTheme = (mode: ThemeMode, isProOnly: boolean, liquidGlass: boolean) => {
+  const handleSelectTheme = (mode: ThemeMode, isProOnly: boolean, liquidGlass?: boolean) => {
     if (isProOnly && !isPro) {
       void triggerSelectHaptic(settings.hapticsEnabled);
       onClose();
@@ -417,87 +417,85 @@ export function SettingsModal({
                               borderColor: selected ? palette.brand.primary : palette.borderSubtle,
                             }]}
                           >
-                            <View style={styles.themeCardTop}>
-                              <View
-                                aria-hidden
-                                testID={selected && crystal && opt.mode === 'liquid' ? 'crystal-swatch' : undefined}
-                                style={[
-                                  styles.swatchCanvas,
-                                  {
-                                    backgroundColor: opt.preview.bg,
-                                    borderColor: opt.preview.borderSubtle,
-                                  },
-                                ]}
-                              >
-                                {isUltraTheme(opt.mode) ? <UltraJewel light={!opt.preview.isDark} /> : <View
+                            <Pressable
+                              testID={`theme-select-${opt.mode}`}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              accessibilityLabel={locked
+                                ? t(`${opt.title}: Pro teması, kilitli`, `${opt.title}: locked Pro theme`)
+                                : t(`${opt.title} temasını seç`, `Select ${opt.title} theme`)}
+                              accessibilityHint={!locked && !isUltraTheme(opt.mode)
+                                ? t('Son kullanılan Mat veya Cam görünümüyle açar.', 'Restores the last used Matte or Glass finish.')
+                                : undefined}
+                              onPress={() => { if (!selected) handleSelectTheme(opt.mode, opt.isProTheme); }}
+                              style={({ pressed }) => [styles.themeCardChoice, pressed && { backgroundColor: palette.surfaceInteractive }]}
+                            >
+                              <View style={styles.themeCardTop}>
+                                <View
+                                  aria-hidden
+                                  testID={selected && crystal && opt.mode === 'liquid' ? 'crystal-swatch' : undefined}
                                   style={[
-                                    styles.swatchCard,
+                                    styles.swatchCanvas,
                                     {
-                                      backgroundColor: opt.preview.surface,
+                                      backgroundColor: opt.preview.bg,
                                       borderColor: opt.preview.borderSubtle,
                                     },
                                   ]}
                                 >
-                                  <View style={styles.swatchLines}>
-                                    <View style={[styles.swatchLine, { backgroundColor: opt.preview.inkMuted }]} />
-                                    <View style={[styles.swatchLine, styles.swatchShortLine, { backgroundColor: opt.preview.inkSubtle }]} />
+                                  {isUltraTheme(opt.mode) ? <UltraJewel light={!opt.preview.isDark} /> : <View
+                                    style={[
+                                      styles.swatchCard,
+                                      {
+                                        backgroundColor: opt.preview.surface,
+                                        borderColor: opt.preview.borderSubtle,
+                                      },
+                                    ]}
+                                  >
+                                    <View style={styles.swatchLines}>
+                                      <View style={[styles.swatchLine, { backgroundColor: opt.preview.inkMuted }]} />
+                                      <View style={[styles.swatchLine, styles.swatchShortLine, { backgroundColor: opt.preview.inkSubtle }]} />
+                                    </View>
+                                    <View style={[styles.swatchAccent, { backgroundColor: opt.preview.brand.primary }]} />
+                                  </View>}
+                                </View>
+
+                                {selected ? (
+                                  <View aria-hidden pointerEvents="none" style={styles.themeMascotPreview}>
+                                    <MascotAvatar id={mascot ?? 'buti'} size={47} still />
                                   </View>
-                                  <View style={[styles.swatchAccent, { backgroundColor: opt.preview.brand.primary }]} />
-                                </View>}
+                                ) : null}
+                                {SHOW_SUBSCRIPTIONS && opt.isProTheme ? <ProBadge active={!locked} size="xs" /> : (
+                                  <View aria-hidden style={[styles.radioDotOuter, {
+                                    borderColor: selected ? palette.brand.primary : palette.inkMuted,
+                                  }]}>
+                                    {selected ? <View style={[styles.radioDotInner, { backgroundColor: palette.brand.primary }]} /> : null}
+                                  </View>
+                                )}
                               </View>
 
-                              {selected ? (
-                                <View aria-hidden pointerEvents="none" style={styles.themeMascotPreview}>
-                                  <MascotAvatar id={mascot ?? 'buti'} size={47} still />
-                                </View>
-                              ) : null}
-                              {SHOW_SUBSCRIPTIONS && opt.isProTheme ? (
-                                <ProBadge active={!locked} size="xs" />
-                              ) : (
-                                <View
+                              <View aria-hidden style={styles.themeCardLabels}>
+                                <Text
                                   style={[
-                                    styles.radioDotOuter,
+                                    styles.themeBtnText,
                                     {
-                                      borderColor: selected
-                                        ? palette.brand.primary
-                                        : palette.borderSubtle,
+                                      color: selected ? palette.brand.primary : palette.ink,
+                                      fontFamily: FONTS.uiBold,
                                     },
                                   ]}
                                 >
-                                  {selected ? (
-                                    <View
-                                      style={[
-                                        styles.radioDotInner,
-                                        { backgroundColor: palette.brand.primary },
-                                      ]}
-                                    />
-                                  ) : null}
-                                </View>
-                              )}
-                            </View>
-
-                            <View style={styles.themeCardLabels}>
-                              <Text
-                                style={[
-                                  styles.themeBtnText,
-                                  {
-                                    color: selected ? palette.brand.primary : palette.ink,
-                                    fontFamily: FONTS.uiBold,
-                                  },
-                                ]}
-                              >
-                                {opt.title}
-                              </Text>
-                              <Text
-                                numberOfLines={1}
-                                style={[
-                                  styles.themeBtnSub,
-                                  { color: palette.inkMuted, fontFamily: FONTS.ui },
-                                ]}
-                              >
-                                {locked ? `${opt.subtitle} · ${t('Kilitli', 'Locked')}` : opt.subtitle}
-                              </Text>
-                            </View>
+                                  {opt.title}
+                                </Text>
+                                <Text
+                                  numberOfLines={1}
+                                  style={[
+                                    styles.themeBtnSub,
+                                    { color: palette.inkMuted, fontFamily: FONTS.ui },
+                                  ]}
+                                >
+                                  {locked ? `${opt.subtitle} · ${t('Kilitli', 'Locked')}` : opt.subtitle}
+                                </Text>
+                              </View>
+                            </Pressable>
 
                             <View style={[styles.themeFinishRow, stackSettings && styles.themeFinishWide]}>
                               {isUltraTheme(opt.mode) ? <Pressable
@@ -1495,6 +1493,7 @@ const styles = StyleSheet.create({
   themeFinishLabel: { fontSize: 12, lineHeight: 16, textAlign: 'center' },
   themeMascotPreview: { position: 'absolute', right: 25, top: -5 },
   themeCardTop: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1520,6 +1519,7 @@ const styles = StyleSheet.create({
   swatchLine: { width: 12, height: 2, borderRadius: 1, opacity: 0.68 },
   swatchShortLine: { width: 7 },
   swatchAccent: { width: 8, height: 8, borderRadius: 2 },
+  themeCardChoice: { minHeight: 44, borderRadius: 8, gap: 8 },
   radioDotOuter: {
     width: 16,
     height: 16,

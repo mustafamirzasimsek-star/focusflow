@@ -46,11 +46,28 @@ try {
     assert.deepEqual((await db.query("update public.todos set title='Updated' where id=$1 returning id", [id])).rows, [{ id }]);
     assert.deepEqual((await db.query('delete from public.pomodoro_sessions where id=$1 returning id', [id])).rows, [{ id }]);
   }
+  for (const id of owners) {
+    await setIdentity(id);
+    await db.query("insert into public.pomodoro_sessions(id,user_id,duration_minutes,date_key) values ($1,$1,25,'2026-01-02')", [id]);
+  }
   await db.exec('reset role; set role anon');
   for (const table of ['profiles','todos','pomodoro_sessions']) {
     await assert.rejects(db.query(`select * from public.${table}`), { code: '42501' });
   }
-  console.log('PASS: two isolated accounts, own updates and deletion, anonymous reads blocked in all three tables.');
+  await assert.rejects(db.query('select public.delete_own_account()'), { code: '42501' });
+  await db.exec('reset role; set role authenticated');
+  await setIdentity('');
+  await assert.rejects(db.query('select public.delete_own_account()'), { code: '42501' });
+  await setIdentity(owners[0]);
+  await db.query('select public.delete_own_account()');
+  await db.exec('reset role');
+  const remaining = async (table) => (await db.query(`select count(*)::int as n from ${table}`)).rows[0].n;
+  assert.deepEqual((await db.query('select id from auth.users')).rows, [{ id: owners[1] }]);
+  assert.deepEqual((await db.query('select id from public.profiles')).rows, [{ id: owners[1] }]);
+  assert.deepEqual((await db.query('select user_id from public.todos')).rows, [{ user_id: owners[1] }]);
+  assert.equal(await remaining('public.pomodoro_sessions'), 1);
+  assert.deepEqual((await db.query('select user_id from public.pomodoro_sessions')).rows, [{ user_id: owners[1] }]);
+  console.log('PASS: own-account deletion deletes its user and linked data, spares another account, and denies anonymous or missing identities.');
 } finally {
   await db.close();
 }

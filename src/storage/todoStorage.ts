@@ -6,6 +6,7 @@ import {
   THEME_MODES,
   normalizeMotionMode,
   normalizeGlassFinish,
+  normalizeThemeFinishHistory,
   type PomodoroDailyStats,
   type SystemSettings,
   type ThemeMode,
@@ -102,9 +103,11 @@ export async function loadSettings(): Promise<SystemSettings> {
       THEME_MODES.includes(parsed.themeMode as ThemeMode)
         ? (parsed.themeMode as ThemeMode)
         : 'klasik';
+    const liquidGlass = normalizeGlassFinish(parsed.liquidGlass, themeMode);
     return {
       themeMode,
-      liquidGlass: normalizeGlassFinish(parsed.liquidGlass, themeMode),
+      liquidGlass,
+      themeFinishHistory: normalizeThemeFinishHistory(parsed.themeFinishHistory, themeMode, liquidGlass),
       crtEnabled: typeof parsed.crtEnabled === 'boolean' ? parsed.crtEnabled : true,
       hapticsEnabled: typeof parsed.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : true,

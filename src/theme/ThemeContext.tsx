@@ -21,7 +21,7 @@ import {
 import type { AppLanguage } from '@/i18n/core';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from '@/storage/todoStorage';
 import { PALETTES, type Palette } from '@/theme/tokens';
-import { shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
+import { applyThemeFinish, shouldReduceMotion, type MotionMode, type SystemSettings, type ThemeMode } from '@/types/todo';
 import { triggerSelectHaptic } from '@/utils/haptics';
 import { listenForWebAudioGesture, setSoundPlaybackEnabled } from '@/utils/soundEffects';
 
@@ -143,19 +143,16 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setThemeMode = useCallback(
     (mode: ThemeMode, liquidGlass?: boolean) => {
       void triggerSelectHaptic(settings.hapticsEnabled);
-      updateSettings((prev) => ({ ...prev, themeMode: mode, liquidGlass: liquidGlass ?? prev.liquidGlass }));
+      updateSettings((prev) => applyThemeFinish(prev, mode, liquidGlass));
     },
     [settings.hapticsEnabled, updateSettings]
   );
 
   const toggleThemeMode = useCallback(() => {
     void triggerSelectHaptic(settings.hapticsEnabled);
-    updateSettings((prev, modes) => ({
-      ...prev,
-      themeMode: isUltraTheme(prev.themeMode)
-        ? (prev.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
-        : PALETTES[prev.themeMode].isDark ? modes.lightMode : modes.darkMode,
-    }));
+    updateSettings((prev, modes) => applyThemeFinish(prev, isUltraTheme(prev.themeMode)
+      ? (prev.themeMode === 'ultra-liquid' ? 'ultra-liquid-light' : 'ultra-liquid')
+      : PALETTES[prev.themeMode].isDark ? modes.lightMode : modes.darkMode));
   }, [settings.hapticsEnabled, updateSettings]);
 
   const toggleCrt = useCallback(() => {
