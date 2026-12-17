@@ -50,5 +50,6 @@ AGENTS.md
 *.pdf
 *.sql
 !supabase/schema.sql
+!supabase/migrations/*.sql
 *.bak
 Thumbs.db

@@ -36,6 +36,7 @@ create table if not exists public.todos (
   created_at timestamptz not null default now(),
   completed_at timestamptz,
   updated_at timestamptz not null default now(),
+  constraint todos_user_id_id_key unique (user_id, id),
   constraint todos_title_check check (char_length(btrim(title)) > 0),
   constraint todos_category_check check (category in ('genel', 'is', 'kisisel', 'acil')),
   constraint todos_priority_check check (priority in ('dusuk', 'orta', 'yuksek')),
@@ -48,11 +49,13 @@ create index if not exists todos_user_id_idx on public.todos (user_id);
 create table if not exists public.pomodoro_sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  todo_id uuid references public.todos (id) on delete set null,
+  todo_id uuid,
   duration_minutes integer not null,
   preset_id text not null default 'klasik',
   date_key text not null,
   completed_at timestamptz not null default now(),
+  constraint pomodoro_sessions_owned_todo_fkey
+    foreign key (user_id, todo_id) references public.todos (user_id, id) on delete set null (todo_id),
   constraint pomodoro_sessions_duration_minutes_check check (duration_minutes > 0)
 );
 
