@@ -122,7 +122,7 @@ export function EmailWebCard({ recovery = false }: { recovery?: boolean }) {
               `Verify your email to create your account. Choose a password with at least ${MIN_NEW_PASSWORD_LENGTH} characters.`)
             : mode === 'reset' ? t('Bağlantıyı kaydolduğun e-posta adresine gönderelim.',
               'We’ll send a link to the email you registered with.')
-            : t('Hesap açmadan da Butino’yu kullanabilirsin.', 'You can use Butino without an account.')}
+            : t('Butino’yu hesapsız da kullanabilirsin. Web’de giriş bu sekmede kalır.', 'You can use Butino without an account. On the web, sign-in stays in this tab.')}
         </Text>
         {!NEW_ACCOUNT_REGISTRATION_ENABLED && !recovery && mode === 'login' ? (
           <View testID="registration-paused" style={[styles.notice, { borderColor: palette.borderSubtle, backgroundColor: palette.bgSecondary }]}>

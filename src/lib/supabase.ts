@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createWebAuthStorage } from './webAuthStorage';
 
 export const emailWebRedirect = 'https://mustafamirzasimsek.github.io/focusflow/profile';
 const wantsFirstPartyEmail = Platform.OS === 'web' && process.env.EXPO_PUBLIC_BUTINO_EMAIL_AUTH === 'true';
@@ -33,10 +34,19 @@ const ExpoStorageAdapter = {
   },
 };
 
+const webStorage = isSupabaseConfigured && Platform.OS === 'web' && typeof window !== 'undefined'
+  ? createWebAuthStorage(
+      window,
+      `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`,
+      Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+    )
+  : null;
+
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
-        storage: ExpoStorageAdapter,
+        storage: webStorage?.storage ?? ExpoStorageAdapter,
+        ...(webStorage ? { storageKey: webStorage.storageKey } : {}),
         autoRefreshToken: true,
         persistSession: true,
         detectSessionInUrl: emailWebAccounts,
