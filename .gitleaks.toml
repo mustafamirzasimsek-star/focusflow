@@ -1,0 +1,10 @@
+title = "Butino secret scanning"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "butino-supabase-secret-key"
+description = "Supabase server-only secret API key"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{16,}\b'''
+keywords = ["sb_secret_"]

@@ -1,0 +1,2 @@
+# Historical browser-only Supabase publishable key. Exempt only this exact finding.
+187f2d88f7bd883d499315280a80ca4dd7080cc7:.github/workflows/deploy-web.yml:generic-api-key:44

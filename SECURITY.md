@@ -24,6 +24,7 @@ Please include:
 - Account-enabled builds use Supabase Auth. Only the project URL and a publishable key belong in public Expo config. Service-role/secret keys, SMTP passwords and database connection strings never belong there.
 - Database access is scoped to the signed-in owner using PostgreSQL Row Level Security and explicit grants in `supabase/schema.sql`. The JS client uses structured Supabase queries instead of concatenating user input into SQL.
 - The current web client persists its session in browser storage and uses PKCE for email recovery. HTTP-only refresh-token storage requires a server-backed session architecture; this static build does not claim it.
+- CI and the GitHub Pages build scan Git history for credential patterns before publishing. The scanner is pinned and verified, and matching values are not printed in public logs. If a scan fails, inspect it privately and rotate real credentials.
 - The production export restricts script and connection origins and suppresses outgoing referrers. HTML policy cannot set HTTP-only protections such as `frame-ancestors`. GitHub Pages manages response headers.
 - This app has no user-upload endpoint or LLM endpoint. Managed authentication limits are enforced by Supabase, not by a client-side counter. Exact live limits, redirect allowlists, and provider settings must be checked separately.
 
